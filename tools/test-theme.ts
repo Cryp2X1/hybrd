@@ -69,7 +69,7 @@ check('Appearance is searchable ("dark mode")', /id: 'appearance'/.test(idx) && 
 // ---------- navigation ----------
 const nav = app.slice(app.indexOf('const NAV = ['), app.indexOf('];', app.indexOf('const NAV = [')));
 const order = [...nav.matchAll(/to: '([^']+)'/g)].map((m) => m[1]);
-check('desktop nav: Home, Social, Messages, then the rest', order.slice(0, 3).join() === '/,/social,/messages' && order.includes('/coach') && order.includes('/progress') && order.length === 11, order);
+check('desktop nav: Home, Social, Messages, then the rest', order.slice(0, 3).join() === '/,/social,/messages' && order.includes('/coach') && order.includes('/progress') && order.includes('/challenges') && order.length === 12, order);
 const bn = app.slice(app.indexOf('<nav className="bottom-nav"'), app.indexOf('</nav>', app.indexOf('<nav className="bottom-nav"')));
 const bnTo = [...bn.matchAll(/NavLink to="([^"]+)"/g)].map((m) => m[1]);
 check('phone bottom bar: Home, Social, Record, Train, Fuel (Record stays centred)', bnTo.join() === '/,/social,/record,/train,/fuel', bnTo);

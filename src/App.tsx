@@ -15,6 +15,7 @@ import { CallLayer } from './components/Call';
 import { AccountGate } from './components/Safety';
 import { ConsentGate, LegalGate, LegalLinks } from './components/Legal';
 import { Brand, Card } from './components/ui';
+import { ChallengeWatcher } from './components/Challenges';
 import { useTheme, hasStoredPref, readStoredPref, setStoredPref, parsePref } from './lib/theme';
 
 const Onboarding = lazy(() => import('./pages/Onboarding'));
@@ -47,6 +48,7 @@ const UltraSetup = lazy(() => import('./pages/UltraSetup'));
 const Progress = lazy(() => import('./pages/Progress'));
 const Burn = lazy(() => import('./pages/Burn'));
 const Me = lazy(() => import('./pages/Me'));
+const Challenges = lazy(() => import('./pages/Challenges'));
 const Auth = lazy(() => import('./pages/Auth'));
 const ScorePage = lazy(() => import('./pages/ScorePage'));
 const Coach = lazy(() => import('./pages/Coach'));
@@ -82,6 +84,7 @@ const NAV = [
   { to: '/messages', icon: 'chat', label: 'Messages' },
   { to: '/coach', icon: 'coach', label: 'Coach' },
   { to: '/train', icon: 'train', label: 'Train' },
+  { to: '/challenges', icon: 'trophy', label: 'Challenges' },
   { to: '/record', icon: 'record', label: 'Record' },
   { to: '/timers', icon: 'timer', label: 'Timers' },
   { to: '/fuel', icon: 'fuel', label: 'Fuel' },
@@ -183,6 +186,7 @@ export function App() {
             <Route path="/mind/routine/:id" element={<MindPlayer kind="routine" />} />
             <Route path="/mind/program/:id" element={<MindProgram />} />
             <Route path="/progress" element={<Progress />} />
+            <Route path="/challenges" element={<Challenges />} />
             <Route path="/burn" element={<Burn />} />
             <Route path="/me" element={<Me />} />
             <Route path="/me/gallery" element={<Gallery />} />
@@ -224,6 +228,7 @@ export function App() {
         </Suspense>
       </main>
       <DmBanner />
+      <ChallengeWatcher />
       <CallLayer />
       <AccountGate />
       <LegalGate />

@@ -58,6 +58,8 @@ export interface Profile {
   recording?: { autoPause?: boolean; keepAwake?: boolean; splitCues?: boolean };
   /** Gear you pick from when saving an activity (shoes, bikes). */
   gear?: { id: string; name: string; kind: 'shoes' | 'bike' | 'other'; retired?: boolean }[];
+  /** Monthly Challenges: joined challenges per month and earned trophies (see lib/challenges.ts). Synced with the profile. */
+  challenges?: import('./challenges').ChallengeState;
   updatedAt?: number;
 }
 

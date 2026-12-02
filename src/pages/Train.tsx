@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CoachCard } from '../components/CoachCard';
+import { ChallengesCard } from '../components/Challenges';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PROGRAMS, LEVELS, type Program } from '../data/programs';
 import { ExpertNote } from '../components/Expert';
@@ -67,6 +68,7 @@ export default function Train() {
 
       {tab === 'programs' && <>
         <CoachCard where="train" />
+        <ChallengesCard where="train" />
         <div data-testid="level-filter"><Segmented small value={level} onChange={(v) => goProgs({ level: v })} options={[{ v: 'all', label: 'All levels' }, ...LEVELS.map((l) => ({ v: l, label: l }))]} /></div>
         <div data-testid="discipline-filter"><Segmented small value={disc} onChange={(v) => goProgs({ discipline: v })} options={[{ v: 'all', label: 'All disciplines' }, ...DISCIPLINES.map((d) => ({ v: d, label: d }))]} /></div>
         <div className="search field"><Icon name="search" size={18} /><input data-testid="program-search" placeholder="Search programs, workouts, equipment" value={pq} onChange={(e) => setPq(e.target.value)} /></div>

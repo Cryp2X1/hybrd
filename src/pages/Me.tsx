@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { distUnit, wUnit, wu } from '../lib/calc';
 import { ProfilePhotoCard, GalleryPreview } from '../components/Avatar';
 import { BioCard } from '../components/BioCard';
+import { TrophyShelf } from '../components/Challenges';
 import { prefsOf } from '../lib/privacy';
 import { visibilityLabel } from '../lib/share';
 
@@ -26,6 +27,7 @@ export default function Me() {
         <div>
           <ProfilePhotoCard />
           <BioCard />
+          <TrophyShelf />
           <GalleryPreview />
         </div>
         <div>
@@ -42,6 +44,7 @@ export default function Me() {
             <RowLink to="/social" icon="users" title="Friends & Stories" sub="Friends, posts, stories, invite link" />
             <RowLink to="/mind" icon="mind" title="Mind & Recovery" sub="Readiness, breathing, recovery, private journal" />
             <RowLink to="/mind/help" icon="phone" title="Get help now" sub="988 call or text · 911 · helplines worldwide" />
+            <RowLink to="/challenges" icon="trophy" title="Monthly challenges" sub="This month’s lineup · Trophy Case" />
             <RowLink to="/coach" icon="coach" title="HYBRD Coach" sub="Your personal training & nutrition plan" />
             <RowLink to="/progress" icon="progress" title="Progress & PRs" sub="Charts, records, body weight" />
             <RowLink to="/timers" icon="timer" title="Timers" sub="Stopwatch, intervals, EMOM, AMRAP, HYROX" />

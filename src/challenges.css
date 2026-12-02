@@ -1,0 +1,147 @@
+/* ======================================================================
+   Monthly Challenges & Trophies (/challenges, Home/Train entry, Me shelf, unlock banner). Imported by
+   src/components/Challenges.tsx. Rarity colours are tokens below, tuned per theme for contrast; the trophy art
+   itself (src/components/Trophy.tsx) uses fixed metal colours that read on both themes.
+   ====================================================================== */
+:root, [data-theme="dark"] {
+  --trophy-sil: var(--line3); --trophy-sil2: var(--line2);
+  --r-common-t: #e3a674; --r-rare-t: #93b8ff; --r-epic-t: #ffd23f; --r-leg-t: #FFE600; --r-myth-t: #d8b4fe;
+  --r-common: #c27a43; --r-rare: #3b82f6; --r-epic: #ffb800; --r-leg: #FFE600;
+  --r-hy: #FFE600; --r-obsidian: #0a0a0a; --r-myth-ink: #2a1250;
+  --r-prism: linear-gradient(135deg, #ff4fd8, #8b5cf6, #22d3ee, #d9ff3f, #FFE600);
+  --r-prism-soft: linear-gradient(90deg, #ffd9f6, #c4b5fd, #a5f3fc, #ecfccb, #fef08a);
+}
+[data-theme="light"] {
+  --trophy-sil: var(--line3); --trophy-sil2: var(--line2);
+  --r-common-t: #8a4f25; --r-rare-t: #1d4ed8; --r-epic-t: #7a5000; --r-leg-t: #0a0a0a; --r-myth-t: #6d28d9;
+  --r-common: #c27a43; --r-rare: #2563eb; --r-epic: #e09a00; --r-leg: #141414;
+  --r-hy: #FFE600; --r-obsidian: #0a0a0a; --r-myth-ink: #2a1250;
+  --r-prism: linear-gradient(135deg, #ff4fd8, #8b5cf6, #22d3ee, #d9ff3f, #FFE600);
+  --r-prism-soft: linear-gradient(90deg, #ffd9f6, #c4b5fd, #a5f3fc, #ecfccb, #fef08a);
+}
+.trophy-art { display: block; flex: 0 0 auto; overflow: visible; }
+.trophy-art.r-legendary:not(.locked) { filter: drop-shadow(0 0 6px rgba(255, 230, 0, .28)); }
+.trophy-art.r-mythic:not(.locked) { filter: drop-shadow(0 0 8px rgba(192, 132, 252, .45)); animation: myth-shimmer 6s ease-in-out infinite; }
+@keyframes myth-shimmer { 0%, 100% { filter: drop-shadow(0 0 8px rgba(192, 132, 252, .45)) hue-rotate(0deg); } 50% { filter: drop-shadow(0 0 10px rgba(34, 211, 238, .45)) hue-rotate(28deg); } }
+@media (prefers-reduced-motion: reduce) { .trophy-art.r-mythic:not(.locked) { animation: none; } }
+
+.rarity-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; border: 1px solid; white-space: nowrap; }
+.rarity-badge.sm { height: 19px; padding: 0 7px; font-size: 9.5px; margin-top: 6px; }
+.rarity-badge.r-common { color: var(--r-common-t); border-color: rgba(194, 122, 67, .5); background: rgba(194, 122, 67, .12); }
+.rarity-badge.r-rare { color: var(--r-rare-t); border-color: rgba(59, 130, 246, .5); background: rgba(59, 130, 246, .12); }
+.rarity-badge.r-epic { color: var(--r-epic-t); border-color: rgba(255, 184, 0, .55); background: rgba(255, 184, 0, .13); }
+.rarity-badge.r-legendary { color: var(--r-hy); background: var(--r-obsidian); border-color: var(--r-hy); box-shadow: 0 0 10px rgba(255, 230, 0, .22); }
+.rarity-badge.r-mythic { color: var(--r-myth-ink); border-color: transparent; background: var(--r-prism-soft); }
+
+/* Hero */
+.chal-hero-row { display: flex; gap: 18px; align-items: flex-start; }
+.chal-hero h2 { font-size: clamp(30px, 6vw, 42px); }
+.chal-count { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.chal-count > div:not(.chal-count-l) { background: var(--inset); border: 1px solid var(--line); border-radius: 12px; padding: 7px 10px 6px; min-width: 58px; text-align: center; }
+.chal-count b { display: block; font-size: 24px; line-height: 1; font-weight: 700; color: var(--fg); }
+.chal-count span { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--mut); }
+.chal-count-l { padding-bottom: 4px; }
+.chal-ladder { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; flex: 0 0 auto; }
+.chal-ladder-i { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.chal-ladder-i span { font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
+.chal-ladder-i.r-common span { color: var(--r-common-t); } .chal-ladder-i.r-rare span { color: var(--r-rare-t); } .chal-ladder-i.r-epic span { color: var(--r-epic-t); } .chal-ladder-i.r-legendary span { color: var(--r-leg-t); } .chal-ladder-i.r-mythic span { color: var(--r-myth-t); }
+.chal-sum { margin-top: 14px; }
+.chal-note { margin: 0 0 4px; }
+.chal-note .link { font-size: 12.5px; }
+@media (max-width: 720px) {
+  .chal-hero-row { flex-direction: column; gap: 14px; }
+  .chal-ladder { width: 100%; }
+}
+
+/* Challenge cards */
+.chal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.chal-grid > .card { margin-bottom: 0; }
+@media (max-width: 420px) { .chal-grid { grid-template-columns: minmax(0, 1fr); } }
+.chal-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chal-card.joined { border-color: var(--tint-y-bd); }
+.chal-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.chal-card-head .kicker { display: flex; align-items: center; gap: 5px; }
+.chal-card h3 { font-size: 22px; }
+.chal-blurb { margin: 0; }
+.chal-val b { font-size: 20px; font-weight: 700; }
+.chal-ladder-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.chal-ladder-bar .seg-t { height: 9px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.chal-ladder-bar .seg-t i { display: block; height: 100%; border-radius: 99px; transition: width .8s ease; }
+.r-common > i, i.r-common { background: linear-gradient(90deg, #8a4f25, var(--r-common)); }
+.r-rare > i, i.r-rare { background: linear-gradient(90deg, #1e3a8a, var(--r-rare)); }
+.r-epic > i, i.r-epic { background: linear-gradient(90deg, #e09a00, #ffd23f); }
+.r-legendary > i, i.r-legendary { background: var(--r-leg); box-shadow: 0 0 8px rgba(255, 230, 0, .35); }
+.r-mythic > i, i.r-mythic { background: linear-gradient(90deg, #ff4fd8, #8b5cf6, #22d3ee, #d9ff3f); }
+.chal-ticks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-family: var(--mono); font-size: 10.5px; color: var(--mut); }
+.chal-ticks span { display: flex; flex-direction: column; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chal-ticks b { font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--mut2); }
+.chal-ticks .on.r-common b { color: var(--r-common-t); } .chal-ticks .on.r-rare b { color: var(--r-rare-t); } .chal-ticks .on.r-epic b { color: var(--r-epic-t); } .chal-ticks .on.r-legendary b { color: var(--r-leg-t); }
+.chal-ticks .on { color: var(--fg2); }
+.chal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line); }
+.chal-foot > span { min-width: 0; }
+.chal-joined { color: var(--ya); border-color: var(--tint-y-bd); background: var(--tint-y-bg); }
+.chal-card.elite.r-epic { background: linear-gradient(165deg, rgba(255, 184, 0, .08), var(--card) 55%); }
+.chal-card.elite.r-legendary { background: linear-gradient(165deg, rgba(255, 230, 0, .07), var(--card) 55%); border-color: var(--line2); }
+.chal-card.elite.r-mythic { border: 1px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--r-prism) border-box; }
+.chal-reqs { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 8px; }
+.chal-req-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; }
+.chal-req-top > span:first-child { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.chal-reqs li.done .chal-req-top > span:first-child { color: var(--ok-t); }
+.chal-mini-track { height: 7px; border-radius: 99px; background: var(--track); overflow: hidden; margin-top: 4px; }
+.chal-mini-track i { display: block; height: 100%; border-radius: 99px; }
+
+/* Entry cards (Home / Train) */
+.chal-entry { background: radial-gradient(110% 120% at 0% 0%, rgba(var(--yrgb), .09), transparent 55%), var(--card); }
+.chal-entry-row { display: flex; align-items: center; gap: 14px; }
+.chal-entry h3 { font-size: 20px; }
+.chal-entry.train h3 { font-size: 18px; }
+.chal-entry-go { flex: 0 0 auto; }
+.chal-entry-bars { display: grid; gap: 8px; margin-top: 12px; }
+.chal-mini-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 600; }
+@media (max-width: 480px) { .chal-entry-go { display: none; } }
+
+/* Trophy Case */
+.trophy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.trophy-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 16px 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); transition: border-color .15s, transform .15s; min-width: 0; }
+.trophy-tile:hover { border-color: var(--line2); transform: translateY(-2px); }
+.trophy-tile b { font-family: var(--head); font-weight: 400; font-size: 16px; text-transform: uppercase; letter-spacing: .02em; line-height: 1.1; margin-top: 6px; }
+.trophy-tile.r-epic { background: radial-gradient(90% 70% at 50% 25%, rgba(255, 184, 0, .12), transparent 70%), var(--card); }
+.trophy-tile.r-legendary { background: radial-gradient(90% 70% at 50% 25%, rgba(255, 230, 0, .12), transparent 70%), var(--card); border-color: var(--tint-y-bd); }
+.trophy-tile.r-mythic { border: 1px solid transparent; background: radial-gradient(90% 70% at 50% 25%, rgba(192, 132, 252, .16), transparent 70%) padding-box, linear-gradient(var(--card), var(--card)) padding-box, var(--r-prism) border-box; }
+.trophy-tile.r-rare { background: radial-gradient(90% 70% at 50% 25%, rgba(59, 130, 246, .10), transparent 70%), var(--card); }
+.trophy-tile.locked { background: var(--inset); border-style: dashed; }
+@media (max-width: 420px) { .trophy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.td { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.td-art { padding: 8px 0 14px; }
+.td h2 { font-size: 30px; }
+.td-h { font-size: 15px; align-self: stretch; text-align: left; margin-bottom: 8px; }
+.td-stats { display: grid; gap: 8px; align-self: stretch; }
+.td-stat { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: baseline; text-align: left; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.td-stat b { grid-row: span 2; font-size: 17px; }
+.td-stat .muted:last-child { grid-column: 1; }
+
+/* Me shelf */
+.trophy-shelf .shelf-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; padding: 4px 0 6px; }
+.trophy-shelf .shelf-item { display: inline-flex; padding: 6px; border-radius: 14px; background: var(--inset); border: 1px solid var(--line); }
+.shelf-counts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; font-weight: 700; }
+.shelf-count { display: inline-flex; align-items: center; gap: 5px; color: var(--mut); }
+.shelf-count i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.shelf-count.r-common { color: var(--r-common-t); } .shelf-count.r-rare { color: var(--r-rare-t); } .shelf-count.r-epic { color: var(--r-epic-t); } .shelf-count.r-legendary { color: var(--r-leg-t); } .shelf-count.r-mythic { color: var(--r-myth-t); }
+
+/* Unlock banner */
+.trophy-unlock { position: fixed; z-index: 1900; left: 50%; transform: translateX(-50%); top: calc(var(--sat) + 74px); width: min(440px, calc(100vw - 24px)); display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 12px; border-radius: 18px; background: var(--sheet); border: 1px solid var(--line2); box-shadow: 0 18px 40px var(--shadow); animation: tu-in .35s cubic-bezier(.2, .9, .3, 1.2); }
+.trophy-unlock.r-legendary { border-color: var(--r-hy); box-shadow: 0 18px 40px var(--shadow), 0 0 0 1px rgba(255, 230, 0, .25), 0 0 26px rgba(255, 230, 0, .25); }
+.trophy-unlock.r-mythic { border: 1px solid transparent; background: linear-gradient(var(--sheet), var(--sheet)) padding-box, var(--r-prism) border-box; }
+.trophy-unlock.r-epic { border-color: rgba(255, 184, 0, .7); }
+.trophy-unlock.r-rare { border-color: rgba(59, 130, 246, .6); }
+.tu-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; }
+.tu-txt { display: flex; flex-direction: column; min-width: 0; }
+.tu-k { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ya); font-weight: 700; }
+.tu-txt b { font-family: var(--head); font-weight: 400; font-size: 20px; text-transform: uppercase; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tu-s { font-size: 12px; color: var(--mut); }
+@keyframes tu-in { from { opacity: 0; transform: translate(-50%, -14px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@media (min-width: 960px) { .trophy-unlock { left: auto; right: 24px; transform: none; top: 20px; animation-name: tu-in-d; } }
+@keyframes tu-in-d { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
+.chal-th { flex-wrap: wrap; row-gap: 2px; }
+.chal-th h2 { white-space: nowrap; }
+@media (min-width: 960px) { .chal-ladder .trophy-art { width: 52px; height: 60.67px; } }
