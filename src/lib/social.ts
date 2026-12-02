@@ -183,7 +183,7 @@ export function validateHandle(raw: string): { ok: boolean; handle: string; erro
   if (hasProfanity(handle.replace(/[._]/g, ' ')) || hasProfanity(handle.replace(/[._]/g, ''))) return bad('Pick a different handle.');
   return { ok: true, handle };
 }
-/** Suggest a handle from a display name ("José Cruz" → "jose.cruz"). */
+/** Suggest a handle from a display name ("Alex Rivera" → "alex.rivera"). */
 export function suggestHandle(name: string): string {
   const base = (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, HANDLE_MAX);
   const h = base.replace(/\.+$/, '');

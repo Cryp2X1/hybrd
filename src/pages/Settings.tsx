@@ -439,7 +439,7 @@ function AboutSettings() {
     <SPage id="about">
       <Card>
         <div className="row gap12"><span className="brand-mark" style={{ width: 52, height: 52, fontSize: 32, borderRadius: 14 }}>H</span><div><h3>HYBRD</h3><div className="muted small">Version {APP_VERSION} · Train · Track · Fuel</div></div></div>
-        <p className="muted small">Made for José Manuel Cruz Ortiz & friends.</p>
+        <p className="muted small">Made for athletes & friends.</p>
       </Card>
       <Card>
         <div className="card-head"><h3>Credits</h3></div>

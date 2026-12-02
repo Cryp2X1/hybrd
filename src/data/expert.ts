@@ -15,19 +15,19 @@
 import type { Block, Program } from './programs';
 import type { PlanStep, PaceKey } from '../lib/intensity';
 
-const min = (m: number) => m * 60;
-const warm = (m: number, note = 'Easy, build gradually'): PlanStep => ({ label: 'Warm-up', sec: min(m), kind: 'rest', note });
-const cool = (m: number): PlanStep => ({ label: 'Cool-down', sec: min(m), kind: 'rest', note: 'Easy' });
+export const min = (m: number) => m * 60;
+export const warm = (m: number, note = 'Easy, build gradually'): PlanStep => ({ label: 'Warm-up', sec: min(m), kind: 'rest', note });
+export const cool = (m: number): PlanStep => ({ label: 'Cool-down', sec: min(m), kind: 'rest', note: 'Easy' });
 /** n × (work, rest) — no rest after the last rep */
-function reps(n: number, work: Omit<PlanStep, 'kind'>, rest?: Omit<PlanStep, 'kind'>): PlanStep[] {
+export function reps(n: number, work: Omit<PlanStep, 'kind'>, rest?: Omit<PlanStep, 'kind'>): PlanStep[] {
   return Array.from({ length: n }).flatMap((_, i) => [
     { ...work, kind: 'work' as const, round: i + 1, of: n },
     ...(rest && i < n - 1 ? [{ ...rest, kind: 'rest' as const, round: i + 1, of: n }] : []),
   ]);
 }
-const runRep = (n: number, distM: number, pace: PaceKey, defaultSec: number, restSec: number, restNote: string, label: string) =>
+export const runRep = (n: number, distM: number, pace: PaceKey, defaultSec: number, restSec: number, restNote: string, label: string) =>
   reps(n, { label, sec: defaultSec, distM, pace }, { label: 'Recovery', sec: restSec, note: restNote });
-const strides = (n: number): PlanStep[] => reps(n, { label: 'Stride', sec: 20, rpe: 'Fast & relaxed' }, { label: 'Walk back', sec: 60, note: 'Full recovery' });
+export const strides = (n: number): PlanStep[] => reps(n, { label: 'Stride', sec: 20, rpe: 'Fast & relaxed' }, { label: 'Walk back', sec: 60, note: 'Full recovery' });
 
 export const EXPERT_SAFETY = [
   'Expert sessions assume you already meet the prerequisites listed on each program.',

@@ -1,14 +1,14 @@
 # Copyright (DMCA) Policy
 
-**Effective date:** November 26, 2026 · **Last updated:** November 26, 2026
+**Effective date:** November 26, 2026 · **Last updated:** December 2, 2026
 
-José Manuel Cruz Ortiz, an individual doing business as HYBRD respects copyright and responds to notices of alleged infringement under the Digital Millennium Copyright Act, 17 U.S.C. § 512.
+HYBRD respects copyright and responds to notices of alleged infringement under the Digital Millennium Copyright Act, 17 U.S.C. § 512.
 
 ## Designated agent
 
 Send notices to our designated copyright agent:
 
-- **Name:** José Manuel Cruz Ortiz
+- **Name:** HYBRD
 - **Email:** hybrdbeast@gmail.com
 
 Send notices and counter-notices **by email** to that address, with the subject "DMCA notice" or "DMCA counter-notice". HYBRD does not have a postal mailing address for notices at this time.

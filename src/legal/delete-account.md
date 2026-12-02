@@ -1,6 +1,6 @@
 # Account & Data Deletion
 
-**App:** HYBRD · **Developer:** José Manuel Cruz Ortiz, an individual doing business as HYBRD · **Effective date:** November 26, 2026 · **Last updated:** November 26, 2026
+**App:** HYBRD · **Developer:** HYBRD · **Effective date:** November 26, 2026 · **Last updated:** December 2, 2026
 
 This page explains how to delete your HYBRD account and data, what is deleted, and what is kept.
 

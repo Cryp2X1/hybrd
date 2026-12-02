@@ -99,7 +99,7 @@ async function run(browser, kind) {
   await go('/legal/terms', 1200);
   const terms = await text();
   check(/Terms of Service/.test(terms) && /Contents/.test(terms) && (await page.$$('[data-testid="legal-placeholder"]')).length === 0, 'Terms render with contents and no placeholders');
-  check(/José Manuel Cruz Ortiz, an individual doing business as HYBRD/.test(terms) && /November 26, 2026/.test(terms) && /Delaware County, Ohio, USA/.test(terms) && /hybrdbeast@gmail\.com/.test(terms) && !/\[\[|TODO|YOUR_|placeholder/i.test(terms), 'Terms show the operator, date, Ohio / Delaware County and the email; no placeholder text');
+  check(/\bHYBRD\b/.test(terms) && /November 26, 2026/.test(terms) && /December 2, 2026/.test(terms) && /Delaware County, Ohio, USA/.test(terms) && /hybrdbeast@gmail\.com/.test(terms) && !/José Manuel Cruz Ortiz/.test(terms) && !/\[\[|TODO|YOUR_|placeholder/i.test(terms), 'Terms show the operator as HYBRD, date, Ohio / Delaware County and the email; no personal name or placeholder text');
   if (kind === 'phone') await shot('phone-legal-terms');
   if (kind === 'phone') {
     const scrollToText = (re) => page.evaluate((src) => { const r = new RegExp(src); const el = [...document.querySelectorAll('.lg-doc p, .lg-doc h2, .lg-doc h3')].find((e) => r.test(e.textContent)); if (el) { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); } return !!el; }, re.source);

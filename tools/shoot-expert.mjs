@@ -49,7 +49,7 @@ async function run() {
   await sleep(500);
   t = await text();
   const tiles = await page.evaluate(() => [...document.querySelectorAll('[data-testid="program-grid"] .tile')].map((e) => e.querySelector('h3').textContent));
-  if (tiles.length !== 5) errors.push(`Expert filter shows ${tiles.length} programs: ${tiles.join(' | ')}`);
+  if (tiles.length !== 12) errors.push(`Expert filter shows ${tiles.length} programs: ${tiles.join(' | ')}`);
   if (!/read first/i.test(t)) errors.push('Expert filter missing readiness note');
   if (/Stationary Bike/.test(t)) errors.push('Expert filter should hide the bike tiles');
   await shot('phone-train-expert');

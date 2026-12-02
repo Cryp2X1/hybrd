@@ -1,8 +1,8 @@
 # Privacy Policy
 
-**Effective date:** November 26, 2026 · **Last updated:** November 26, 2026 · **Version:** 2026-11-26
+**Effective date:** November 26, 2026 · **Last updated:** December 2, 2026 · **Version:** 2026-12-02
 
-This policy explains what José Manuel Cruz Ortiz, an individual doing business as HYBRD ("HYBRD", "we") collects through the HYBRD app and website at https://cryp2x1.github.io/hybrd/, why we collect it, who we share it with, and the choices you have.
+This policy explains what HYBRD ("we") collects through the HYBRD app and website at https://cryp2x1.github.io/hybrd/, why we collect it, who we share it with, and the choices you have.
 
 Health-related data has its own page, the [Consumer Health Data Privacy Policy](/legal/health-data).
 
@@ -237,7 +237,7 @@ If we make material changes, we will tell you in the app and, where required, as
 
 ## 14. Contact
 
-José Manuel Cruz Ortiz, an individual doing business as HYBRD
+HYBRD
 
 **Email (the only address for all notices):** hybrdbeast@gmail.com
 

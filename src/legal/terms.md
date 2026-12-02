@@ -1,8 +1,8 @@
 # Terms of Service
 
-**Effective date:** November 26, 2026 · **Last updated:** November 26, 2026 · **Version:** 2026-11-26
+**Effective date:** November 26, 2026 · **Last updated:** December 2, 2026 · **Version:** 2026-12-02
 
-These Terms of Service (the "Terms") are a binding contract between you and José Manuel Cruz Ortiz, an individual doing business as HYBRD ("HYBRD", "we", "us"), the operator of the HYBRD app and website at https://cryp2x1.github.io/hybrd/ (together, the "Service").
+These Terms of Service (the "Terms") are a binding contract between you and HYBRD ("we", "us"), the operator of the HYBRD app and website at https://cryp2x1.github.io/hybrd/ (together, the "Service").
 
 **PLEASE READ THESE TERMS CAREFULLY. SECTION 19 REQUIRES MOST DISPUTES TO BE RESOLVED BY INDIVIDUAL BINDING ARBITRATION, NOT IN COURT, AND WAIVES CLASS ACTIONS AND JURY TRIALS. YOU CAN OPT OUT OF ARBITRATION WITHIN 30 DAYS (SECTION 19.8). SECTIONS 13 TO 17 LIMIT OUR LIABILITY AND MAKE YOU RESPONSIBLE FOR HOW YOU USE THE SERVICE.**
 
@@ -296,7 +296,7 @@ and we will ask for your express consent first, as required by the automatic-ren
 
 ## 23. Contact and notices
 
-José Manuel Cruz Ortiz, an individual doing business as HYBRD
+HYBRD
 
 **Email (the only address for all notices):** hybrdbeast@gmail.com
 

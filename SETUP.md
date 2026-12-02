@@ -483,7 +483,7 @@ Deletion page, at `/legal`, `/legal/terms`, `/legal/privacy`, `/legal/health-dat
 `/legal/delete-account`. They open without an account (public URLs). Source: `src/legal/*.md`.
 **Draft — not legal advice. Have a lawyer review before launch or before charging money.**
 
-1. **Owner details are filled in** (Nov 26, 2026): José Manuel Cruz Ortiz, an individual doing business as HYBRD;
+1. **Owner details are filled in** (updated Dec 2, 2026): the operator is identified as HYBRD;
    all notices by email to hybrdbeast@gmail.com (no postal address yet); Ohio law; venue and small claims in Delaware
    County, Ohio, USA; US only; backups kept up to 30 days; minimum age 18. The final text is in `src/legal/*.md`, and
    the same values are in `LEGAL_DEFAULTS` (`src/lib/legal.ts`) and `public/config.js` (used by the hub's contact link).

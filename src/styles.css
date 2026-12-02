@@ -2394,3 +2394,8 @@ body.in-call { overflow: hidden; }
 .lg-sa-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--sat, 0px)) 16px 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .lg-sa-bar .brand { color: var(--fg); text-decoration: none; }
 .lg-standalone .page { margin: 0 auto; }
+
+/* Program sessions: warm-up, cool-down, scaling and form cues (added Dec 2026) */
+.sess-note { margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--mut); }
+.sess-note b { color: var(--fg); margin-right: 4px; }
+.sess-cues { margin: 10px 0 0; }

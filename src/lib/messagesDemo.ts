@@ -97,7 +97,7 @@ export function seedDm(now: number): DmDemoState {
   m('a1', 'c-ana', 's3', 74, 'Thanks for the bike playlist! 🎧');
   m('a2', 'c-ana', DM_ME, 73, 'Anytime. The second half is all tempo.');
   // 5 · Requests from non-friends
-  m('j1', 'r-jordan', 's6', 5, 'Hey José! Saw your HYROX sim post. Do you train at a gym in the city?');
+  m('j1', 'r-jordan', 's6', 5, 'Hey! Saw your HYROX sim post. Do you train at a gym in the city?');
   m('j2', 'r-jordan', 's6', 4.9, 'This is my setup', { kind: 'image', media: { url: 'art:kettlebell', w: 800, h: 1000, mime: 'image/svg+xml' } });
   m('v1', 'r-rivera', 's7', 9, 'Hi! I coach hybrid athletes. Free form-check guide for wall balls here: https://example.com/form-check');
 

@@ -83,7 +83,7 @@ export default function Onboarding() {
             <div className="muted small" style={{ marginTop: 6 }}>{localeUnits() === u ? 'Picked from your device’s region. ' : ''}Change any time with the mi | km switch on Record or in Settings › Units & display.</div>
           </div>
           <div className="field"><span>Weight units</span><div className="chips">{(['lb', 'kg'] as const).map((x) => <button key={x} className={`chip ${wUnit(wu(p)) === x ? 'on' : ''}`} onClick={() => up({ weightUnit: x })}>{x === 'lb' ? 'Pounds (lb)' : 'Kilograms (kg)'}</button>)}</div></div>
-          <label className="field"><span>First name</span><input value={p.name} onChange={(e) => up({ name: e.target.value })} placeholder="José" autoComplete="given-name" /></label>
+          <label className="field"><span>First name</span><input value={p.name} onChange={(e) => up({ name: e.target.value })} placeholder="Alex" autoComplete="given-name" /></label>
           <div className="field"><span>Sex (for the calorie formula)</span><div className="chips">{(['male', 'female'] as Sex[]).map((x) => <button key={x} className={`chip ${p.sex === x ? 'on' : ''}`} onClick={() => up({ sex: x })}>{x === 'male' ? 'Male' : 'Female'}</button>)}</div></div>
         </>}
         {step === 2 && <>

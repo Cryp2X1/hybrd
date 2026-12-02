@@ -1,8 +1,8 @@
 # Consumer Health Data Privacy Policy
 
-**Effective date:** November 26, 2026 · **Last updated:** November 26, 2026 · **Version:** 2026-11-26
+**Effective date:** November 26, 2026 · **Last updated:** December 2, 2026 · **Version:** 2026-12-02
 
-This policy covers "consumer health data" collected by José Manuel Cruz Ortiz, an individual doing business as HYBRD through HYBRD, as defined by the Washington My Health My Data Act, Nevada SB 370 and the Connecticut Data Privacy Act.
+This policy covers "consumer health data" collected by HYBRD, as defined by the Washington My Health My Data Act, Nevada SB 370 and the Connecticut Data Privacy Act.
 
 ## 1. Categories of consumer health data we collect, and why
 

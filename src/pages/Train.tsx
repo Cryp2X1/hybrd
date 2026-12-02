@@ -17,7 +17,21 @@ export default function Train() {
   const tab = (sp.get('tab') as Tab) || 'programs';
   const level = (sp.get('level') || 'all') as 'all' | (typeof LEVELS)[number];
   const inLevel = (p: Program) => level === 'all' || p.level === level || (p.level === 'All levels' && level !== 'Expert');
-  const progs = PROGRAMS.filter(inLevel);
+  const disc = sp.get('discipline') || 'all';
+  const [pq, setPq] = useState('');
+  const DISCIPLINES = useMemo(() => Array.from(new Set(PROGRAMS.map((p) => p.discipline))), []);
+  const inDisc = (p: Program) => disc === 'all' || p.discipline === disc;
+  const inSearch = (p: Program) => {
+    const q = pq.trim().toLowerCase();
+    return !q || `${p.name} ${p.discipline} ${p.level} ${p.summary} ${(p.equipment || []).join(' ')} ${p.sessions.map((s) => `${s.name} ${s.focus}`).join(' ')}`.toLowerCase().includes(q);
+  };
+  const progs = PROGRAMS.filter((p) => inLevel(p) && inDisc(p) && inSearch(p));
+  const filtering = disc !== 'all' || !!pq.trim();
+  const sessionCount = progs.reduce((a, p) => a + p.sessions.length, 0);
+  const goProgs = (next: { level?: string; discipline?: string }) => {
+    const l = next.level ?? level, d = next.discipline ?? disc;
+    setSp({ tab: 'programs', ...(l !== 'all' ? { level: l } : {}), ...(d !== 'all' ? { discipline: d } : {}) });
+  };
   const mainProgs = level === 'all' ? progs.filter((p) => p.level !== 'Expert') : progs;
   const expertProgs = level === 'all' ? progs.filter((p) => p.level === 'Expert') : [];
   const { data, profile, remove } = useStore();
@@ -27,19 +41,7 @@ export default function Train() {
   const ex = useMemo(() => EXERCISES.filter((e) => (cat === 'all' || e.cat === cat) && (!q || `${e.name} ${e.muscles} ${e.equipment}`.toLowerCase().includes(q.toLowerCase()))), [q, cat]);
   const hist = [...data.workouts].filter((w) => ftype === 'all' || w.type === ftype).sort((a, b) => b.date.localeCompare(a.date));
 
-  return (
-    <Page title="Train" kicker="Programs · Library · Log" wide actions={<Link className="btn sm y" to="/train/log"><Icon name="plus" size={18} />Log</Link>}>
-      <Segmented value={tab} onChange={(v) => setSp({ tab: v })} options={[{ v: 'programs', label: 'Programs' }, { v: 'library', label: 'Exercises' }, { v: 'templates', label: 'My workouts' }, { v: 'history', label: 'History' }]} />
-
-      {tab === 'programs' && <>
-        <CoachCard where="train" />
-        <div data-testid="level-filter"><Segmented small value={level} onChange={(v) => setSp(v === 'all' ? { tab: 'programs' } : { tab: 'programs', level: v })} options={[{ v: 'all', label: 'All levels' }, ...LEVELS.map((l) => ({ v: l, label: l }))]} /></div>
-        {level === 'Expert' && <>
-          <ExpertNote compact />
-          <p className="muted small" style={{ marginTop: -4 }}>Advanced programs for athletes who already train consistently: calisthenics skills, Daniels-style running, power-based cycling, HYROX race sharpening and concurrent hybrid weeks. Each lists its prerequisites and sources.</p>
-          <UltraCard id="ultra-entry-expert" />
-        </>}
-        {level !== 'Expert' && <>
+  const promos = level !== 'Expert' && !filtering && <>
           <div className="tile-grid" data-testid="train-indoor-bikes" style={{ marginBottom: 14 }}>
             <Link to="/record?type=indoor-cycle&kind=indoor" className="tile feature">
               <div className="kicker">New · No GPS</div>
@@ -58,16 +60,34 @@ export default function Train() {
             <div className="row"><div style={{ flex: 1 }}><div className="kicker">New · HYROX</div><h2>Race Simulator</h2><p className="muted small" style={{ margin: '6px 0 0' }}>8 × 1 km runs + 8 stations in the official order. Tap through splits, compare to your last sim.</p></div><Icon name="flag" size={36} className="y" /></div>
           </Link>
           <UltraCard id="ultra-entry" />
+        </>;
+  return (
+    <Page title="Train" kicker="Programs · Library · Log" wide actions={<Link className="btn sm y" to="/train/log"><Icon name="plus" size={18} />Log</Link>}>
+      <Segmented value={tab} onChange={(v) => setSp({ tab: v })} options={[{ v: 'programs', label: 'Programs' }, { v: 'library', label: 'Exercises' }, { v: 'templates', label: 'My workouts' }, { v: 'history', label: 'History' }]} />
+
+      {tab === 'programs' && <>
+        <CoachCard where="train" />
+        <div data-testid="level-filter"><Segmented small value={level} onChange={(v) => goProgs({ level: v })} options={[{ v: 'all', label: 'All levels' }, ...LEVELS.map((l) => ({ v: l, label: l }))]} /></div>
+        <div data-testid="discipline-filter"><Segmented small value={disc} onChange={(v) => goProgs({ discipline: v })} options={[{ v: 'all', label: 'All disciplines' }, ...DISCIPLINES.map((d) => ({ v: d, label: d }))]} /></div>
+        <div className="search field"><Icon name="search" size={18} /><input data-testid="program-search" placeholder="Search programs, workouts, equipment" value={pq} onChange={(e) => setPq(e.target.value)} /></div>
+        <p className="muted small" data-testid="program-count" style={{ margin: '2px 0 12px' }}>{progs.length} program{progs.length === 1 ? '' : 's'} · {sessionCount} workouts{level !== 'all' ? ` · ${level}` : ''}{disc !== 'all' ? ` · ${disc}` : ''}</p>
+        {level === 'Expert' && <>
+          <ExpertNote compact />
+          <p className="muted small" style={{ marginTop: -4 }}>Advanced programs for athletes who already train consistently: calisthenics skills, Daniels-style running, power-based cycling, HYROX race sharpening and concurrent hybrid weeks. Each lists its prerequisites and sources.</p>
+          <UltraCard id="ultra-entry-expert" />
         </>}
+        {level === 'all' && promos}
+        {!progs.length && <Empty title="No programs match" icon="search">Try another discipline, level or search word.</Empty>}
         <div className="tile-grid" data-testid="program-grid">{mainProgs.map((p) => <ProgramTile key={p.id} p={p} />)}</div>
         {expertProgs.length > 0 && <>
-          <div className="tier-head"><h2>Expert tier</h2><button className="link" onClick={() => setSp({ tab: 'programs', level: 'Expert' })}>Only Expert →</button></div>
+          <div className="tier-head"><h2>Expert tier</h2><button className="link" onClick={() => goProgs({ level: 'Expert' })}>Only Expert →</button></div>
           <div className="tile-grid">{expertProgs.map((p) => <ProgramTile key={p.id} p={p} />)}</div>
         </>}
+        {level !== 'all' && promos && <><div className="tier-head"><h2>More ways to train</h2></div>{promos}</>}
       </>}
 
       {tab === 'library' && <>
-        <div className="search field"><Icon name="search" size={18} /><input placeholder="Search 50+ exercises, muscles, equipment" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="search field"><Icon name="search" size={18} /><input placeholder={`Search ${EXERCISES.length}+ exercises, muscles, equipment`} value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <Segmented small value={cat} onChange={setCat} options={[{ v: 'all', label: 'All' }, ...CATS]} />
         <Card>{ex.map((e) => <RowLink key={e.id} to={`/train/exercise/${e.id}`} icon={e.cat === 'cardio' ? 'record' : e.cat === 'hyrox' ? 'flag' : 'train'} title={e.name} sub={`${e.muscles} · ${e.equipment}`} right={<Pill tone={e.level === 'Beginner' ? undefined : e.level === 'Expert' ? 'expert' : 'yellow'}>{e.level}</Pill>} />)}
           {!ex.length && <Empty title="No matches" icon="search">Try another word.</Empty>}</Card>
@@ -104,7 +124,7 @@ function ProgramTile({ p }: { p: Program }) {
       <div className="kicker">{expert ? `Expert · ${p.discipline}` : p.discipline}</div>
       <h3>{p.name}</h3>
       <div className="muted small">{p.summary}</div>
-      <div className="meta"><Pill tone={expert ? 'expert' : undefined}>{p.level}</Pill><Pill>{p.weeks} wk</Pill><Pill>{p.perWeek}×/wk</Pill></div>
+      <div className="meta"><Pill tone={expert ? 'expert' : undefined}>{p.level}</Pill><Pill>{p.weeks} wk</Pill><Pill>{p.perWeek}×/wk</Pill><Pill>{p.sessions.length} workouts</Pill></div>
     </Link>
   );
 }

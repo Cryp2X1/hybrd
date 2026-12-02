@@ -35,9 +35,11 @@ check('intensity text pace, no race', intensityText({ pace: 'I' }, { units: 'met
 const { PROGRAMS, HYROX_STATIONS, HYROX_DIVISIONS } = await import('../src/data/programs.ts');
 const { exById } = await import('../src/data/exercises.ts');
 const experts = PROGRAMS.filter((p) => p.level === 'Expert');
-check('5 expert programs', experts.length === 5, experts.map((p) => p.id).join(','));
+const ORIG_EXPERT = ['cali-expert', 'run-expert', 'ride-expert', 'hyrox-expert', 'hybrid-expert'];
+check('original 5 expert programs intact', ORIG_EXPERT.every((id) => experts.some((p) => p.id === id)), experts.map((p) => p.id).join(','));
 for (const d of ['Calisthenics', 'Running', 'Cycling', 'HYROX', 'Hybrid']) check(`expert ${d} exists`, experts.some((p) => p.discipline === d));
-check('base programs intact (10)', PROGRAMS.filter((p) => p.level !== 'Expert').length === 10);
+const ORIG_BASE = ['cali-foundations', 'cali-skills', 'run-5k', 'run-10k', 'walk-ladder', 'ride-base', 'indoor-bike', 'hiit-engine', 'hyrox-prep', 'hybrid-week'];
+check('original 10 base programs intact', ORIG_BASE.every((id) => PROGRAMS.some((p) => p.id === id && p.level !== 'Expert')));
 for (const p of experts) {
   check(`${p.id} has prereqs + sources`, !!p.prereqs?.length && !!p.sources?.length);
   for (const s of p.sessions) {

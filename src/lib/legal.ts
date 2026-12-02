@@ -4,11 +4,12 @@
 // users, is also logged server-side in public.legal_acceptances (append-only) as proof of assent.
 
 /** Bump a date when the document changes in a way people must accept again (Terms / Privacy) or re-consent to (health). */
-export const LEGAL_VERSIONS = { terms: '2026-11-26', privacy: '2026-11-26', health: '2026-11-26', location: '2026-11-26' } as const;
+export const LEGAL_VERSIONS = { terms: '2026-12-02', privacy: '2026-12-02', health: '2026-12-02', location: '2026-11-26' } as const;
 export type LegalVersions = { terms: string; privacy: string; health: string; location: string };
 
 /** Short "what changed" list shown on the re-accept prompt for the current version. */
 export const LEGAL_CHANGES: string[] = [
+  'The Terms, Privacy Policy and related legal pages now identify the operator as HYBRD.',
   'New Terms of Service: you are responsible for how you use HYBRD, with an assumption of risk, limits on our liability and a release.',
   'Disputes go to individual arbitration (with a 30-day opt-out and a small-claims option) instead of class actions.',
   'New Privacy Policy and a separate Consumer Health Data Privacy Policy. Still no ads, no selling and no tracking.',
@@ -96,18 +97,18 @@ export const PLACEHOLDERS: Record<string, string> = {
   APP_URL: 'App URL',
 };
 /**
- * The operator's details as given by the owner (Jose, 2026-11-26). Built in so the published pages are complete even
+ * The operator's details. Built in so the published pages are complete even
  * when a deployed config.js predates these keys; config.js values override them. Notices go by email only
  * (no postal mailing address yet). HYBRD is offered in the US only.
  */
 export const LEGAL_DEFAULTS = {
-  legalName: 'José Manuel Cruz Ortiz, an individual doing business as HYBRD',
+  legalName: 'HYBRD',
   contactEmail: 'hybrdbeast@gmail.com',
   governingState: 'Ohio',
   venueCounty: 'Delaware County',
   legalEffectiveDate: 'November 26, 2026',
-  legalLastUpdated: 'November 26, 2026',
-  dmcaAgentName: 'José Manuel Cruz Ortiz',
+  legalLastUpdated: 'December 2, 2026',
+  dmcaAgentName: 'HYBRD',
   dmcaAgentEmail: 'hybrdbeast@gmail.com',
   backupRetentionDays: '30',
 } as const;

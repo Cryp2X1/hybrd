@@ -1,6 +1,7 @@
 import type { WorkoutType } from '../lib/types';
 import type { Intensity, PlanStep } from '../lib/intensity';
 import { expertPrograms } from './expert';
+import { beginnerPlusPrograms, expertPlusPrograms } from './plus';
 
 /** A block may carry an intensity: a Daniels pace (E/M/T/I/R), a %FTP range (Coggan) or a plain RPE. */
 export interface Block extends Intensity { exId: string; sets: number; reps?: number; timeSec?: number; distanceM?: number; note?: string }
@@ -14,6 +15,8 @@ export interface Session {
   pieces?: string[];
   /** Cycling sessions that work both indoors and outdoors. */
   anyBike?: boolean;
+  /** Optional coaching detail shown on the program page. */
+  warmup?: string; cooldown?: string; easier?: string; harder?: string; cues?: string[];
 }
 export type Level = 'Beginner' | 'Intermediate' | 'Expert' | 'All levels';
 /** Difficulty tiers shown in Train, easiest first. 'All levels' programs appear under Beginner and Intermediate. */
@@ -27,6 +30,10 @@ export interface Program {
   week?: string[];
   /** Source ids from data/sources.ts. */
   sources?: string[];
+  /** Equipment tags shown on the tile and searchable in Train. */
+  equipment?: string[];
+  /** Who it is for, in one line. */
+  audience?: string;
 }
 
 export const HYROX_STATIONS = [
@@ -168,5 +175,5 @@ const BASE_PROGRAMS: Program[] = [
     ],
   },
 ];
-export const PROGRAMS: Program[] = [...BASE_PROGRAMS, ...expertPrograms(raceBlocks)];
+export const PROGRAMS: Program[] = [...BASE_PROGRAMS, ...beginnerPlusPrograms(raceBlocks), ...expertPrograms(raceBlocks), ...expertPlusPrograms(raceBlocks)];
 export const programById = (id: string) => PROGRAMS.find((p) => p.id === id);

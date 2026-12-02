@@ -1,6 +1,6 @@
 # Fitness & Nutrition Disclaimer
 
-**Effective date:** November 26, 2026 · **Last updated:** November 26, 2026
+**Effective date:** November 26, 2026 · **Last updated:** December 2, 2026
 
 **HYBRD IS FOR GENERAL INFORMATION AND PERSONAL TRACKING ONLY. IT IS NOT MEDICAL, NUTRITIONAL, PSYCHOLOGICAL OR OTHER PROFESSIONAL ADVICE, AND IT DOES NOT DIAGNOSE, TREAT, CURE OR PREVENT ANY CONDITION.**
 

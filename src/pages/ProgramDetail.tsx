@@ -8,6 +8,8 @@ import { fmtDist, fmtOfficial, fmtShort, fmtTime, localizeOfficial, officialWork
 import { intensityText } from '../lib/intensity';
 import { DistToggle } from '../components/UnitToggle';
 import { ExpertNote, TargetsCard } from '../components/Expert';
+import { Icon } from '../components/Icon';
+import { BEGINNER_SAFETY } from '../data/plusBeginner';
 
 /** Where a session's "start" buttons go. */
 export function sessionTimerLink(pid: string, s: Session) {
@@ -33,11 +35,14 @@ export default function ProgramDetail() {
     <Page title={p.name} kicker={`${p.discipline} · ${p.level}`} back={`/train?tab=programs${expert ? '&level=Expert' : ''}`}>
       <Card className="hero">
         <p>{p.summary}</p>
-        <div className="row wrap">{expert && <Pill tone="expert">Expert</Pill>}<Pill tone="yellow">{p.weeks} weeks</Pill><Pill>{p.perWeek} sessions / week</Pill><Pill>{done} logged</Pill></div>
+        {p.audience && <p className="muted small" data-testid="audience"><b>Who it’s for:</b> {p.audience}</p>}
+        <div className="row wrap">{expert && <Pill tone="expert">Expert</Pill>}<Pill tone="yellow">{p.weeks} weeks</Pill><Pill>{p.perWeek} sessions / week</Pill><Pill>{p.sessions.length} workouts</Pill><Pill>{done} logged</Pill></div>
+        {p.equipment && <div className="row wrap" style={{ marginTop: 8 }} data-testid="equipment">{p.equipment.map((x) => <Pill key={x}>{x}</Pill>)}</div>}
       </Card>
       {expert && <ExpertNote />}
+      {p.level === 'Beginner' && <div className="banner info beginner-note" data-testid="beginner-note"><Icon name="info" size={18} /><div><b>Beginner · start easy.</b><ul className="cues tight">{BEGINNER_SAFETY.map((x) => <li key={x}>{x}</li>)}</ul></div></div>}
       {p.prereqs && <Card><h3 style={{ marginBottom: 10 }}>Before you start</h3><ul className="cues prereq" data-testid="prereqs">{p.prereqs.map((x) => <li key={x}>{x}</li>)}</ul>
-        <p className="muted small" style={{ marginBottom: 0 }}>Not there yet? Start with the {p.discipline} Intermediate program, or scale each session (easier progression, fewer reps, lighter load).</p></Card>}
+        <p className="muted small" style={{ marginBottom: 0 }}>{expert ? <>Not there yet? Start with the {p.discipline} Intermediate program, or scale each session (easier progression, fewer reps, lighter load).</> : <>Not sure you’re ready? Scale each session (easier version, fewer reps, lighter load) and take an extra rest day. Every session lists an easier and a harder option.</>}</p></Card>}
       {(usesPace || usesFtp) && <TargetsCard show={usesPace && usesFtp ? 'both' : usesFtp ? 'ride' : 'run'} />}
       {p.discipline === 'HYROX' && <Card>
         <div className="card-head"><h3>Race format · {div.label}</h3><div className="row" style={{ gap: 10 }}><DistToggle /><Link to="/settings/profile">Division</Link></div></div>
@@ -51,7 +56,11 @@ export default function ProgramDetail() {
         return (
           <Card key={s.id}>
             <div className="card-head"><div><div className="kicker">{s.anyBike ? 'Bike · indoor or outdoor' : typeLabel(s.type)} · ~{s.minutes} min</div><h3>{s.name}</h3><div className="muted small">{s.focus}</div></div></div>
+            {s.warmup && <p className="sess-note" data-testid={`warmup-${s.id}`}><b>Warm-up</b> {s.warmup}</p>}
             {s.blocks.map((b, i) => { const e = exById(b.exId); const it = intensityText(b, profile); return <div key={i} className="food-row"><div className="fr-main"><Link to={`/train/exercise/${b.exId}`} className="fr-name">{e?.name || b.exId}</Link>{b.note && <div className="fr-sub">{b.note}</div>}</div><div className="fr-k">{target(b)}{it && <span className="fr-int">{it}</span>}</div></div>; })}
+            {s.cooldown && <p className="sess-note" data-testid={`cooldown-${s.id}`}><b>Cool-down</b> {s.cooldown}</p>}
+            {(s.easier || s.harder) && <p className="sess-note" data-testid={`scale-${s.id}`}>{s.easier && <><b>Easier</b> {s.easier} </>}{s.harder && <><b>Harder</b> {s.harder}</>}</p>}
+            {s.cues && s.cues.length > 0 && <ul className="cues tight sess-cues" data-testid={`cues-${s.id}`}>{s.cues.map((c) => <li key={c}>{c}</li>)}</ul>}
             <div className="row wrap" style={{ marginTop: 12 }}>
               {tl && <Link className="btn sm y" to={tl.to} data-testid={`timer-${s.id}`}>{tl.label}</Link>}
               {['run', 'walk', 'cycle'].includes(s.type) && !s.timer && !s.plan ? <Link className="btn sm y" to={`/record?type=${s.type}`}>Start with GPS</Link> : null}

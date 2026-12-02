@@ -48,7 +48,7 @@ export default function Me() {
             <RowLink to="/routes" icon="map" title="Route history" sub="Every GPS activity on one map" />
             <RowLink to="/fuel/calculator" icon="fuel" title="Calorie targets" sub="TDEE calculator" />
           </Card>
-          <p className="muted small">HYBRD · made for José Manuel Cruz Ortiz & friends. <Link className="link" to="/settings/about">About</Link></p>
+          <p className="muted small">HYBRD · made for athletes & friends. <Link className="link" to="/settings/about">About</Link></p>
         </div>
       </div>
     </Page>

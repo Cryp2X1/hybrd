@@ -44,7 +44,7 @@ check('blank config value falls back to the owner default', vals.GOVERNING_STATE
 const none = legalValues({}, 'https://x.test/hybrd/', LEGAL_VERSIONS, {});
 check('with no config and no defaults a value stays a visible placeholder', !('GOVERNING_STATE' in none) && fillPlaceholders('law of [[GOVERNING_STATE]]', none) === 'law of [[GOVERNING_STATE]]' && missingPlaceholders('a [[GOVERNING_STATE]] b')[0] === 'GOVERNING_STATE');
 const def = legalValues(undefined, 'https://x.test/hybrd/');
-check('owner details filled: José Manuel Cruz Ortiz dba HYBRD, hybrdbeast@gmail.com, Ohio, Delaware County, Nov 26 2026', /^José Manuel Cruz Ortiz, an individual doing business as HYBRD$/.test(def.LEGAL_NAME) && def.CONTACT_EMAIL === 'hybrdbeast@gmail.com' && def.DMCA_AGENT_EMAIL === 'hybrdbeast@gmail.com' && def.DMCA_AGENT_NAME === 'José Manuel Cruz Ortiz' && def.GOVERNING_STATE === 'Ohio' && def.VENUE_COUNTY === 'Delaware County' && def.EFFECTIVE_DATE === 'November 26, 2026' && def.LAST_UPDATED === 'November 26, 2026' && def.BACKUP_RETENTION_DAYS === '30');
+check('owner details filled: HYBRD, hybrdbeast@gmail.com, Ohio, Delaware County, effective Nov 26 2026, last updated Dec 2 2026', /^HYBRD$/.test(def.LEGAL_NAME) && def.CONTACT_EMAIL === 'hybrdbeast@gmail.com' && def.DMCA_AGENT_EMAIL === 'hybrdbeast@gmail.com' && def.DMCA_AGENT_NAME === 'HYBRD' && def.GOVERNING_STATE === 'Ohio' && def.VENUE_COUNTY === 'Delaware County' && def.EFFECTIVE_DATE === 'November 26, 2026' && def.LAST_UPDATED === 'December 2, 2026' && def.BACKUP_RETENTION_DAYS === '30');
 const allDocs = (['terms', 'privacy', 'health-data', 'disclaimer', 'dmca', 'delete-account'] as const).map((id) => fillPlaceholders(doc(id), def));
 check('every document is fully filled (no [[TOKENS]] left)', allDocs.every((d) => missingPlaceholders(d).length === 0));
 check('source documents carry the final text (no tokens in src/legal)', (['terms', 'privacy', 'health-data', 'disclaimer', 'dmca', 'delete-account'] as const).every((id) => !/\[\[[A-Z_]+\]\]/.test(doc(id))));
@@ -52,7 +52,7 @@ check('versions in the document headers match LEGAL_VERSIONS', new RegExp(`Versi
 check('no blank or placeholder wording left in the documents', allDocs.every((d) => !/\[\[|TODO|YOUR_|placeholder|\bTBD\b|\[(name|address|state|county|date)\]/i.test(d)));
 check('notices only by email: no postal address, arbitration notice + opt-out + DMCA go to the email', !/MAILING_ADDRESS|DMCA_AGENT_ADDRESS|DMCA_AGENT_PHONE/.test(allDocs.join('\n')) && /Notice of dispute/.test(allDocs[0]) && /opt out of this arbitration agreement by sending an email to hybrdbeast@gmail\.com/.test(allDocs[0]) && /must be sent by email/.test(allDocs[0]) && /\*\*Email:\*\* hybrdbeast@gmail\.com/.test(allDocs[4]));
 check('Ohio law, Delaware County venue and small claims, US only', /laws of the State of \*\*Ohio\*\*/.test(allDocs[0]) && /Delaware County, Ohio, USA/.test(allDocs[0]) && /small-claims court\*\* \(in the county where you live or in Delaware County, Ohio\)/.test(allDocs[0]) && /intended for users in the \*\*United States\*\*/.test(allDocs[0]) && /United States only/.test(allDocs[1]));
-check('effective + last updated dates on every document', allDocs.every((d) => /Effective date:\*\* November 26, 2026 · \*\*Last updated:\*\* November 26, 2026/.test(d)));
+check('effective + last updated dates on every document', allDocs.every((d) => /Effective date:\*\* November 26, 2026 · \*\*Last updated:\*\* December 2, 2026/.test(d)));
 
 // ---------- markdown
 const inl = inline('**Bold** and *it* and [Terms](/legal/terms) and [[LEGAL_NAME]].');
@@ -92,7 +92,7 @@ check('privacy links the separate health-data policy', /\(\/legal\/health-data\)
 check('health-data policy: the five MHMDA elements', /Categories of consumer health data we collect/.test(H) && /Sources/.test(H) && /Categories of consumer health data we share/.test(H) && /Third parties and affiliates/.test(H) && /Your rights and how to use them/.test(H));
 check('health-data policy: no unrelated content (no Terms / arbitration)', !/arbitration/i.test(H) && !/cookie/i.test(H));
 check('disclaimer: see a doctor + 988 + estimates', /Talk to a doctor/.test(D) && /988/.test(D) && /can be inaccurate/.test(D));
-check('dmca: agent named, six elements, counter-notice, 10–14 business days, repeat infringers, 512(f)', /\*\*Name:\*\* José Manuel Cruz Ortiz/.test(M) && /penalty of perjury/.test(M) && /Counter-notice/.test(M) && /10 to 14 business days/.test(M) && /Repeat infringers/.test(M) && /512\(f\)/.test(M));
+check('dmca: agent named, six elements, counter-notice, 10–14 business days, repeat infringers, 512(f)', /\*\*Name:\*\* HYBRD/.test(M) && /penalty of perjury/.test(M) && /Counter-notice/.test(M) && /10 to 14 business days/.test(M) && /Repeat infringers/.test(M) && /512\(f\)/.test(M));
 check('dmca: does not claim registration (to-do for the owner)', !/is registered/i.test(M));
 check('deletion page: in-app path, email path (Google Play), what is kept', /Settings › Account › Delete account/.test(X) && /Delete my HYBRD account/.test(X) && /What we keep/.test(X) && /30 days/.test(X));
 
