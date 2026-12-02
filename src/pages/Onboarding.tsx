@@ -4,6 +4,7 @@ import { useStore } from '../lib/store';
 import { ACTIVITY_LEVELS, computeTargets, fromW, toW, wu, wUnit, localeUnits } from '../lib/calc';
 import type { Discipline, Goal, Profile, Sex, Units } from '../lib/types';
 import { Icon } from '../components/Icon';
+import { Brand } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { buildSample } from '../lib/sample';
 import { demoCenter } from '../lib/location';
@@ -44,9 +45,8 @@ export default function Onboarding() {
 
   if (step === 0) return (
     <div className="onb">
-      <div className="brand"><span className="brand-mark">H</span>HYBRD</div>
+      <Brand />
       <div className="onb-hero">
-        <div className="kicker">Train · Track · Fuel</div>
         <h1>Built for<span className="y">hybrid</span>athletes.</h1>
         <div className="feature-list">
           <div><Icon name="bolt" />Hybrid Score — strength, engine, consistency, fuel</div>

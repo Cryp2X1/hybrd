@@ -699,3 +699,20 @@ Request (Jose): report user / report content / restrict messaging / remove conte
 - **HB-1 + HB-2 deploy prepared (Dec 2, 2026, America/New_York)** — Jose approved going live with the operator-name removal and the new Beginner/Expert workouts. `npm run build` was clean. Packages: `/workspace/hybrd-dist-latest.zip`, `/workspace/hybrd-source-latest.tar.gz`. Local fast-forward commits are ready on `/tmp/hybrd-deploy` (`main` = `58e2aab2846eecd05ab954b8a2be31c599e10c20`, `source` = `4dfbadfc34341b0427db0556f13277e0737b51a6`), parents are the current `origin/main` (`be45973`) and `origin/source` (`c332bce`). The box `git`/`gh` CLI is not logged in, so the push to `Cryp2X1/hybrd` was not completed in this step (no force used). Live site still serves the 26 Nov 2026 v1.7 build until those commits are pushed.
 
 - **Deployed HB-1 and HB-2 to GitHub Pages (Dec 2, 2026, 6:54 AM America/New_York)** — Jose approved. Fast-forward pushes (no force): `main` `58e2aab2846eecd05ab954b8a2be31c599e10c20`, `source` `bd2f9ee9786a35f442f505a5f30abb77e9adc31f`. Pages workflow `pages-build-deployment` run 46875830885 succeeded. Live https://cryp2x1.github.io/hybrd/ serves `assets/index-Nh-1mLAb.js` (matches `dist/index.html`). HTTP 200 on `/hybrd/`, `/hybrd/train/`, `/hybrd/legal/`, `/hybrd/legal/terms/`, `/hybrd/legal/privacy/`, `/hybrd/config.js`. Live `config.js` has `legalName: 'HYBRD'` and `dmcaAgentName: 'HYBRD'` with no personal full name.
+
+## Brand lockup subtitle — TRAIN · TRACK · FUEL (Dec 2, 2026, America/New_York)
+
+Request (Jose): add the approved `TRAIN · TRACK · FUEL` subtitle under the HYBRD wordmark, keeping the app’s existing aesthetics (header proportions, yellow Messages button alignment, no crowding on 320–390 px phones, readable in Dark and Light).
+
+- **Shared lockup** — new `Brand` component in `src/components/ui.tsx`. Yellow `H` mark + Anton wordmark, with a subtle JetBrains Mono tagline (`var(--mut)`) and accent-coloured mid-dots (`var(--ya)`, the theme’s yellow/gold token — readable on both Dark and Light).
+- **Where it appears:** mobile top header, desktop sidebar, loading splash, Onboarding/Welcome (the old hero kicker of the same words was removed so it isn’t doubled), standalone Legal bar, and the public shared-activity header. The sidebar footer no longer repeats the same line under the logo. Settings › About still shows the version line as before.
+- **Narrow phones:** at ≤360 px the wordmark + tag hide (same as the previous “H mark only” behaviour) so the Messages button and nav icons stay aligned with no wrap or sideways scroll. At 361–430 px the tag shrinks slightly and stays on one line.
+- **Not deployed** in this step — Jose will review preview screenshots first.
+
+## Brand tagline flush under the HYBRD wordmark (Dec 2, 2026, America/New_York)
+
+Request (Jose): `TRAIN · TRACK · FUEL` must completely fit under the HYBRD wordmark — never wider.
+
+- The previous pass sized the lockup to the tagline, so the wordmark box looked as wide as the tag while the HYBRD letters themselves were narrower (the tag stuck out past the D).
+- Fix: `.brand-lockup` / `.brand-name` use `width: max-content` so the stack is the true wordmark width; the tag uses `width: 0; min-width: 100%; max-width: 100%` and `justify-content: space-between`, with font-size `.25em` of the wordmark (and tight tracking) so the words + accent dots stay inside that width and sit flush left-to-right under HYBRD. Scales automatically at 22px (phone header), 26px (onboarding / legal / share / splash) and 30px (desktop sidebar).
+- Not deployed — Jose will review the new `brand-fit-*.png` previews first.

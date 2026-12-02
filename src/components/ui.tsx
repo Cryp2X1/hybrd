@@ -98,3 +98,19 @@ export function NumberStepper({ value, onChange, step = 1, min = 0, max = 9999, 
 }
 export const Pill = ({ children, tone }: { children: ReactNode; tone?: 'yellow' | 'dim' | 'expert' }) => <span className={`pill ${tone || ''}`}>{children}</span>;
 export const Disclaimer = () => <p className="muted small">Not medical advice. Numbers are estimates from public datasets and position stands; individual needs vary. For a personal plan, see a registered dietitian (look for the CSSD sports credential).</p>;
+
+/** Shared HYBRD wordmark + TRAIN · TRACK · FUEL tagline used in the header, sidebar, splash and public bars. */
+export function Brand({ className = '', to }: { className?: string; to?: string }) {
+  const inner = (
+    <>
+      <span className="brand-mark" aria-hidden="true">H</span>
+      <span className="brand-lockup">
+        <span className="brand-name">HYBRD</span>
+        <span className="brand-tag"><span className="brand-word">TRAIN</span><span className="brand-dot" aria-hidden="true">·</span><span className="brand-word">TRACK</span><span className="brand-dot" aria-hidden="true">·</span><span className="brand-word">FUEL</span></span>
+      </span>
+    </>
+  );
+  const cls = className ? `brand ${className}` : 'brand';
+  if (to) return <Link to={to} className={cls} aria-label="HYBRD — Train, Track, Fuel">{inner}</Link>;
+  return <div className={cls} aria-label="HYBRD — Train, Track, Fuel">{inner}</div>;
+}

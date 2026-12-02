@@ -3,7 +3,7 @@
 // These pages also open without onboarding (public URLs for app stores and the MHMDA homepage link).
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Page, Card, RowLink } from '../components/ui';
+import { Brand, Page, Card, RowLink } from '../components/ui';
 import { Markdown, LegalLinks, useLegal, DataConsentsCard } from '../components/Legal';
 import { appUrl } from '../lib/config';
 import { fillPlaceholders, isLegalDocId, LEGAL_DOCS, legalValues, minAge, type LegalDocId } from '../lib/legal';
@@ -24,7 +24,7 @@ export const legalText = (id: LegalDocId) => fillPlaceholders(LEGAL_MD[id], valu
 function Standalone({ children }: { children: React.ReactNode }) {
   return (
     <div className="lg-standalone">
-      <div className="lg-sa-bar"><Link to="/" className="brand"><span className="brand-mark">H</span>HYBRD</Link><div className="spacer" /><Link className="btn sm" to="/">Open HYBRD</Link></div>
+      <div className="lg-sa-bar"><Brand to="/" /><div className="spacer" /><Link className="btn sm" to="/">Open HYBRD</Link></div>
       {children}
     </div>
   );

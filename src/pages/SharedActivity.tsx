@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { Brand } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { useStore } from '../lib/store';
 import { getSupabase } from '../lib/supabase';
@@ -47,7 +48,7 @@ export default function SharedActivity() {
 
   const head = (
     <header className="pub-head">
-      <Link to="/" className="brand"><span className="brand-mark">H</span>HYBRD</Link>
+      <Brand to="/" />
       <span className="spacer" />
       {!user && configured && <Link className="btn sm" to="/sign-in">Sign in</Link>}
     </header>

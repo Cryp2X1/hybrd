@@ -14,7 +14,7 @@ import { DmBanner, MessagesLink } from './components/Messages';
 import { CallLayer } from './components/Call';
 import { AccountGate } from './components/Safety';
 import { ConsentGate, LegalGate, LegalLinks } from './components/Legal';
-import { Card } from './components/ui';
+import { Brand, Card } from './components/ui';
 import { useTheme, hasStoredPref, readStoredPref, setStoredPref, parsePref } from './lib/theme';
 
 const Onboarding = lazy(() => import('./pages/Onboarding'));
@@ -126,7 +126,7 @@ export function App() {
   // Map privacy: every person gets a secret random seed for the start/end and zone offsets (synced privately).
   useEffect(() => { if (ready && profile.onboarded && !profile.privacy?.seed) setProfile({ privacy: { ...(profile.privacy || {}), seed: newSeed() } }); }, [ready, profile.onboarded, profile.privacy?.seed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!ready) return <div className="onb"><div className="onb-hero"><div className="brand"><span className="brand-mark">H</span>HYBRD</div></div></div>;
+  if (!ready) return <div className="onb"><div className="onb-hero"><Brand /></div></div>;
   const authPaths = ['/sign-in', '/sign-up', '/forgot', '/reset-password'];
   // Shared activity links open for anyone — no onboarding, no app chrome — when this browser hasn't used HYBRD.
   if (loc.pathname === '/a' && !profile.onboarded) return <Suspense fallback={null}><SharedActivity /></Suspense>;
@@ -140,16 +140,16 @@ export function App() {
   return (
     <div className={`shell ${live && loc.pathname === '/record' ? 'focus' : ''} ${loc.pathname.startsWith('/messages') ? 'dm-route' : ''} ${dmChat ? 'dm-chat-open' : ''}`}>
       <nav className="side-nav" aria-label="Main">
-        <div className="brand"><span className="brand-mark">H</span>HYBRD</div>
+        <Brand />
         {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} />{n.label}{n.to === '/record' && live && <span className="live-dot" style={{ marginLeft: 'auto' }} />}{n.to === '/social' && badge > 0 && <span className="s-badge" style={{ marginLeft: 'auto' }} data-testid="side-social-badge">{badge}</span>}{n.to === '/messages' && dmBadge > 0 && <span className="s-badge" style={{ marginLeft: 'auto' }} data-testid="side-dm-badge">{dmBadge}</span>}</NavLink>)}
         <NavLink to="/settings" className="side-set" data-testid="side-settings"><Icon name="gear" />Settings</NavLink>
         <NavLink to="/me" className="side-me" data-testid="side-me"><Avatar size={26} /><span className="side-me-n">{profile.name ? profile.name.split(' ')[0] : 'Me'}</span></NavLink>
         <NavLink to="/train/log" className="side-cta">Log a workout</NavLink>
-        <div className="side-foot"><ModeChip /><div style={{ marginTop: 10 }}>Train · Track · Fuel</div><LegalLinks className="side-legal" /></div>
+        <div className="side-foot"><ModeChip /><LegalLinks className="side-legal" /></div>
       </nav>
       <main className="main">
         <div className="desk-bar"><MessagesLink className="desk-dm" size={20} testid="desk-messages"><span>Messages</span></MessagesLink></div>
-        <div className="topbar"><div className="brand"><span className="brand-mark">H</span>HYBRD</div><div className="spacer" /><MessagesLink /><NavLink to="/coach" className="top-coach" aria-label="HYBRD Coach"><Icon name="coach" size={18} /><span className="top-coach-label">Coach</span></NavLink><ModeChip /><NavLink to="/settings" className="top-set" aria-label="Settings" data-testid="top-settings"><Icon name="gear" size={20} /></NavLink><NavLink to="/me" className="top-av" aria-label="Me"><Avatar size={32} /></NavLink></div>
+        <div className="topbar"><Brand /><div className="spacer" /><MessagesLink /><NavLink to="/coach" className="top-coach" aria-label="HYBRD Coach"><Icon name="coach" size={18} /><span className="top-coach-label">Coach</span></NavLink><ModeChip /><NavLink to="/settings" className="top-set" aria-label="Settings" data-testid="top-settings"><Icon name="gear" size={20} /></NavLink><NavLink to="/me" className="top-av" aria-label="Me"><Avatar size={32} /></NavLink></div>
         <Suspense fallback={<div className="muted" style={{ padding: 30 }}>Loading…</div>}>
           <Routes>
             <Route path="/" element={<Home />} />
