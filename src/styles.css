@@ -75,7 +75,7 @@ p { margin: 0 0 10px; }
 .brand-tag { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 0; min-width: 100%; max-width: 100%; margin-top: .16em; font-family: var(--mono); font-size: .25em; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--mut); line-height: 1; white-space: nowrap; gap: 0; }
 .brand-word { letter-spacing: .02em; margin-right: -.02em; flex: none; }
 .brand-dot { color: var(--ya); letter-spacing: 0; font-size: 1em; line-height: 1; flex: none; transform: translateY(-0.05em); }
-.mode-chip { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--line2); color: var(--mut); padding: 4px 8px; border-radius: 99px; display: inline-flex; gap: 6px; align-items: center; }
+.mode-chip { font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--line2); color: var(--mut); padding: 4px 8px; border-radius: 99px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; flex: none; }
 .mode-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mut2); }
 .mode-chip.on .dot { background: var(--ok); }
 .mode-chip.err .dot { background: var(--bad); }
@@ -631,7 +631,7 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 @media (max-width: 340px) { .wl-opts { grid-template-columns: 1fr; } .wl-big b { font-size: 48px; } }
 
 /* ---------------- HYBRD Coach ---------------- */
-.top-coach { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; color: var(--ya); border: 1px solid rgba(var(--yrgb),.35); border-radius: 99px; padding: 4px 10px 4px 7px; margin-right: 8px; }
+.top-coach { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 800; color: var(--ya); border: 1px solid rgba(var(--yrgb),.35); border-radius: 99px; padding: 4px 10px 4px 7px; margin-right: 8px; white-space: nowrap; flex: none; }
 .top-coach.active { background: var(--y); color: #0a0a0a; }
 .coach-av { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--y); color: #0a0a0a; display: grid; place-items: center; font-family: var(--head); font-size: 18px; }
 .coach-av.big { width: 56px; height: 56px; font-size: 30px; margin-bottom: 10px; }
@@ -1197,7 +1197,8 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 .s-hint.ok { color: var(--ok); } .s-hint.bad, .s-hint .bad { color: var(--bad-t); }
 .s-rules h3 { margin: 16px 0 6px; }
 
-@media (max-width: 430px) { .top-coach { padding-left: 9px; padding-right: 9px; } .top-coach-label { display: none; } }
+/* Coach label hide is in the mobile topbar block above */
+
 
 /* ---------- Fuel › Sleep ---------- */
 .sl-grid { display: grid; gap: 12px; }
@@ -1827,17 +1828,30 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
   .dm-scroll { scroll-behavior: auto; }
 }
 
-/* phone top bar: Social + Messages + Coach + mode + avatar must fit 320–430 px without sideways scroll */
-@media (max-width: 430px) {
-  .topbar { gap: 7px; }
-  .topbar .top-social, .topbar .top-messages { margin-right: 0; }
-  .topbar .mode-chip { padding: 0; width: 30px; height: 30px; justify-content: center; flex: none; }
-  .topbar .mode-chip-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .topbar .mode-chip .dot { width: 9px; height: 9px; }
-  .topbar .brand { min-width: 0; flex: none; }
+/* Mobile top bar is visible below 960px (desktop uses the sidebar). Compact the right-side
+   actions on ALL of those widths so the brand lockup never collides with Messages / Coach.
+   The old 430px-only rules left 431–959px (and some large iPhones) with a full “LOCAL MODE”
+   pill + “Coach” label, which overflowed and drew the yellow Messages button over HYBRD. */
+@media (max-width: 959px) {
+  .topbar { gap: 8px; flex-wrap: nowrap; min-width: 0; }
+  .topbar .brand { flex: 0 0 auto; min-width: 0; }
   .topbar .brand-tag { margin-top: .14em; }
+  .topbar .spacer { flex: 1 1 auto; min-width: 8px; }
+  /* Local / sync status already lives in Settings and the desktop sidebar */
+  .topbar .mode-chip { display: none; }
+  .topbar .top-dm, .topbar .top-social, .topbar .top-coach, .topbar .top-set, .topbar .top-av { margin: 0; flex: 0 0 auto; }
+  .topbar .top-coach { white-space: nowrap; }
+  .topbar .top-set { width: 36px; height: 36px; }
 }
-@media (max-width: 360px) { .topbar .brand-lockup { display: none; } .topbar .brand .brand-mark { font-size: 20px; } }
+@media (max-width: 700px) {
+  .top-coach-label { display: none; }
+  .topbar .top-coach { width: 36px; height: 36px; padding: 0; }
+}
+@media (max-width: 400px) {
+  .topbar { gap: 6px; }
+  .topbar .brand { font-size: 22px; }
+}
+@media (max-width: 340px) { .topbar .brand-lockup { display: none; } .topbar .brand .brand-mark { font-size: 20px; } }
 
 /* ===================== Calls ===================== */
 .rot135 { transform: rotate(135deg); }
@@ -2109,7 +2123,7 @@ body.in-call { overflow: hidden; }
 /* nav entry points */
 .top-set { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line2); color: var(--fg); margin-left: 8px; flex: none; }
 .top-set.active { background: var(--y); color: #0a0a0a; border-color: var(--y); }
-@media (max-width: 400px) { .top-coach-label { display: none; } .top-coach { padding: 5px 7px; } .topbar .brand { font-size: 22px; } .top-social, .top-set { width: 34px; height: 34px; } }
+@media (max-width: 400px) { .topbar .top-set, .topbar .top-coach { width: 34px; height: 34px; } }
 @media (min-width: 960px) { .side-nav .side-set { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; padding-top: 14px; } }
 .me-set .row-link, .me-set a { min-width: 0; }
 

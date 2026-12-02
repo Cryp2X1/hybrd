@@ -718,3 +718,11 @@ Request (Jose): `TRAIN · TRACK · FUEL` must completely fit under the HYBRD wor
 - Not deployed — Jose will review the new `brand-fit-*.png` previews first.
 
 - **Deployed HB-3 to GitHub Pages (Dec 2, 2026, 8:00 AM America/New_York)** — Jose approved the fitted TRAIN · TRACK · FUEL lockup. Fast-forward pushes (no force): `main` `e1dbae4107990eb920ccdd3f2527e392e7c8d22b`, `source` `08f2d0b3a7cdea175190000ba7c295abf73e994f`. Pages workflow `pages-build-deployment` run 46886770864 succeeded. Live https://cryp2x1.github.io/hybrd/ serves `assets/index-Bzp1Mses.js` (matches `dist/index.html`). HTTP 200 on `/hybrd/`, `/hybrd/train/`, `/hybrd/legal/`, `/hybrd/legal/terms/`, `/hybrd/legal/privacy/`, `/hybrd/config.js`.
+
+## Mobile top header overlap fix (Dec 2, 2026, America/New_York)
+
+Request (Jose): on a real iPhone Home screen the yellow Messages button sat on top of the “R”/“D” of HYBRD and covered FUEL, because the right-side cluster (Messages + Coach label + a wrapping LOCAL MODE pill + Settings + avatar) was too wide.
+
+- Cause: compact header rules (`LOCAL MODE` collapsed to a dot, “Coach” label hidden, tighter gaps) only applied at `max-width: 430px`. The mobile top bar is visible up to 959px, so larger iPhones (e.g. 440px Pro Max) and any viewport just over 430px still showed the full Coach label and a wrapping “LOCAL MODE” pill, which overflowed left over the brand. Extra left/right margins on the buttons also stacked on top of `gap`.
+- Fix (CSS only, `src/styles.css`): for every width the topbar is shown (`max-width: 959px`), the brand lockup is `flex: 0 0 auto` (no shrink), the LOCAL MODE chip is hidden (it already lives in Settings and the desktop sidebar), button margins are zeroed in favour of a single gap, pills don’t wrap, and the Coach label is icon-only below 700px. Verified with no overlap and ≥8px between the brand and Messages at 360, 375, 390, 414, 430 and 440 in Dark and Light.
+- Not deployed in this step — Jose will review preview screenshots first.
