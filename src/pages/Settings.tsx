@@ -27,6 +27,7 @@ import { GROUPS, SECTIONS, searchSettings, sectionById, itemPath, LEGACY_REDIREC
 import { trimLabel } from '../components/ActivityPrivacy';
 import { THEME_OPTIONS, prefLabel, useTheme, type ThemePref } from '../lib/theme';
 import type { Goal, Profile } from '../lib/types';
+import { BetaTag } from '../components/BetaGate';
 
 const Account = lazy(() => import('./Account'));
 const Devices = lazy(() => import('./Devices'));
@@ -438,7 +439,7 @@ function AboutSettings() {
   return (
     <SPage id="about">
       <Card>
-        <div className="row gap12"><span className="brand-mark" style={{ width: 52, height: 52, fontSize: 32, borderRadius: 14 }}>H</span><div><h3>HYBRD</h3><div className="muted small">Version {APP_VERSION} · Train · Track · Fuel</div></div></div>
+        <div className="row gap12"><span className="brand-mark" style={{ width: 52, height: 52, fontSize: 32, borderRadius: 14 }}>H</span><div><h3>HYBRD <BetaTag /></h3><div className="muted small">Version {APP_VERSION} · Train · Track · Fuel</div></div></div>
         <p className="muted small">Made for athletes & friends.</p>
       </Card>
       <Card>

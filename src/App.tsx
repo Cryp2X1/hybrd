@@ -16,6 +16,7 @@ import { AccountGate } from './components/Safety';
 import { ConsentGate, LegalGate, LegalLinks } from './components/Legal';
 import { Brand, Card } from './components/ui';
 import { ChallengeWatcher } from './components/Challenges';
+import { BetaTag } from './components/BetaGate';
 import { useTheme, hasStoredPref, readStoredPref, setStoredPref, parsePref } from './lib/theme';
 
 const Onboarding = lazy(() => import('./pages/Onboarding'));
@@ -143,7 +144,7 @@ export function App() {
   return (
     <div className={`shell ${live && loc.pathname === '/record' ? 'focus' : ''} ${loc.pathname.startsWith('/messages') ? 'dm-route' : ''} ${dmChat ? 'dm-chat-open' : ''}`}>
       <nav className="side-nav" aria-label="Main">
-        <Brand />
+        <div className="side-brand"><Brand /><BetaTag className="side-beta" /></div>
         {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} />{n.label}{n.to === '/record' && live && <span className="live-dot" style={{ marginLeft: 'auto' }} />}{n.to === '/social' && badge > 0 && <span className="s-badge" style={{ marginLeft: 'auto' }} data-testid="side-social-badge">{badge}</span>}{n.to === '/messages' && dmBadge > 0 && <span className="s-badge" style={{ marginLeft: 'auto' }} data-testid="side-dm-badge">{dmBadge}</span>}</NavLink>)}
         <NavLink to="/settings" className="side-set" data-testid="side-settings"><Icon name="gear" />Settings</NavLink>
         <NavLink to="/me" className="side-me" data-testid="side-me"><Avatar size={26} /><span className="side-me-n">{profile.name ? profile.name.split(' ')[0] : 'Me'}</span></NavLink>

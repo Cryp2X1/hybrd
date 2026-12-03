@@ -1,0 +1,22 @@
+/* Private beta gate (src/components/BetaGate.tsx). Theme tokens only, so Dark and Light both work. */
+.beta-gate { min-height: 100dvh; display: grid; place-items: center; padding: calc(var(--sat, 0px) + 24px) 20px calc(var(--sab, 0px) + 24px);
+  background: radial-gradient(90% 60% at 100% 0%, rgba(var(--yrgb), .10), transparent 60%), radial-gradient(70% 50% at 0% 100%, rgba(var(--yrgb), .06), transparent 60%), var(--bg); }
+.beta-card { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--line2); border-radius: 22px; padding: 28px 24px 22px; box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .45); }
+.beta-brand { font-size: 30px; margin-bottom: 22px; }
+.beta-kicker { margin-bottom: 12px; }
+.beta-pill { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ya); border: 1px solid rgba(var(--yrgb), .45); background: rgba(var(--yrgb), .08); padding: 5px 10px; border-radius: 99px; }
+.beta-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--y); box-shadow: 0 0 0 3px rgba(var(--yrgb), .18); }
+.beta-title { font-family: var(--head); font-size: clamp(44px, 12vw, 62px); line-height: .92; letter-spacing: .01em; text-transform: uppercase; margin: 0 0 14px; }
+.beta-title .y { display: block; color: var(--ya); }
+.beta-copy { font-size: 14.5px; line-height: 1.5; margin: 0 0 20px; }
+.beta-form .field { margin-bottom: 10px; }
+.beta-form .field input { font-family: var(--mono); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.beta-form .field input[aria-invalid='true'] { border-color: var(--bad); }
+.beta-err { color: var(--bad-t); font-size: 13px; margin: 0 0 10px; }
+.beta-form .btn { margin-top: 4px; }
+.beta-note { text-align: center; margin: 14px 0 6px; }
+.beta-legal { justify-content: center; margin-top: 6px; }
+.beta-tag { display: inline-flex; align-items: center; font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ya); border: 1px solid rgba(var(--yrgb), .45); background: rgba(var(--yrgb), .08); padding: 3px 7px; border-radius: 99px; line-height: 1; white-space: nowrap; vertical-align: middle; }
+.side-brand { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.side-brand .beta-tag.side-beta { margin-top: 4px; flex: none; }
+@media (max-width: 380px) { .beta-card { padding: 24px 18px 18px; } .beta-brand { font-size: 26px; } }

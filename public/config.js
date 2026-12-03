@@ -13,9 +13,15 @@
 // your Supabase backups are kept; minAge = minimum age (default 18; see SETUP §16). HYBRD is offered in the US only.
 // Built-in defaults in src/lib/legal.ts (LEGAL_DEFAULTS) match these, so an older config.js still shows complete pages.
 // Empty legal values fall back to LEGAL_DEFAULTS. Have a lawyer review the documents before launch.
+// Private beta (link-limited): betaGateEnabled shows the invite screen until a browser opens
+//   https://cryp2x1.github.io/hybrd/?invite=<betaInviteCode>  (or types the code). Set betaGateEnabled: false to go public.
+//   Changing betaInviteCode locks everyone out until they get the new link. /legal/* and shared links (/a?id=) stay open.
 window.HYBRD_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  betaGateEnabled: true,
+  betaInviteCode: 'HYBRD-BETA-26',
+  // Supabase project hybrd-beta (Free plan). Publishable key = client-safe; RLS protects every row. Never a secret/service key.
+  supabaseUrl: 'https://mlewgbvdwkvmajsigphz.supabase.co',
+  supabaseAnonKey: 'sb_publishable_U73yLpZvcJCYAC0-U0UYXQ_0iH3wkH7',
   spotifyClientId: '',
   stravaClientId: '',
   stravaTokenUrl: '',

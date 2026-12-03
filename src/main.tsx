@@ -20,16 +20,21 @@ import { MessagesProvider } from './lib/messagesStore';
 import { CallProvider } from './lib/callStore';
 import { captureSpotifyCallback } from './lib/spotify';
 import { captureStravaCallback } from './lib/strava';
+import { captureInvite } from './lib/beta';
+import { BetaGate } from './components/BetaGate';
 
 // Supabase auth emails land on the app root (?next=...). Route there after the session is picked up.
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '');
 // Spotify's PKCE callback also lands on the app root (?code=&state=). Take it before Supabase looks at ?code=.
 captureSpotifyCallback();
 captureStravaCallback();
+// Private beta: ?invite=CODE unlocks this browser and is removed from the address bar.
+captureInvite();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter basename={basename}>
+      <BetaGate>
       <AuthProvider>
         <StoreProvider>
           <MediaProvider>
@@ -49,6 +54,7 @@ createRoot(document.getElementById('root')!).render(
           </MediaProvider>
         </StoreProvider>
       </AuthProvider>
+      </BetaGate>
     </BrowserRouter>
   </StrictMode>,
 );
