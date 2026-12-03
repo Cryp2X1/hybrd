@@ -756,3 +756,6 @@ Request (Jose): hook HYBRD to Supabase's free tier to test full functionality (a
 - **BETA tag:** desktop sidebar next to the brand lockup and Settings › About; not in the phone top bar.
 - **Tests:** new `tools/test-beta.ts` (27) and `tools/shoot-beta.mjs` (20 browser checks). All 24 `tools/test-*.ts` pass; `npm run build` clean. Previews in `/workspace/hybrd-preview/beta-*.png`.
 - Not committed, pushed or deployed — Jose will review previews first.
+
+- **Deployed HB-5 Supabase-connected Private Beta to GitHub Pages (Dec 3, 2026, 5:57 AM America/New_York)** — Jose approved. Fast-forward pushes (no force): `main` `42cd92f20e842baa0a06773167ec28752602caa2`, `source` `14752f135aeab5b0a56942b1e9a56a2dee1b20e6`. Pages workflow `pages-build-deployment` run 47091063922 succeeded. Live https://cryp2x1.github.io/hybrd/ serves `assets/index-T7oT85nk.js` and `assets/index-CUrxBXbi.css` (matches `dist/index.html`) and `<meta name="robots" content="noindex, nofollow"`. Live `config.js` has `https://mlewgbvdwkvmajsigphz.supabase.co`, the publishable key, `betaGateEnabled: true`, `betaInviteCode: 'HYBRD-BETA-26'`, and `legalName: 'HYBRD'` (no `service_role`). HTTP 200 on `/hybrd/`, `/hybrd/robots.txt`, `/hybrd/challenges/`, `/hybrd/train/`, `/hybrd/legal/`, `/hybrd/legal/terms/`, `/hybrd/legal/privacy/`, `/hybrd/config.js`.
+
