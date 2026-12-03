@@ -65,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       friendly(error);
     },
-    async signOut() { const sb = await need(); await sb.auth.signOut(); },
+    async signOut() { const sb = await need(); await sb.auth.signOut(); setSession(null); },
     async sendReset(email) {
       const sb = await need();
       // Land on the app root (always a real 200 page on GitHub Pages); the app then routes to /reset-password.

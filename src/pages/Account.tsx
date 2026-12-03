@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useStore } from '../lib/store';
 import { Page, Card, Banner } from '../components/ui';
@@ -18,6 +18,7 @@ export default function Account() {
   const a = useAuth();
   const st = useStore();
   const toast = useToast();
+  const nav = useNavigate();
   const cfg = getBackendConfig();
   const [cur, setCur] = useState(''), [np, setNp] = useState(''), [np2, setNp2] = useState(''), [ne, setNe] = useState('');
   const [bu, setBu] = useState(cfg.origin === 'device' ? cfg.url : ''), [bk, setBk] = useState(cfg.origin === 'device' ? cfg.anonKey : '');
@@ -67,7 +68,7 @@ export default function Account() {
         <label className="field"><span>New password</span><input type="password" required value={np} onChange={(e) => setNp(e.target.value)} autoComplete="new-password" /></label>
         <label className="field"><span>Confirm new password</span><input type="password" required value={np2} onChange={(e) => setNp2(e.target.value)} autoComplete="new-password" /></label>
       </Form>
-      <div className="row wrap"><button className="btn" onClick={() => a.signOut()}>Sign out</button><Link className="btn ghost" to="/forgot">Send a reset email</Link></div>
+      <div className="row wrap"><button className="btn" data-testid="account-sign-out" onClick={async () => { await a.signOut(); nav('/sign-in', { replace: true }); }}>Sign out</button><Link className="btn ghost" to="/forgot">Send a reset email</Link></div>
       <p className="muted small" style={{ marginTop: 14 }}>App address used for email links: {appUrl()}</p>
       <AccountSafetyCards />
     </Page>

@@ -104,8 +104,9 @@ export function ModeChip() {
 }
 
 export function App() {
-  const { ready, profile, setProfile } = useStore();
-  const { session } = useAuth();
+  const { ready, profile, setProfile, ns } = useStore();
+  const auth = useAuth();
+  const { session } = auth;
   const { s: rec } = useRecorder();
   const { badge } = useSocial();
   const { badge: dmBadge } = useMessages();
@@ -116,9 +117,11 @@ export function App() {
   const { pref: themePref } = useTheme();
   useEffect(() => {
     if (!ready) return;
+    // Don't write theme into a leftover local profile while signed out of a configured backend.
+    if (auth.configured && !auth.user) return;
     if (profile.theme) { if (parsePref(profile.theme) !== themePref) setStoredPref(parsePref(profile.theme)); }
     else if (hasStoredPref()) setProfile({ theme: readStoredPref() });
-  }, [ready, profile.theme, themePref]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, profile.theme, themePref, auth.configured, auth.user]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCuePrefs(profile.sound !== false, !!profile.voice); }, [profile.sound, profile.voice]);
   // Auth email landings: /?next=reset-password | account
   useEffect(() => {
@@ -128,14 +131,31 @@ export function App() {
   }, [loc.search, session, nav]);
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   // Map privacy: every person gets a secret random seed for the start/end and zone offsets (synced privately).
-  useEffect(() => { if (ready && profile.onboarded && !profile.privacy?.seed) setProfile({ privacy: { ...(profile.privacy || {}), seed: newSeed() } }); }, [ready, profile.onboarded, profile.privacy?.seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready && profile.onboarded && !profile.privacy?.seed && (!auth.configured || auth.user)) setProfile({ privacy: { ...(profile.privacy || {}), seed: newSeed() } }); }, [ready, profile.onboarded, profile.privacy?.seed, auth.configured, auth.user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!ready) return <div className="onb"><div className="onb-hero"><Brand /></div></div>;
+  const splash = <div className="onb"><div className="onb-hero"><Brand /></div></div>;
+  // Wait for auth (when configured) so a leftover local profile never flashes before the session is known.
+  if (!auth.ready) return splash;
+  const storeAligned = !auth.user || ns === auth.user.id;
+  if (auth.configured && auth.user && (!ready || !storeAligned)) return splash;
+  if (!auth.configured && !ready) return splash;
+
   const authPaths = ['/sign-in', '/sign-up', '/forgot', '/reset-password'];
-  // Shared activity links open for anyone — no onboarding, no app chrome — when this browser hasn't used HYBRD.
-  if (loc.pathname === '/a' && !profile.onboarded) return <Suspense fallback={null}><SharedActivity /></Suspense>;
-  // Legal pages are public URLs (app-store deletion page, MHMDA homepage link) and open from the sign-up checkbox.
-  if (!profile.onboarded && (loc.pathname === '/legal' || loc.pathname.startsWith('/legal/'))) return <Suspense fallback={null}>{loc.pathname === '/legal' ? <LegalHub /> : <Routes><Route path="/legal/:doc" element={<LegalDocPage />} /></Routes>}</Suspense>;
+  const isLegal = loc.pathname === '/legal' || loc.pathname.startsWith('/legal/');
+  const isShare = loc.pathname === '/a';
+  const publicLegal = <Suspense fallback={null}>{loc.pathname === '/legal' ? <LegalHub /> : <Routes><Route path="/legal/:doc" element={<LegalDocPage />} /></Routes>}</Suspense>;
+
+  // Production/beta, signed out: full-screen Sign in / Create account. Ignore any leftover local guest profile.
+  if (auth.configured && !auth.user) {
+    if (isShare) return <Suspense fallback={null}><SharedActivity /></Suspense>;
+    if (isLegal) return publicLegal;
+    const mode = loc.pathname === '/sign-up' ? 'sign-up' as const : loc.pathname === '/forgot' ? 'forgot' as const : loc.pathname === '/reset-password' ? 'reset' as const : 'sign-in' as const;
+    return <Suspense fallback={splash}><Auth mode={mode} layout="fullscreen" /></Suspense>;
+  }
+
+  // Local mode, or signed in: existing onboarding / public-route rules.
+  if (isShare && !profile.onboarded) return <Suspense fallback={null}><SharedActivity /></Suspense>;
+  if (!profile.onboarded && isLegal) return publicLegal;
   if (!profile.onboarded && !authPaths.includes(loc.pathname) && !new URLSearchParams(loc.search).get('next')) {
     return <Suspense fallback={null}><Onboarding /></Suspense>;
   }

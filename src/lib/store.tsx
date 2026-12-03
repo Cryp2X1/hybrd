@@ -49,7 +49,7 @@ function mergeArr<T extends Rec>(a: T[], b: T[]): T[] {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, ready: authReady, configured } = useAuth();
   const ns = user?.id ?? 'local';
   const [ready, setReady] = useState(false);
   const [data, setData] = useState<DataState>(emptyData);
@@ -62,9 +62,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const profileRef = useRef(profile); profileRef.current = profile;
   const saveTimer = useRef<number>();
 
-  // load namespace
+  // load namespace (wait until auth is known so we don't briefly load the leftover "local" profile)
   useEffect(() => {
     let alive = true;
+    if (configured && !authReady) { setReady(false); return; }
     setReady(false);
     (async () => {
       const [d, p, pend] = await Promise.all([get(k(ns, 'data')), get(k(ns, 'profile')), get(k(ns, 'pending'))]);
@@ -81,7 +82,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setReady(true);
     })();
     return () => { alive = false; };
-  }, [ns]);
+  }, [ns, configured, authReady]);
 
   const persist = useCallback(() => {
     window.clearTimeout(saveTimer.current);

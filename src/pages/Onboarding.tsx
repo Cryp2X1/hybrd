@@ -18,7 +18,7 @@ const DISC: { v: Discipline; label: string }[] = [
 
 export default function Onboarding() {
   const { profile, setProfile, importJson } = useStore();
-  const { configured } = useAuth();
+  const { configured, user } = useAuth();
   const [step, setStep] = useState(0);
   const [p, setP] = useState<Profile>(profile);
   const u = p.units;
@@ -66,7 +66,7 @@ export default function Onboarding() {
           ); })}
         </div>
         <button className="btn y big block" disabled={!canProceed(agree)} onClick={() => { if (!canProceed(agree)) return; up({ legal: accept(p.legal, 'onboarding') }); setStep(1); }} data-testid="get-started">Get started</button>
-        {configured && <Link className="btn block" to="/sign-in">I already have an account</Link>}
+        {configured && !user && <Link className="btn block" to="/sign-in">I already have an account</Link>}
         <LegalLinks className="onb-legal" />
       </div>
     </div>

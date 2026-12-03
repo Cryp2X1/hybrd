@@ -2421,3 +2421,25 @@ body.in-call { overflow: hidden; }
 .sess-note { margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--mut); }
 .sess-note b { color: var(--fg); margin-right: 4px; }
 .sess-cues { margin: 10px 0 0; }
+
+
+/* Full-screen signed-out auth gate — no sidebar, topbar, bottom nav, or profile */
+.auth-gate { min-height: 100dvh; display: grid; place-items: center; padding: calc(var(--sat, 0px) + 24px) 20px calc(var(--sab, 0px) + 24px);
+  background: radial-gradient(90% 60% at 100% 0%, rgba(var(--yrgb), .10), transparent 60%), radial-gradient(70% 50% at 0% 100%, rgba(var(--yrgb), .06), transparent 60%), var(--bg); }
+.auth-gate-card { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--line2); border-radius: 22px; padding: 28px 24px 22px; box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .45); }
+.auth-gate-brand { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 22px; }
+.auth-gate-brand .brand { font-size: 30px; }
+.auth-gate-brand .beta-tag { margin-top: 4px; flex: none; }
+.auth-gate-title { font-family: var(--head); font-size: clamp(32px, 8vw, 44px); line-height: .95; letter-spacing: .01em; text-transform: uppercase; margin: 0 0 16px; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 18px; border-radius: 999px; background: var(--track); }
+.auth-tabs a { display: block; text-align: center; padding: 10px 12px; border-radius: 999px; font-weight: 700; font-size: 14px; color: var(--mut); text-decoration: none; }
+.auth-tabs a.on { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+.auth-gate .field { margin-bottom: 10px; }
+.auth-gate .lg-agree { margin: 4px 0 10px; }
+.auth-gate .btn.block { margin-top: 6px; }
+.auth-gate-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 14px; min-height: 1.2em; }
+.auth-gate-note { margin: 14px 0 8px; }
+.auth-gate-legal { justify-content: center; margin-top: 4px; }
+.set-signout { width: 100%; margin: 0 0 14px; }
+.set-signout-main { margin-top: 18px; }
+@media (max-width: 380px) { .auth-gate-card { padding: 24px 18px 18px; } .auth-gate-brand .brand { font-size: 26px; } }

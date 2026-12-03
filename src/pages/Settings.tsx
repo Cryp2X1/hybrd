@@ -94,6 +94,9 @@ function AccountHeader() {
 /** /settings — the list (phone) or the side panel + a welcome pane (desktop). */
 export function SettingsHome() {
   const [q, setQ] = useState('');
+  const auth = useAuth();
+  const nav = useNavigate();
+  const signOut = async () => { await auth.signOut(); nav('/sign-in', { replace: true }); };
   return (
     <div className="page set-page" data-testid="settings-home">
       <header className="page-head"><Link className="icon-btn" to="/me" aria-label="Back"><Icon name="back" /></Link><div className="page-title"><div className="kicker">HYBRD</div><h1>Settings</h1></div></header>
@@ -101,6 +104,7 @@ export function SettingsHome() {
         <aside className="set-side">
           <SearchBox q={q} setQ={setQ} />
           {!q && <AccountHeader />}
+          {auth.user && !q && <button type="button" className="btn set-signout" data-testid="settings-sign-out" onClick={signOut}>Sign out</button>}
           <SettingsNav q={q} />
           <p className="muted small set-ver">HYBRD {APP_VERSION} · <Link className="link" to="/settings/about">About</Link></p>
         </aside>
@@ -114,6 +118,7 @@ export function SettingsHome() {
             <Link to="/settings/units" className="set-qc"><Icon name="ruler" /><b>Units</b><span className="muted small">mi / km, lb / kg</span></Link>
             <Link to="/settings/devices" className="set-qc"><Icon name="watch" /><b>Devices</b><span className="muted small">Heart rate, Strava, music</span></Link>
           </div>
+          {auth.user && <button type="button" className="btn set-signout-main" onClick={signOut}>Sign out</button>}
         </section>
       </div>
     </div>
