@@ -1165,10 +1165,7 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 .s-notif .btn.sm { height: 32px; padding: 0 10px; font-size: 12.5px; }
 .s-create .s-ta { height: auto; min-height: 110px; padding: 12px 14px; resize: vertical; }
 .s-count { text-align: right; margin: 4px 0 10px; }
-.s-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
-.s-tools .chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 13px; }
-.s-tools .chip svg { color: var(--ya); }
-.s-tools .chip:disabled { opacity: .4; }
+.s-tools { margin: 4px 0 14px; }
 .s-previews { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
 .s-previews.n1 { grid-template-columns: 1fr; } .s-previews.n1 .s-prev { aspect-ratio: 4 / 5; max-height: 420px; }
 .s-prev { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--card2); }
@@ -1728,6 +1725,19 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 .dm-cbtn.sm { width: 34px; height: 34px; color: var(--mut); }
 .dm-cbtn.on { color: var(--ya); }
 .dm-cbtn:disabled { opacity: .5; }
+
+/* attach options — equal tiles used by Messages and Social */
+.att-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.att-opts-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.att-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 76px; padding: 12px 6px 10px; border: 1px solid var(--line2); border-radius: 16px; background: var(--card); text-align: center; }
+.att-opt-ic { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--tint-y-bg); color: var(--ya); flex: none; }
+.att-opt-l { font-size: 12px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.att-opt:hover { background: var(--hov); border-color: var(--line3); }
+.att-opt:active { transform: scale(.97); background: var(--card2); }
+.att-opt:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
+.att-opt:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+.dm-attmenu { padding: 2px 0 10px; animation: up .16s ease; }
+
 .dm-input { flex: 1; min-width: 0; display: flex; align-items: flex-end; background: var(--card); border: 1px solid var(--line2); border-radius: 22px; padding: 3px 3px 3px 14px; }
 .dm-input:focus-within { border-color: var(--bar); }
 .dm-input textarea { flex: 1; min-width: 0; resize: none; background: none; border: 0; outline: 0; font-size: 16px; line-height: 1.35; padding: 7px 0; max-height: 140px; }

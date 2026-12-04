@@ -189,11 +189,25 @@ function CreateInner() {
         {workout && kind === 'post' && <div className="s-attached"><WorkoutCardView w={workout} /><button className="link" onClick={() => setWorkout(undefined)}>Remove workout</button></div>}
         {reshare && <div className="s-quote"><div className="row"><SAvatar p={reshare.author} size={24} /><Who p={reshare.author} sub={timeAgo(reshare.createdAt)} to={false} /></div>{reshare.text && <div className="s-text clamp small">{reshare.text}</div>}{reshare.workout && <WorkoutCardView w={reshare.workout} compactView />}</div>}
         {!reshare && (
-          <div className="s-tools">
-            <button className="chip" onClick={() => file.current?.click()} disabled={imgs.length >= max} data-testid="opt-library"><Icon name="image" size={16} />Library</button>
-            <button className="chip" onClick={() => cam.current?.click()} disabled={imgs.length >= max} data-testid="opt-photo"><Icon name="camera" size={16} />Take photo</button>
-            <button className="chip" onClick={() => setPickG(true)} disabled={imgs.length >= max}><Icon name="image" size={16} />From Gallery</button>
-            {kind === 'post' && <button className="chip" onClick={() => setPickW(true)} data-testid="attach-workout"><Icon name="bolt" size={16} />{workout ? 'Change workout' : 'Workout'}</button>}
+          <div className={`s-tools att-opts${kind === 'post' ? ' att-opts-2' : ''}`}>
+            <button type="button" className="att-opt" onClick={() => file.current?.click()} disabled={imgs.length >= max} aria-label="Choose a photo from your library" data-testid="opt-library">
+              <span className="att-opt-ic" aria-hidden="true"><Icon name="image" size={22} /></span>
+              <span className="att-opt-l">Library</span>
+            </button>
+            <button type="button" className="att-opt" onClick={() => cam.current?.click()} disabled={imgs.length >= max} aria-label="Take a photo" data-testid="opt-photo">
+              <span className="att-opt-ic" aria-hidden="true"><Icon name="camera" size={22} /></span>
+              <span className="att-opt-l">Take photo</span>
+            </button>
+            <button type="button" className="att-opt" onClick={() => setPickG(true)} disabled={imgs.length >= max} aria-label="Choose a photo from your Gallery">
+              <span className="att-opt-ic" aria-hidden="true"><Icon name="image" size={22} /></span>
+              <span className="att-opt-l">From Gallery</span>
+            </button>
+            {kind === 'post' && (
+              <button type="button" className="att-opt" onClick={() => setPickW(true)} aria-label={workout ? 'Change attached workout' : 'Attach a workout'} data-testid="attach-workout">
+                <span className="att-opt-ic" aria-hidden="true"><Icon name="bolt" size={22} /></span>
+                <span className="att-opt-l">{workout ? 'Change workout' : 'Workout'}</span>
+              </button>
+            )}
             <input ref={file} type="file" accept="image/*,.heic,.heif" multiple={kind === 'post'} hidden onChange={(e) => { add([...(e.target.files || [])]); e.target.value = ''; }} data-testid="photo-input" />
             <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { add([...(e.target.files || [])]); e.target.value = ''; }} data-testid="cam-input" />
           </div>

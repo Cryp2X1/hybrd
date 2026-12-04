@@ -806,3 +806,11 @@ Request (Jose): hook HYBRD to Supabase's free tier to test full functionality (a
 - Pages workflow `pages-build-deployment` run 47262377834 succeeded (status `completed`, conclusion `success`, commit `3a9ddf5e7861e490bfecd96a2d6c8a0aee6a2be8`).
 - Live https://cryp2x1.github.io/hybrd/ serves `assets/index-DRNJGxMl.js` and `assets/index-BnEa5NCU.css` (matches `dist/index.html`; Last-Modified Fri, 04 Dec 2026 03:52:44 GMT = 10:52:44 PM Eastern). Live `sw.js` contains `self.skipWaiting(),s.clientsClaim()` and precaches the new JS. Live `assets/Settings-u5Wb0c3C.js` contains `2026.12.03-sw` and `1.5.0` (the Settings footer / About string `HYBRD 1.5.0 · Build 2026.12.03-sw`). HTTP 200 on `/hybrd/`, `/hybrd/?invite=HYBRD-BETA-26`, `/hybrd/config.js`, `/hybrd/sw.js`, and the new JS/CSS assets.
 - Release archives: `/workspace/hybrd-releases/hybrd-dist.zip`, `/workspace/hybrd-releases/hybrd-source.tar.gz`.
+
+## 2026-12-04 — Messages / Social attach menu polish (not deployed)
+
+- Jose asked to make the Messages attach menu cleaner and more professional (the old chip row: “Photo / Video library”, “Take photo”, “Record video”; icons flush against labels; uneven widths wrapping 2 then 1; Record video used a play-triangle icon).
+- Replaced that row with an equal-width 3-column tile grid: a tinted icon well above a short label (Library, Take photo, Record video). Record video now uses the existing video-camera icon. Tiles are at least 76px tall (44px+ touch target), 8px icon/label gap, theme tokens only, hover/press/focus-visible states, and explicit aria-labels. Hidden file inputs, accept/capture attributes, detachBlob, and upload logic are unchanged.
+- Social create tools use the same tiles for consistency: 2×2 on Post (Library, Take photo, From Gallery, Workout) and 3-across on Story.
+- Files: `src/pages/Messages.tsx`, `src/pages/Social.tsx`, `src/styles.css`. `npm run typecheck` and `npm run build` both exit 0. Not deployed, not pushed.
+- Previews in `/workspace/hybrd-previews/`: `media-messages-mobile-menu.png` (390px dark, menu open), `media-messages-mobile-menu-375.png` (375px dark check — equal 113px tiles, no wrap), `media-social-mobile.png` (390px dark). Light-theme copies: `media-messages-mobile-menu-light.png`, `media-social-mobile-light.png`.

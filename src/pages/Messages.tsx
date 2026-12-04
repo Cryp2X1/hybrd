@@ -484,10 +484,19 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
               {emoji && <div className="dm-emoji" role="group" aria-label="Insert emoji">{EMOJI.map((e) => <button key={e} onClick={() => { const t = ta.current; const s = t?.selectionStart ?? text.length; const n = text.slice(0, s) + e + text.slice(t?.selectionEnd ?? s); onType(n); requestAnimationFrame(() => { t?.focus(); t?.setSelectionRange(s + e.length, s + e.length); }); }} aria-label={`Insert ${e}`}>{e}</button>)}</div>}
               {prep && <div className="dm-att" role="status" data-testid="dm-prep"><Icon name="refresh" size={16} /><span className="muted small">Preparing your photo or video…</span></div>}
               {attMenu && !editing && (
-                <div className="dm-attmenu" role="menu" data-testid="dm-attmenu" style={{ display: 'flex', gap: 8, padding: '8px 12px', flexWrap: 'wrap' }}>
-                  <button className="chip" role="menuitem" onClick={() => fileRef.current?.click()} data-testid="dm-opt-library"><Icon name="image" size={16} />Photo / Video library</button>
-                  <button className="chip" role="menuitem" onClick={() => camRef.current?.click()} data-testid="dm-opt-photo"><Icon name="camera" size={16} />Take photo</button>
-                  <button className="chip" role="menuitem" onClick={() => recRef.current?.click()} data-testid="dm-opt-video"><Icon name="play" size={16} />Record video</button>
+                <div className="dm-attmenu att-opts" role="menu" aria-label="Add a photo or video" data-testid="dm-attmenu">
+                  <button type="button" className="att-opt" role="menuitem" onClick={() => fileRef.current?.click()} aria-label="Choose a photo or video from your library" data-testid="dm-opt-library">
+                    <span className="att-opt-ic" aria-hidden="true"><Icon name="image" size={22} /></span>
+                    <span className="att-opt-l">Library</span>
+                  </button>
+                  <button type="button" className="att-opt" role="menuitem" onClick={() => camRef.current?.click()} aria-label="Take a photo" data-testid="dm-opt-photo">
+                    <span className="att-opt-ic" aria-hidden="true"><Icon name="camera" size={22} /></span>
+                    <span className="att-opt-l">Take photo</span>
+                  </button>
+                  <button type="button" className="att-opt" role="menuitem" onClick={() => recRef.current?.click()} aria-label="Record a video" data-testid="dm-opt-video">
+                    <span className="att-opt-ic" aria-hidden="true"><Icon name="video" size={22} /></span>
+                    <span className="att-opt-l">Record video</span>
+                  </button>
                 </div>
               )}
               <div className="dm-compose">
