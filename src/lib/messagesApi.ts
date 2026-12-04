@@ -1,7 +1,7 @@
 // Messages — the backend contract shared by the live (Supabase) and demo (sample people, on-device) backends.
 import type { PublicProfile, ReactionSummary, ReactionType, ReportReason, WorkoutCard } from './social';
 import type { ReactorView } from './socialApi';
-import type { ConvKind, DmReportTarget, DmSettings, Eligibility, Folder, Member, MemberRole, MemberState, Message, MsgStatus, SearchHit } from './messages';
+import type { ConvKind, DlPurpose, DlStatus, DmReportTarget, DmSettings, DownloadReq, Eligibility, Folder, Member, MemberRole, MemberState, Message, MsgStatus, SearchHit } from './messages';
 
 export interface MemberView { userId: string; role: MemberRole; state: MemberState; profile: PublicProfile; /** only when read receipts allow it */ seenAt?: number; deliveredAt?: number; joinedAt: number }
 export interface ConvView {
@@ -62,10 +62,14 @@ export type DmEvent =
   | { type: 'update'; conversationId: string }
   | { type: 'typing'; conversationId: string; userId: string; on: boolean }
   | { type: 'read'; conversationId: string; userId: string }
-  | { type: 'inbox' };
+  | { type: 'inbox' }
+  /** A download request I'm part of changed (the owner allowed / denied it). */
+  | { type: 'download'; conversationId: string; req: DownloadReq };
 export interface NewDmReport { targetType: DmReportTarget; targetId: string; conversationId: string; reason: ReportReason; details?: string; /** extra messages attached to a message report (up to 10 in total) */ messageIds?: string[] }
 export interface SearchResult { chats: ConvView[]; hits: (SearchHit & { conv: ConvView; senderName: string })[] }
 export type EligibilityView = Eligibility & { existing?: string };
+/** What the app may save: a file (photo / video) or a workout card it renders itself. */
+export type DownloadSource = { kind: 'file'; url: string; mime: string; name: string } | { kind: 'workout'; workout: WorkoutCard; name: string };
 
 export interface DmBackend {
   readonly kind: 'demo' | 'live';
@@ -110,5 +114,21 @@ export interface DmBackend {
   /** People you could message: friends first, then search results (blocked never appear). */
   people(q: string): Promise<{ friends: PublicProfile[]; others: PublicProfile[] }>;
   subscribe(cb: (e: DmEvent) => void): () => void;
+
+  // ---------- owner-approved downloads + screenshot notices ----------
+  /** true once the server has downloads; false = not installed yet (hide the feature); null = not known yet. */
+  readonly downloadsReady: boolean | null;
+  /** Download requests in a chat that I made or that are about my items. null = this server doesn't have downloads yet (feature hidden). */
+  downloads(conversationId: string): Promise<DownloadReq[] | null>;
+  /** Ask to download someone else's item. The owner's setting may decide at once (allowed / denied). */
+  requestDownload(messageId: string, purpose?: DlPurpose): Promise<{ id: string; status: DlStatus; purpose: DlPurpose }>;
+  /** Owner: allow or deny (and change your mind later). */
+  decideDownload(requestId: string, allow: boolean): Promise<void>;
+  /** The file to save: my own item directly, or someone else's once they allowed it (`requestId`). */
+  downloadSource(m: Message, requestId?: string): Promise<DownloadSource>;
+  /** I saved someone else's item: the owner is told in the chat. */
+  markDownloaded(requestId: string): Promise<void>;
+  /** Best effort (desktop shortcut seen): tell the chat I took a screenshot. false = throttled. */
+  screenshotNotice(conversationId: string): Promise<boolean>;
 }
 export const UNKNOWN_PROFILE = (id: string): PublicProfile => ({ id, username: 'hybrd.user', displayName: 'HYBRD user', privacy: 'friends', showStats: false, friendCount: 0, postCount: 0 });

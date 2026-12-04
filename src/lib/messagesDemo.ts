@@ -7,11 +7,13 @@ import {
   convTitle, defaultDmSettings, DmError, DM_LIMITS, eligibility, folderOf, GROUP_MAX, isMuted, isParticipant, MAX_PINS, memberOf, messageReactions, messageStatus,
   normalizeDmSettings, outgoingRequest, presenceText, previewText, promoteIfNoAdmin, requestRemaining, searchInbox, sortInbox, unreadCount, validateDraft,
   validateGroupTitle, visibleMessages, MUTE_FOREVER,
+  isDownloadable, needsForwardApproval, SCREENSHOT_THROTTLE_MS, type DlItem, type DlPurpose, type DlStatus, type DownloadReq,
   type Conversation, type DmSettings, type Member, type Message, type MsgReaction, type SystemEvent,
 } from './messages';
 import { isBlocked, areFriends, friendIds, cleanText, REPORT_DETAILS_MAX, type Graph, type GraphAction, type PublicProfile, type ReactionType, type ReportReason } from './social';
 import type { ReactorView } from './socialApi';
-import { UNKNOWN_PROFILE, type ConvView, type DmBackend, type DmEvent, type Draft, type EligibilityView, type MemberView, type MessageView, type NewDmReport, type SearchResult } from './messagesApi';
+import { UNKNOWN_PROFILE, type ConvView, type DmBackend, type DmEvent, type DownloadSource, type Draft, type EligibilityView, type MemberView, type MessageView, type NewDmReport, type SearchResult } from './messagesApi';
+import { dlFileName } from './dmDownload';
 import { artUrl } from './socialArt';
 import type { CallHistoryItem, CallLog } from './calls';
 
@@ -30,6 +32,8 @@ export interface DmDemoState {
   blobs: Record<string, Blob>;
   /** people I restricted */
   restricted?: string[];
+  /** owner-approved download requests (mine and about my items) */
+  downloads?: DownloadReq[];
 }
 export interface DmDemoDeps {
   load(): Promise<DmDemoState | undefined>;
@@ -47,14 +51,14 @@ const H = 3600_000;
 // How long ago each sample person was "active" (relative to now, so the demo never looks stale). Ana hides her activity.
 const SAMPLE_ACTIVE: Record<string, number> = { s1: 60_000, s2: 40 * 60_000, s6: 3 * H, s7: 26 * H, s4: 2 * H, s5: 5 * H };
 const SAMPLE_SETTINGS: Record<string, DmSettings> = {
-  s1: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null },
-  s2: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null },
-  s3: { who: 'friends', readReceipts: false, activity: false, calls: 'friends', dndUntil: null },
-  s4: { who: 'fof', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null },
-  s5: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null },
-  s6: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null },
-  s7: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null },
-  s8: { who: 'none', readReceipts: true, activity: false, calls: 'none', dndUntil: null },
+  s1: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null, downloads: 'ask' },
+  s2: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null, downloads: 'ask' },
+  s3: { who: 'friends', readReceipts: false, activity: false, calls: 'friends', dndUntil: null, downloads: 'ask' },
+  s4: { who: 'fof', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null, downloads: 'ask' },
+  s5: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null, downloads: 'ask' },
+  s6: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null, downloads: 'ask' },
+  s7: { who: 'everyone', readReceipts: true, activity: true, calls: 'everyone', dndUntil: null, downloads: 'ask' },
+  s8: { who: 'none', readReceipts: true, activity: false, calls: 'none', dndUntil: null, downloads: 'ask' },
 };
 const REPLIES: Record<string, string[]> = {
   s1: ['Love it! 🙌', 'Same pace as last week? Let’s go.', 'Saturday can’t come soon enough 🏔️', 'Bring water, it’s going to be warm.', 'Haha deal 😆'],
@@ -80,6 +84,8 @@ export function seedDm(now: number): DmDemoState {
   m('m6', 'c-maya', DM_ME, 1.0, 'I’m in. Saturday 7 AM?', { replyTo: 'm5' });
   m('m7', 'c-maya', 's1', 0.8, 'Saturday works. Bring gels 😆', { editedAt: t(0.78) });
   m('m8', 'c-maya', DM_ME, 0.5, 'Deal. See you there 💪');
+  sys('m9', 'c-maya', 0.3, { type: 'dl_request', actor: 's1', targets: [DM_ME], request: 'dl-seed-1', message: 'm3', item: 'workout', purpose: 'download' });
+  sys('m10', 'c-maya', 0.25, { type: 'dl_request', actor: 's1', targets: [DM_ME], request: 'fw-seed-1', message: 'm3', item: 'workout', purpose: 'forward' });
   // 2 · Leo (friend) — two unread
   m('l1', 'c-leo', DM_ME, 21, 'Wall balls tonight?');
   m('l2', 'c-leo', 's2', 19, 'Can’t tonight, coaching.');
@@ -112,7 +118,12 @@ export function seedDm(now: number): DmDemoState {
   ];
   const rx = (messageId: string, userId: string, type: ReactionType, hAgo: number): MsgReaction => ({ messageId, userId, type, createdAt: t(hAgo) });
   const reactions = [rx('m4', DM_ME, 'love', 25.4), rx('m6', 's1', 'like', 0.9), rx('m5', DM_ME, 'wow', 1.1), rx('g2', DM_ME, 'haha', 49), rx('g2', 's3', 'haha', 48), rx('g1', 's1', 'like', 49.9)];
-  return { v: 1, seededAt: now, convs, messages: msgs, reactions, hidden: [], reports: [], settings: { ...SAMPLE_SETTINGS }, active: {}, times: { msg: [], chat: [], req: [], group: [], report: [], react: [] }, blobs: {} };
+  const downloads: DownloadReq[] = [
+    { id: 'dl-seed-1', messageId: 'm3', conversationId: 'c-maya', requesterId: 's1', ownerId: DM_ME, item: 'workout', purpose: 'download', status: 'pending', auto: false, createdAt: t(0.3), count: 0, forwardCount: 0 },
+    { id: 'fw-seed-1', messageId: 'm3', conversationId: 'c-maya', requesterId: 's1', ownerId: DM_ME, item: 'workout', purpose: 'forward', status: 'pending', auto: false, createdAt: t(0.25), count: 0, forwardCount: 0 },
+    { id: 'fw-seed-blocked', messageId: 'm5', conversationId: 'c-maya', requesterId: DM_ME, ownerId: 's1', item: 'image', purpose: 'forward', status: 'denied', auto: true, createdAt: t(0.2), decidedAt: t(0.2), count: 0, forwardCount: 0 },
+  ];
+  return { v: 1, seededAt: now, convs, messages: msgs, reactions, hidden: [], reports: [], settings: { ...SAMPLE_SETTINGS }, active: {}, times: { msg: [], chat: [], req: [], group: [], report: [], react: [] }, blobs: {}, downloads };
 }
 
 let seq = 0;
@@ -357,7 +368,8 @@ export class DemoDm implements DmBackend {
     const body = cleanMessage(d.body || '');
     let src: Message | undefined;
     if (d.forwardOf) { src = s.messages.find((m) => m.id === d.forwardOf); if (!src || src.deletedAt) throw new DmError('dm_not_found', 'That message is no longer available.'); }
-    const err = validateDraft({ kind: d.kind, body, hasMedia: !!d.media || !!src?.media, hasWorkout: !!d.workout });
+    if (d.forwarded && (d.kind === 'image' || d.kind === 'video' || d.kind === 'workout')) this.assertForward(s, src);
+    const err = validateDraft({ kind: d.kind, body, hasMedia: !!d.media || !!src?.media, hasWorkout: !!d.workout || (d.kind === 'workout' && !!src?.workout) });
     if (err) throw new DmError('dm_invalid', err);
     this.limit(s, 'msg', DM_LIMITS.messageMinute);
     const now = this.now();
@@ -369,6 +381,7 @@ export class DemoDm implements DmBackend {
     } else if (src?.media) m.media = { ...src.media };
     s.messages.push(m);
     c.lastMessageAt = now;
+    if (d.forwarded && src) this.recordForward(s, src);
     const me = memberOf(c, DM_ME)!;
     me.lastReadAt = now; me.deliveredAt = now;
     if (me.archived) me.archived = false;
@@ -408,7 +421,7 @@ export class DemoDm implements DmBackend {
   async forward(id: string, convIds: string[]) {
     const s = await this.st(); const { m } = this.msg(s, id);
     if (m.deletedAt || m.kind === 'system') throw new DmError('dm_not_found', 'That message can’t be forwarded.');
-    for (const cid of convIds) await this.send(cid, { clientId: nid('fw', this.now()), kind: m.kind as 'text', body: m.body, workout: m.workout, forwarded: true, forwardOf: m.media ? m.id : undefined });
+    for (const cid of convIds) await this.send(cid, { clientId: nid('fw', this.now()), kind: m.kind as 'text', body: m.body, workout: m.workout, forwarded: true, forwardOf: isDownloadable(m) ? m.id : (m.media ? m.id : undefined) });
   }
 
   // ---------- membership ----------
@@ -544,6 +557,118 @@ export class DemoDm implements DmBackend {
     return { friends, others };
   }
   subscribe(cb: (e: DmEvent) => void) { this.subs.add(cb); return () => { this.subs.delete(cb); }; }
+
+  // ---------- owner-approved downloads + screenshot notices (same rules as the server) ----------
+  readonly downloadsReady = true;
+  async downloads(conversationId: string): Promise<DownloadReq[]> {
+    const s = await this.st();
+    return (s.downloads || []).filter((d) => d.conversationId === conversationId && (d.requesterId === DM_ME || d.ownerId === DM_ME)).map((d) => ({ ...d }));
+  }
+  private dlEmit(d: DownloadReq) { this.emit({ type: 'download', conversationId: d.conversationId, req: { ...d } }); this.emit({ type: 'update', conversationId: d.conversationId }); this.emit({ type: 'inbox' }); }
+  async requestDownload(messageId: string, purpose: DlPurpose = 'download'): Promise<{ id: string; status: DlStatus; purpose: DlPurpose }> {
+    const s = await this.st(); const now = this.now();
+    const { m, c } = this.msg(s, messageId);
+    if (memberOf(c, DM_ME)?.state !== 'active') throw new DmError('dm_not_member', 'Accept the request first.');
+    if (!isDownloadable(m)) throw new DmError('dm_dl_unavailable', purpose === 'forward' ? 'This can’t be forwarded.' : 'This can’t be downloaded.');
+    if (m.senderId === DM_ME) throw new DmError('dm_dl_own', purpose === 'forward' ? 'This is yours, forward it directly.' : 'This is yours, download it directly.');
+    s.downloads ||= [];
+    let d = s.downloads.find((x) => x.messageId === messageId && x.requesterId === DM_ME && x.purpose === purpose);
+    if (d && (d.status !== 'denied' || (d.decidedAt || 0) > now - 86_400_000)) return { id: d.id, status: d.status, purpose: d.purpose };
+    const policy = this.settingsOf(s, m.senderId).downloads;
+    const status: DlStatus = policy === 'always' ? 'allowed' : policy === 'never' ? 'denied' : 'pending';
+    if (!d) { d = { id: nid(purpose === 'forward' ? 'fw' : 'dl', now), messageId, conversationId: c.id, requesterId: DM_ME, ownerId: m.senderId, item: m.kind as DlItem, purpose, status, auto: policy !== 'ask', createdAt: now, count: 0, forwardCount: 0 }; s.downloads.push(d); }
+    else Object.assign(d, { status, auto: policy !== 'ask', createdAt: now, decidedAt: undefined });
+    if (status !== 'pending') d.decidedAt = now;
+    else this.sysMsg(s, c, { type: 'dl_request', actor: DM_ME, targets: [m.senderId], request: d.id, message: messageId, item: d.item, purpose });
+    await this.commit(); this.dlEmit(d);
+    // demo life: sample people say yes after a moment
+    const sch = this.deps.schedule; const id = d.id;
+    if (status === 'pending' && sch) sch(async () => {
+      const x = (await this.st()).downloads?.find((y) => y.id === id); if (!x || x.status !== 'pending') return;
+      x.status = 'allowed'; x.decidedAt = this.now(); await this.commit(); this.dlEmit(x);
+    }, 6000);
+    return { id: d.id, status: d.status, purpose: d.purpose };
+  }
+  private assertForward(s: DmDemoState, src: Message | undefined) {
+    if (!src) throw new DmError('dm_fwd_origin', 'This can’t be forwarded.');
+    if (!needsForwardApproval(src, DM_ME)) return;
+    const d = (s.downloads || []).find((x) => x.messageId === src.id && x.requesterId === DM_ME && x.purpose === 'forward');
+    if (d?.status === 'allowed') return;
+    const policy = this.settingsOf(s, src.senderId).downloads;
+    if (policy === 'always') return;
+    if (policy === 'never' || d?.status === 'denied') throw new DmError('dm_fwd_denied', 'The owner doesn’t allow forwards of this.');
+    throw new DmError('dm_fwd_not_allowed', 'The owner hasn’t allowed this forward.');
+  }
+  private recordForward(s: DmDemoState, src: Message) {
+    if (!needsForwardApproval(src, DM_ME)) return;
+    const now = this.now();
+    s.downloads ||= [];
+    let d = s.downloads.find((x) => x.messageId === src.id && x.requesterId === DM_ME && x.purpose === 'forward');
+    if (!d) {
+      d = { id: nid('fw', now), messageId: src.id, conversationId: src.conversationId, requesterId: DM_ME, ownerId: src.senderId, item: src.kind as DlItem, purpose: 'forward', status: 'allowed', auto: true, createdAt: now, decidedAt: now, count: 0, forwardCount: 0 };
+      s.downloads.push(d);
+    }
+    const prev = d.forwardedAt; d.forwardedAt = now; d.forwardCount += 1;
+    const orig = s.convs.find((c) => c.id === src.conversationId);
+    if (orig && (!prev || prev < now - 10 * 60_000)) this.sysMsg(s, orig, { type: 'forwarded', actor: DM_ME, targets: [src.senderId], request: d.id, message: src.id, item: d.item, purpose: 'forward' });
+  }
+  async decideDownload(requestId: string, allow: boolean) {
+    const s = await this.st();
+    const d = (s.downloads || []).find((x) => x.id === requestId);
+    if (!d || d.ownerId !== DM_ME) throw new DmError('dm_dl_not_found', 'That download request isn’t available.');
+    d.status = allow ? 'allowed' : 'denied'; d.auto = false; d.decidedAt = this.now();
+    await this.commit(); this.dlEmit(d);
+    // demo life: the sample person saves or forwards it a moment later, and you get the notice
+    const sch = this.deps.schedule;
+    if (allow && sch && d.purpose === 'download' && !d.downloadedAt) sch(async () => {
+      const st = await this.st(); const x = st.downloads?.find((y) => y.id === requestId); const c = st.convs.find((y) => y.id === x?.conversationId);
+      if (!x || !c || x.status !== 'allowed' || x.downloadedAt) return;
+      x.downloadedAt = this.now(); x.count += 1;
+      this.sysMsg(st, c, { type: 'downloaded', actor: x.requesterId, targets: [DM_ME], request: x.id, message: x.messageId, item: x.item, purpose: 'download' });
+      await this.commit();
+      const m = st.messages[st.messages.length - 1];
+      this.emit({ type: 'message', conversationId: c.id, message: m, senderId: x.requesterId }); this.dlEmit(x);
+    }, 2500);
+    if (allow && sch && d.purpose === 'forward' && !d.forwardedAt) sch(async () => {
+      const st = await this.st(); const x = st.downloads?.find((y) => y.id === requestId); const c = st.convs.find((y) => y.id === x?.conversationId);
+      if (!x || !c || x.status !== 'allowed' || x.forwardedAt) return;
+      x.forwardedAt = this.now(); x.forwardCount += 1;
+      this.sysMsg(st, c, { type: 'forwarded', actor: x.requesterId, targets: [DM_ME], request: x.id, message: x.messageId, item: x.item, purpose: 'forward' });
+      await this.commit();
+      const m = st.messages[st.messages.length - 1];
+      this.emit({ type: 'message', conversationId: c.id, message: m, senderId: x.requesterId }); this.dlEmit(x);
+    }, 2500);
+  }
+  async downloadSource(m: Message, requestId?: string): Promise<DownloadSource> {
+    const s = await this.st();
+    const cur = s.messages.find((x) => x.id === m.id);
+    if (!cur || !isDownloadable(cur)) throw new DmError('dm_dl_unavailable', 'This can’t be downloaded any more.');
+    if (cur.senderId !== DM_ME) {
+      const d = (s.downloads || []).find((x) => x.id === requestId && x.requesterId === DM_ME);
+      if (!d || d.status !== 'allowed') throw new DmError('dm_dl_not_allowed', 'The owner hasn’t allowed this download.');
+    }
+    if (cur.kind === 'workout') return { kind: 'workout', workout: cur.workout!, name: dlFileName(cur, 'image/png') };
+    return { kind: 'file', url: this.url(cur.media!.url), mime: cur.media!.mime, name: dlFileName(cur, cur.media!.mime) };
+  }
+  async markDownloaded(requestId: string) {
+    const s = await this.st(); const now = this.now();
+    const d = (s.downloads || []).find((x) => x.id === requestId);
+    if (!d || d.requesterId !== DM_ME) throw new DmError('dm_dl_not_found', 'That download request isn’t available.');
+    if (d.status !== 'allowed') throw new DmError('dm_dl_not_allowed', 'The owner hasn’t allowed this download.');
+    const prev = d.downloadedAt; d.downloadedAt = now; d.count += 1;
+    const c = this.conv(s, d.conversationId);
+    if (!prev || prev < now - 10 * 60_000) this.sysMsg(s, c, { type: 'downloaded', actor: DM_ME, targets: [d.ownerId], request: d.id, message: d.messageId, item: d.item });
+    await this.commit(); this.dlEmit(d);
+  }
+  async screenshotNotice(conversationId: string): Promise<boolean> {
+    const s = await this.st(); const now = this.now();
+    const c = this.conv(s, conversationId);
+    if (memberOf(c, DM_ME)?.state !== 'active') return false;
+    if (s.messages.some((m) => m.conversationId === c.id && m.senderId === DM_ME && m.system?.type === 'screenshot' && m.createdAt > now - SCREENSHOT_THROTTLE_MS)) return false;
+    this.sysMsg(s, c, { type: 'screenshot', actor: DM_ME });
+    await this.commit(); this.emit({ type: 'update', conversationId }); this.emit({ type: 'inbox' });
+    return true;
+  }
 
   // ---------- demo life: sample friends read and reply ----------
   private simulate(convId: string, mine: Message) {

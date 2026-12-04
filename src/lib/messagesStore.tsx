@@ -10,8 +10,8 @@ import { useAuth } from './auth';
 import { useSocial } from './socialStore';
 import { getSupabase } from './supabase';
 import {
-  afterAttempt, defaultDmSettings, dueItems, enqueue, friendlyDmError, inboxBadge, isRetryable, liveTyping, markSending, notificationFor, resumeOutbox, retryItem,
-  type DmNotice, type DmSettings, type Message, type OutboxItem,
+  afterAttempt, defaultDmSettings, dlItemLabel, dueItems, enqueue, friendlyDmError, inboxBadge, isRetryable, liveTyping, markSending, notificationFor, resumeOutbox, retryItem,
+  type DmNotice, type DmSettings, type DownloadReq, type Message, type OutboxItem,
 } from './messages';
 import type { ConvView, DmBackend, DmEvent, Draft, MessageView } from './messagesApi';
 import { DemoDm, type DmDemoState } from './messagesDemo';
@@ -72,6 +72,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   const inboxRef = useRef<ConvView[]>([]);
   const obRef = useRef<OutboxItem<Draft>[]>([]);
   const obLoaded = useRef(false);
+  const dlSeen = useRef(new Map<string, string>());
 
   // pick the backend — needs a social profile (Messages uses the same handles, friends and blocks)
   const sb = social.backend; const meId = social.me?.id;
@@ -112,6 +113,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     if (!backend) return;
     const onEvent = (e: DmEvent) => {
       if (e.type === 'typing') { setTyping((t) => ({ ...t, [e.conversationId]: { ...(t[e.conversationId] || {}), [e.userId]: e.on ? Date.now() : 0 } })); return; }
+      if (e.type === 'download') notifyDl(e.req);
       if (e.type === 'message') {
         setTyping((t) => (t[e.conversationId]?.[e.senderId] ? { ...t, [e.conversationId]: { ...t[e.conversationId], [e.senderId]: 0 } } : t));
         notifyFor(e.message);
@@ -127,6 +129,20 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
         blocked: c?.blocked != null, activeConversation: active.current,
       });
       if (n) deliverNotice(n);
+    };
+    // The person who asked gets a notice when the owner allows or denies (not for automatic Always / Never answers).
+    const notifyDl = (r: DownloadReq) => {
+      const prev = dlSeen.current.get(r.id); dlSeen.current.set(r.id, r.status);
+      if (r.requesterId !== backend.myId || r.auto || r.status === 'pending' || prev === r.status) return;
+      if (!r.decidedAt || Date.now() - r.decidedAt > 120_000 || active.current === r.conversationId) return;
+      const c = inboxRef.current.find((x) => x.id === r.conversationId);
+      const owner = c?.members.find((x) => x.userId === r.ownerId)?.profile.displayName || 'The owner';
+      deliverNotice({
+        title: owner, body: r.status === 'allowed'
+          ? (r.purpose === 'forward' ? `Allowed you to forward their ${dlItemLabel(r.item)}.` : `Allowed you to download their ${dlItemLabel(r.item)}. Tap to save it.`)
+          : (r.purpose === 'forward' ? `Didn’t allow you to forward their ${dlItemLabel(r.item)}.` : `Didn’t allow your download of their ${dlItemLabel(r.item)}.`),
+        tag: `dl:${r.id}`, url: `/messages/chat?c=${encodeURIComponent(r.conversationId)}`, conversationId: r.conversationId, messageId: `${r.id}:${r.status}`,
+      });
     };
     const off = backend.subscribe(onEvent);
     const beat = () => { if (document.visibilityState === 'visible') backend.heartbeat().catch(() => undefined); };

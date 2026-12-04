@@ -5,13 +5,15 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import {
   cleanMessage, convTitle, DmError, folderOf, isMuted, MUTE_FOREVER, messageStatus, normalizeDmSettings, presenceText, REQUEST_MAX_MESSAGES, searchInbox, previewText, sortInbox,
   canSeePresence, validateDraft, validateGroupTitle,
+  type DlItem, type DlPurpose, type DlStatus, type DownloadReq,
   type Conversation, type DmSettings, type Member, type MemberRole, type MemberState, type Message, type MsgKind, type SystemEvent,
 } from './messages';
 import { cleanText, isReactionType, summarizeReactions, REPORT_DETAILS_MAX, type PublicProfile, type ReactionType } from './social';
 import type { ReactorView } from './socialApi';
 import type { SupabaseSocial } from './socialSupabase';
-import { UNKNOWN_PROFILE, type ConvView, type DmBackend, type DmEvent, type Draft, type EligibilityView, type MemberView, type MessageView, type NewDmReport, type SearchResult } from './messagesApi';
+import { UNKNOWN_PROFILE, type ConvView, type DmBackend, type DmEvent, type DownloadSource, type Draft, type EligibilityView, type MemberView, type MessageView, type NewDmReport, type SearchResult } from './messagesApi';
 import { DND_FOREVER } from './calls';
+import { dlFileName } from './dmDownload';
 
 export const DM_BUCKET = 'message-media';
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -20,6 +22,15 @@ const ts = (s?: string | null) => (s ? Date.parse(s) : 0);
 const iso = (n: number) => new Date(n).toISOString();
 const ext = (mime: string) => ({ 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' } as Record<string, string>)[mime] || 'bin';
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)));
+const DL_COLS = 'id, message_id, conversation_id, requester_id, owner_id, item_kind, purpose, status, auto, created_at, decided_at, downloaded_at, download_count, forwarded_at, forward_count';
+const toReq = (r: Row): DownloadReq => ({
+  id: r.id, messageId: r.message_id, conversationId: r.conversation_id, requesterId: r.requester_id, ownerId: r.owner_id, item: r.item_kind as DlItem,
+  purpose: r.purpose === 'forward' ? 'forward' : 'download', status: r.status as DlStatus, auto: !!r.auto, createdAt: ts(r.created_at), decidedAt: r.decided_at ? ts(r.decided_at) : undefined,
+  downloadedAt: r.downloaded_at ? ts(r.downloaded_at) : undefined, count: r.download_count || 0,
+  forwardedAt: r.forwarded_at ? ts(r.forwarded_at) : undefined, forwardCount: r.forward_count || 0,
+});
+/** The downloads SQL (supabase/migrations/20261204083637_dm_download_requests.sql) isn't installed yet. */
+const missingDl = (m: string) => /dm_download|download_policy|schema cache|does not exist|PGRST20[0-9]|42P01|42703|42883/i.test(m);
 const DENY_MSG: Record<string, string> = {
   dm_self: 'That’s you.', dm_unavailable: 'You can’t message this account.', dm_no_one: 'This person isn’t accepting new messages.',
   dm_friends_only: 'Only their friends can message them. Send a friend request first.', dm_fof_only: 'Only friends and friends of friends can message them.',
@@ -80,27 +91,40 @@ export class SupabaseDm implements DmBackend {
     let rows: Row[];
     try { rows = (await this.q(this.sb.from('dm_settings').select('who_can_message, read_receipts, show_activity, who_can_call, dnd_until').eq('user_id', this.myId))) as Row[]; this.callCols = true; }
     catch { rows = (await this.q(this.sb.from('dm_settings').select('who_can_message, read_receipts, show_activity').eq('user_id', this.myId))) as Row[]; this.callCols = false; }
+    let downloads: string | undefined;
+    if (this.dlCols !== false) {
+      const { data, error } = await this.sb.from('dm_settings').select('download_policy').eq('user_id', this.myId);
+      if (error) { if (missingDl(error.message)) this.dlCols = false; } else { this.dlCols = true; downloads = (data as Row[])[0]?.download_policy; }
+    }
     const me = (await this.profiles([this.myId])).get(this.myId);
     const r = rows[0];
-    this.mySettings = normalizeDmSettings(r ? { who: r.who_can_message, readReceipts: r.read_receipts, activity: r.show_activity, calls: r.who_can_call, dndUntil: dndFromDb(r.dnd_until) } : null, !!me?.isMinor);
+    this.mySettings = normalizeDmSettings(r ? { who: r.who_can_message, readReceipts: r.read_receipts, activity: r.show_activity, calls: r.who_can_call, dndUntil: dndFromDb(r.dnd_until), downloads: downloads as DmSettings['downloads'] } : downloads ? { downloads: downloads as DmSettings['downloads'] } : null, !!me?.isMinor);
     return this.mySettings;
   }
   async saveSettings(s: DmSettings): Promise<DmSettings> {
     const v = normalizeDmSettings(s);
     const row: Record<string, unknown> = { user_id: this.myId, who_can_message: v.who, read_receipts: v.readReceipts, show_activity: v.activity };
     if (this.callCols !== false) { row.who_can_call = v.calls; row.dnd_until = dndToDb(v.dndUntil); }
-    try { await this.q(this.sb.from('dm_settings').upsert(row, { onConflict: 'user_id' })); }
-    catch (e) {
-      if (this.callCols === false || !('who_can_call' in row)) throw e;
-      // the Calls SQL isn't installed yet: save the message settings and say so
-      delete row.who_can_call; delete row.dnd_until; this.callCols = false;
-      await this.q(this.sb.from('dm_settings').upsert(row, { onConflict: 'user_id' }));
+    if (this.dlCols === true) row.download_policy = v.downloads;
+    for (let i = 0; ; i++) {
+      try { await this.q(this.sb.from('dm_settings').upsert(row, { onConflict: 'user_id' })); break; }
+      catch (e) {
+        const msg = (e as Error).message || '';
+        if (i < 2 && 'download_policy' in row && missingDl(msg)) { delete row.download_policy; this.dlCols = false; continue; }
+        // the Calls SQL isn't installed yet: save the message settings and say so
+        if (i < 2 && this.callCols !== false && 'who_can_call' in row) { delete row.who_can_call; delete row.dnd_until; this.callCols = false; continue; }
+        throw e;
+      }
     }
     this.mySettings = v; this.emit({ type: 'inbox' });
     return v;
   }
   /** false = the database doesn't have the call columns yet */
   callCols: boolean | null = null;
+  /** false = the downloads SQL isn't installed yet (the Download feature stays hidden) */
+  dlCols: boolean | null = null;
+  private dlTable: boolean | null = null;
+  get downloadsReady(): boolean | null { if (this.dlCols === false || this.dlTable === false) return false; return this.dlCols === true ? true : null; }
   private async settings() { return this.mySettings || this.getSettings(); }
 
   // ---------- views ----------
@@ -244,7 +268,8 @@ export class SupabaseDm implements DmBackend {
       if (d.media.duration) media.duration = Math.round(d.media.duration);
       if (d.media.poster) media!.poster_path = await this.upload(conversationId, d.media.poster, d.media.poster.type || 'image/webp');
     }
-    const row = { id: d.clientId, conversation_id: conversationId, kind: d.kind, body, media, workout: d.workout || null, reply_to: d.replyTo || null, forwarded: !!d.forwarded };
+    const row: Record<string, unknown> = { id: d.clientId, conversation_id: conversationId, kind: d.kind, body, media, workout: d.workout || null, reply_to: d.replyTo || null, forwarded: !!d.forwarded };
+    if (d.forwardOf) row.forward_of = d.forwardOf;
     const { data, error } = await this.sb.from('messages').insert(row).select(MSG_COLS).single();
     if (error) {
       // Retried after a timeout that actually reached the server: the client UUID makes it idempotent.
@@ -275,7 +300,8 @@ export class SupabaseDm implements DmBackend {
   async forward(messageId: string, conversationIds: string[]) {
     const src = ((await this.q(this.sb.from('messages').select(MSG_COLS).eq('id', messageId).limit(1))) as Row[])[0];
     if (!src || src.deleted_at || src.kind === 'system') throw new DmError('dm_not_found', 'That message can’t be forwarded.');
-    for (const cid of conversationIds) await this.send(cid, { clientId: rid(), kind: src.kind, body: src.body, workout: src.workout || undefined, forwarded: true, forwardOf: src.media ? src.id : undefined });
+    const origin = (src.kind === 'image' || src.kind === 'video' || src.kind === 'workout') ? src.id : (src.media ? src.id : undefined);
+    for (const cid of conversationIds) await this.send(cid, { clientId: rid(), kind: src.kind, body: src.body, workout: src.workout || undefined, forwarded: true, forwardOf: origin });
   }
 
   // ---------- membership ----------
@@ -377,6 +403,50 @@ export class SupabaseDm implements DmBackend {
     return { friends, others };
   }
 
+  // ---------- owner-approved downloads + screenshot notices ----------
+  async downloads(conversationId: string): Promise<DownloadReq[] | null> {
+    if (this.dlTable === false || this.dlCols === false) return null;
+    const { data, error } = await this.sb.from('dm_download_requests').select(DL_COLS).eq('conversation_id', conversationId).order('created_at', { ascending: false }).limit(300);
+    if (error) { if (missingDl(error.message)) { this.dlTable = false; return null; } throw new Error(error.message); }
+    this.dlTable = true; this.dlLive();
+    return (data as Row[]).map(toReq);
+  }
+  async requestDownload(messageId: string, purpose: DlPurpose = 'download') { const r = await this.rpc<Row>('dm_download_request', { p_message: messageId, p_purpose: purpose }); return { id: r.id as string, status: r.status as DlStatus, purpose: (r.purpose === 'forward' ? 'forward' : 'download') as DlPurpose }; }
+  async decideDownload(requestId: string, allow: boolean) { await this.rpc('dm_download_decide', { p_request: requestId, p_allow: allow }); }
+  async downloadSource(m: Message, requestId?: string): Promise<DownloadSource> {
+    let kind = m.kind, media: Row | null = m.media ? { path: m.media.path, mime: m.media.mime } : null, workout = m.workout;
+    if (m.senderId !== this.myId) {
+      if (!requestId) throw new DmError('dm_dl_not_allowed', 'The owner hasn’t allowed this download.');
+      const g = await this.rpc<Row>('dm_download_grant', { p_request: requestId }); // checks: requester, allowed, message still there
+      kind = g.kind; media = g.media; workout = g.workout || undefined;
+    }
+    if (kind === 'workout' && workout) return { kind: 'workout', workout, name: dlFileName({ ...m, workout }, 'image/png') };
+    if (!media?.path) throw new DmError('dm_dl_unavailable', 'This can’t be downloaded any more.');
+    const mime = (media.mime as string) || m.media?.mime || '';
+    const name = dlFileName(m, mime);
+    const { data, error } = await this.sb.storage.from(DM_BUCKET).createSignedUrl(media.path, 300, { download: name });
+    if (error || !data?.signedUrl) throw new Error(error?.message || 'Couldn’t prepare the download.');
+    return { kind: 'file', url: data.signedUrl, mime, name };
+  }
+  async markDownloaded(requestId: string) { await this.rpc('dm_download_done', { p_request: requestId }); }
+  async screenshotNotice(conversationId: string) {
+    if (this.dlTable === false || this.dlCols === false) return false;
+    try { return !!(await this.rpc<boolean>('dm_screenshot_notice', { p_conv: conversationId })); }
+    catch (e) { if (missingDl((e as Error).message)) this.dlTable = false; return false; }
+  }
+  /** Decisions reach the requester live. Its own channel, opened only once the table exists (so older databases never break the inbox channel). */
+  private dlCh: RealtimeChannel | null = null;
+  private dlLive() {
+    if (this.dlCh || !this.subs.size) return;
+    this.dlCh = this.sb.channel(`dm-downloads:${this.myId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_download_requests' }, (p) => {
+        const r = p.new as Row; if (!r?.id) return;
+        this.emit({ type: 'download', conversationId: r.conversation_id, req: toReq(r) });
+        this.emit({ type: 'update', conversationId: r.conversation_id });
+      })
+      .subscribe();
+  }
+
   // ---------- live updates: postgres_changes (RLS-filtered) ----------
   subscribe(cb: (e: DmEvent) => void): () => void {
     this.subs.add(cb);
@@ -390,7 +460,8 @@ export class SupabaseDm implements DmBackend {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, () => this.emit({ type: 'update', conversationId: '*' }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_members', filter: `user_id=eq.${this.myId}` }, () => this.emit({ type: 'inbox' }))
       .subscribe();
-    return () => { this.subs.delete(cb); this.sb.removeChannel(ch); };
+    if (this.dlTable) this.dlLive();
+    return () => { this.subs.delete(cb); this.sb.removeChannel(ch); if (!this.subs.size && this.dlCh) { this.sb.removeChannel(this.dlCh); this.dlCh = null; } };
   }
 }
 

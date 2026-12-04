@@ -20,8 +20,9 @@ import { prepareSocialImage } from '../lib/socialImage';
 import { prepareVideo } from '../lib/gallery';
 import { videoMime } from '../lib/media';
 import { holdAppReload, releaseAppReload } from '../lib/pwa';
+import { DlNotice, DlRequestCard, DownloadSheet } from '../components/Downloads';
 import {
-  canEdit, canUnsend, chatItems, checkMessageMedia, copyText, crisisInText, DM_WHO, friendlyDmError, GROUP_MAX, GROUP_TITLE_MAX, hasContactInfo, liveTyping, MAX_PINS,
+  canEdit, canUnsend, chatItems, checkMessageMedia, copyText, crisisInText, DL_POLICY, dlItemLabel, DM_WHO, friendlyDmError, isDownloadable, isScreenshotKey, needsForwardApproval, type DownloadReq, GROUP_MAX, GROUP_TITLE_MAX, hasContactInfo, liveTyping, MAX_PINS,
   MSG_MAX, MUTE_FOREVER, previewText, REQUEST_MAX_MESSAGES, strangerWarning, typingLabel, type Folder,
 } from '../lib/messages';
 import type { ConvView, DraftMedia, EligibilityView, MessageView, SearchResult } from '../lib/messagesApi';
@@ -200,6 +201,9 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
   const [report, setReport] = useState<{ type: 'message' | 'conversation'; m?: MessageView } | null>(null);
   const [info, setInfo] = useState(false);
   const [viewer, setViewer] = useState<MessageView | null>(null);
+  const [dls, setDls] = useState<DownloadReq[] | null>(null);
+  const [dl, setDl] = useState<{ m: MessageView; reqId?: string } | null>(null);
+  const [dlBusy, setDlBusy] = useState(false);
   const [warnClosed, setWarnClosed] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -237,8 +241,8 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
   const load = useCallback(async () => {
     if (!backend || !cid) return;
     try {
-      const [c, ms] = await Promise.all([backend.conversation(cid), backend.messages(cid)]);
-      setConv(c); setMsgs(ms);
+      const [c, ms, d] = await Promise.all([backend.conversation(cid), backend.messages(cid), backend.downloads(cid).catch(() => null)]);
+      setConv(c); setMsgs(ms); setDls(d);
     } catch (e) { console.warn(e); setConv(null); }
   }, [backend, cid]);
   useEffect(() => { load(); }, [load, version]);
@@ -262,6 +266,12 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
   const lastMine = useMemo(() => [...all].reverse().find((m) => m.mine && m.kind !== 'system' && !m.pending && !m.deletedAt)?.id, [all]);
   const typers = liveTyping((cid && typing[cid]) || {}).filter((u) => u !== meId);
   const nameOf = useCallback((id: string) => (id === meId ? 'You' : conv?.members.find((m) => m.userId === id)?.profile.displayName || 'Someone'), [conv, meId]);
+  // ---------- owner-approved downloads ----------
+  const dlOn = !!backend && dls !== null;
+  const dlById = useMemo(() => new Map((dls || []).map((d) => [d.id, d])), [dls]);
+  const myDl = useMemo(() => new Map((dls || []).filter((d) => d.requesterId === meId && d.purpose !== 'forward').map((d) => [d.messageId, d])), [dls, meId]);
+  const myFwd = useMemo(() => new Map((dls || []).filter((d) => d.requesterId === meId && d.purpose === 'forward').map((d) => [d.messageId, d])), [dls, meId]);
+  const byId = useMemo(() => new Map(all.map((m) => [m.id, m])), [all]);
 
   // keep pinned to the bottom like every chat app, unless the person scrolled up to read
   useLayoutEffect(() => {
@@ -270,6 +280,22 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
     if (stick.current) el.scrollTop = el.scrollHeight;
   }, [items.length, typers.length, jump]);
   const onScroll = () => { const el = scroller.current; if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
+
+  // Best-effort screenshot notice: desktop shortcuts only (PrintScreen, ⌘⇧3/4/5, Win+Shift+S). Phones don't tell web apps.
+  const convActive = conv?.me.state === 'active';
+  useEffect(() => {
+    if (!backend || !cid || !dlOn || !convActive) return;
+    let last = 0;
+    const fire = (e: KeyboardEvent) => {
+      if (!isScreenshotKey(e)) return;
+      const now = Date.now(); if (now - last < 3000) return; last = now;
+      backend.screenshotNotice(cid).then((ok) => { if (ok) load(); }).catch(() => undefined);
+    };
+    const down = (e: KeyboardEvent) => { if (e.key !== 'PrintScreen') fire(e); };
+    const up = (e: KeyboardEvent) => { if (e.key === 'PrintScreen' || e.code === 'PrintScreen') fire(e); }; // Windows only reports PrintScreen on key up
+    window.addEventListener('keydown', down); window.addEventListener('keyup', up);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
+  }, [backend, cid, dlOn, convActive, load]);
 
   const other = conv?.kind === 'direct' ? conv.others[0] : undefined;
   const otherP = other?.profile || target?.p;
@@ -369,11 +395,65 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
     if (active) a.push({ k: 'reply', label: 'Reply', icon: 'reply', run: () => { setEditing(null); setReplyTo(m); ta.current?.focus(); } });
     if (copyText(m)) a.push({ k: 'copy', label: 'Copy', icon: 'copy', run: () => { navigator.clipboard?.writeText(copyText(m)).then(() => toast('Copied'), () => toast('Couldn’t copy')); } });
     if (canEdit(m, meId) && m.kind !== 'workout' && active) a.push({ k: 'edit', label: 'Edit', icon: 'edit', run: () => { setReplyTo(null); setAtt(null); setWorkout(null); setEditing(m); setText(m.body); ta.current?.focus(); } });
-    if (!incoming) a.push({ k: 'forward', label: 'Forward', icon: 'forward', run: () => setFwd(m) });
+    if (!incoming) {
+      if (dlOn && needsForwardApproval(m, meId) && !m.pending) {
+        const r = myFwd.get(m.id);
+        const label = r?.status === 'allowed' ? 'Forward' : r?.status === 'pending' ? 'Forward requested' : r?.status === 'denied' ? 'Forward not allowed' : 'Request forward';
+        a.push({ k: 'forward', label, icon: 'forward', run: () => startForward(m) });
+      } else a.push({ k: 'forward', label: 'Forward', icon: 'forward', run: () => setFwd(m) });
+    }
+    if (dlOn && isDownloadable(m) && !m.pending && (m.mine || active)) {
+      const r = myDl.get(m.id);
+      const label = m.mine || r?.status === 'allowed' ? 'Download' : r?.status === 'pending' ? 'Download requested' : r?.status === 'denied' ? 'Download not allowed' : 'Request download';
+      a.push({ k: 'download', label, icon: 'download', run: () => startDownload(m) });
+    }
     if (canUnsend(m, meId)) a.push({ k: 'unsend', label: 'Unsend for everyone', icon: 'undo', danger: true, run: () => unsend(m) });
     a.push({ k: 'delete', label: 'Delete for me', icon: 'trash', danger: true, run: () => delForMe(m) });
     if (!m.mine) a.push({ k: 'report', label: 'Report', icon: 'flag', danger: true, run: () => setReport({ type: 'message', m }) });
     return a;
+  };
+  const startDownload = async (m: MessageView) => {
+    if (!backend) return;
+    if (m.mine) { setDl({ m }); return; }
+    const who = m.sender.displayName.split(' ')[0] || 'They';
+    const r = myDl.get(m.id);
+    if (r?.status === 'allowed') { setDl({ m, reqId: r.id }); return; }
+    if (r?.status === 'pending') { toast(`Waiting for ${who} to allow it.`); return; }
+    try {
+      const res = await backend.requestDownload(m.id);
+      await load();
+      if (res.status === 'allowed') setDl({ m, reqId: res.id });
+      else if (res.status === 'denied') toast(`${who} doesn’t allow downloads of this ${dlItemLabel(m.kind)}.`);
+      else toast(`Request sent. ${who} will choose Allow or Deny.`);
+    } catch (e) { toast(friendlyDmError(e)); }
+  };
+  const startForward = async (m: MessageView) => {
+    if (!backend) return;
+    if (!needsForwardApproval(m, meId)) { setFwd(m); return; }
+    const who = m.sender.displayName.split(' ')[0] || 'They';
+    const r = myFwd.get(m.id);
+    if (r?.status === 'allowed') { setFwd(m); return; }
+    if (r?.status === 'pending') { toast(`Waiting for ${who} to allow the forward.`); return; }
+    if (r?.status === 'denied') { toast(`${who} doesn’t allow forwards of this ${dlItemLabel(m.kind)}.`); return; }
+    try {
+      const res = await backend.requestDownload(m.id, 'forward');
+      await load();
+      if (res.status === 'allowed') setFwd(m);
+      else if (res.status === 'denied') toast(`${who} doesn’t allow forwards of this ${dlItemLabel(m.kind)}.`);
+      else toast(`Request sent. ${who} will choose Allow or Deny.`);
+    } catch (e) { toast(friendlyDmError(e)); }
+  };
+  const decideDl = async (r: DownloadReq, allow: boolean) => {
+    if (!backend || dlBusy) return;
+    setDlBusy(true);
+    try { await backend.decideDownload(r.id, allow); await load(); toast(allow ? `${nameOf(r.requesterId).split(' ')[0]} can ${r.purpose === 'forward' ? 'forward' : 'download'} it now` : (r.purpose === 'forward' ? 'Forward denied' : 'Download denied')); }
+    catch (e) { toast(friendlyDmError(e)); } finally { setDlBusy(false); }
+  };
+  const onDlSaved = async (how: 'shared' | 'downloaded') => {
+    const cur = dl; setDl(null);
+    if (!cur || !backend) return;
+    toast(how === 'shared' ? 'Saved' : 'Downloaded');
+    if (cur.reqId) { try { await backend.markDownloaded(cur.reqId); await load(); } catch (e) { console.warn(e); } }
   };
   const unsend = async (m: MessageView) => {
     if (!backend || !confirm('Unsend this message for everyone? People may have already seen it.')) return;
@@ -441,6 +521,11 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
         )}
         {items.map((it) => it.t === 'day'
           ? <div key={it.key} className="dm-day" role="separator"><span>{it.label}</span></div>
+          : it.m.kind === 'system' && it.m.system?.type === 'dl_request'
+          ? <DlRequestCard key={it.key} m={it.m} req={it.m.system.request ? dlById.get(it.m.system.request) : undefined} item={it.m.system.message ? byId.get(it.m.system.message) : undefined}
+              meId={meId} nameOf={nameOf} busy={dlBusy} onDecide={decideDl} onDownload={(r, item) => setDl({ m: item, reqId: r.id })} onForward={(item) => setFwd(item)} />
+          : it.m.kind === 'system' && (it.m.system?.type === 'downloaded' || it.m.system?.type === 'forwarded' || it.m.system?.type === 'screenshot')
+          ? <DlNotice key={it.key} m={it.m} meId={meId} nameOf={nameOf} />
           : <Bubble key={it.key} m={it.m} group={conv?.kind === 'group'} first={it.first} last={it.last} showStatus={it.m.id === lastMine} blurMedia={incoming} careful={stranger}
               nameOf={nameOf} meId={meId} onMenu={onMenu} onReactors={onReactors} onReplyJump={onReplyJump} onRetry={onRetry} onDiscard={onDiscard} onOpenMedia={onOpenMedia} onLove={onLove} />)}
         {typers.length > 0 && <div className="dm-row theirs first last" aria-live="polite"><div className="dm-col"><div className="dm-bubble dm-typing" aria-label={typingText}><i /><i /><i /></div></div></div>}
@@ -528,7 +613,11 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
         messages: report.m ? reportable(all, report.m).map((x) => ({ id: x.id, preview: previewText({ ...x, senderId: '_' }, meId, nameOf), who: x.sender.displayName.split(' ')[0] })) : undefined }} onClose={() => setReport(null)} onBlocked={() => { if (incoming) nav('/messages?folder=requests', { replace: true }); else load(); }} />}
       <WorkoutSheet open={pickW} onClose={() => setPickW(false)} onPick={(w) => { setWorkout(w); setAtt(null); setPickW(false); ta.current?.focus(); }} />
       {info && conv && <ChatInfo c={conv} onClose={() => setInfo(false)} onReport={() => { setInfo(false); setReport({ type: 'conversation' }); }} onBlock={() => { setInfo(false); block(); }} onChanged={load} />}
-      {viewer?.media && <div className="dm-viewer" role="dialog" aria-label="Photo" onClick={() => setViewer(null)}><img src={viewer.media.url} alt="" /><button className="icon-btn" aria-label="Close"><Icon name="x" /></button></div>}
+      {viewer?.media && <div className="dm-viewer" role="dialog" aria-label="Photo" onClick={() => setViewer(null)}><img src={viewer.media.url} alt="" /><button className="icon-btn" aria-label="Close"><Icon name="x" /></button>
+        {dlOn && isDownloadable(viewer) && (viewer.mine || conv?.me.state === 'active') && (() => { const r = myDl.get(viewer.id); const lbl = viewer.mine || r?.status === 'allowed' ? 'Download' : r?.status === 'pending' ? 'Requested' : 'Request download'; return (
+          <button className="dm-viewer-dl" onClick={(e) => { e.stopPropagation(); const v = viewer; setViewer(null); startDownload(v); }} data-testid="dm-viewer-download"><Icon name="download" size={18} />{lbl}</button>); })()}
+      </div>}
+      {dl && backend && <DownloadSheet m={dl.m} reqId={dl.reqId} backend={backend} ownerName={dl.m.mine ? undefined : dl.m.sender.displayName} onClose={() => setDl(null)} onSaved={onDlSaved} friendlyError={friendlyDmError} />}
     </div>
   );
 }
@@ -602,6 +691,12 @@ function ChatInfo({ c, onClose, onReport, onBlock, onChanged }: { c: ConvView; o
           {other && c.blocked !== 'byMe' && <button onClick={() => restrict.toggle(other.profile).then(onChanged)} data-testid="dm-info-restrict"><Icon name="eyeoff" size={18} />{c.restricted ? `Unrestrict @${other.profile.username}` : `Restrict @${other.profile.username}`}</button>}
           <button className="danger" onClick={onReport} data-testid="dm-info-report"><Icon name="flag" size={18} />Report {c.kind === 'group' ? 'group' : 'conversation'}</button>
         </div>
+        {backend.downloadsReady !== false && (
+          <ul className="dm-info-notes" data-testid="dm-info-dl-notes">
+            <li><Icon name="download" size={15} /><span><b>Downloads and forwards.</b> By default people ask before downloading or forwarding your photos, videos and workouts, and you’re told when they save or forward one. <Link className="link" to="/settings/messages#downloads" onClick={onClose}>Download settings</Link></span></li>
+            <li data-testid="dm-info-screenshot-note"><Icon name="camera" size={15} /><span><b>Screenshot alerts work on computers only for now.</b> iPhone and Android don’t let web apps detect screenshots, so screenshots taken on a phone aren’t reported. Screenshots aren’t blocked.</span></li>
+          </ul>
+        )}
         <p className="dm-privacy muted small"><Icon name="lock" size={13} /> {PRIVACY_NOTE}</p>
       </div>
       {prefs && <ConvMenu c={c} onClose={() => { setPrefs(false); onChanged(); }} onLeft={() => { onClose(); nav('/messages', { replace: true }); }} />}
@@ -680,7 +775,7 @@ function NewMessageInner() {
 // =====================================================================================================
 export function MessageSettings() { return <SocialGate><MessageSettingsInner /></SocialGate>; }
 function MessageSettingsInner() {
-  const { settings, saveSettings } = useMessages();
+  const { settings, saveSettings, backend } = useMessages();
   const { me } = useSocial();
   const calls = useCalls();
   const toast = useToast();
@@ -744,6 +839,21 @@ function MessageSettingsInner() {
             <li><Icon name="flag" size={16} /><span>Report someone from the call screen (ⓘ) or chat details.</span></li>
           </ul>
         </div>
+      </Card>}
+      {backend && backend.downloadsReady !== false && <Card>
+        <h3 id="downloads">Download and forward requests</h3>
+        <p className="muted small" style={{ marginTop: 4 }}>When someone taps Download or Forward on a photo, video or workout you sent.</p>
+        <div className="s-reasons" role="radiogroup" aria-label="Download requests" data-testid="dm-dl-policy">
+          {DL_POLICY.map((o) => (
+            <button key={o.v} role="radio" aria-checked={settings.downloads === o.v} className={settings.downloads === o.v ? 'on' : ''} onClick={() => save({ downloads: o.v })} data-testid={`dm-dl-${o.v}`}>
+              <span className="s-radio" /><span><b>{o.label}</b><span className="muted small">{o.sub}</span></span>
+            </button>
+          ))}
+        </div>
+        <ul className="dm-safety" style={{ marginTop: 10 }}>
+          <li><Icon name="bell" size={16} /><span>You’re told in the chat whenever someone downloads or forwards your item, whichever option you choose.</span></li>
+          <li><Icon name="info" size={16} /><span>Honest note: this controls HYBRD’s Download and Forward buttons. Anyone who can see a photo or video in a chat could still take a screenshot or screen recording. Screenshot alerts only work on computers for now.</span></li>
+        </ul>
       </Card>}
       <Card>
         <h3>Safety</h3>

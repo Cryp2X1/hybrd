@@ -46,6 +46,8 @@ export interface DmSettings {
   calls: CallWho;
   /** Do not disturb for calls: calls don't ring until this time (null = off). */
   dndUntil: number | null;
+  /** When someone taps Download on my photo, video or workout: ask me, always allow, or never allow. */
+  downloads: DlPolicy;
 }
 export const DM_WHO: { v: DmWho; label: string; sub: string }[] = [
   { v: 'everyone', label: 'Everyone', sub: 'Friends chat with you. Anyone else lands in Requests.' },
@@ -53,12 +55,13 @@ export const DM_WHO: { v: DmWho; label: string; sub: string }[] = [
   { v: 'friends', label: 'Friends only', sub: 'Only your friends can start a chat with you.' },
   { v: 'none', label: 'No one', sub: 'No new chats. Chats you already have keep working.' },
 ];
-export const defaultDmSettings = (isMinor = false): DmSettings => ({ who: isMinor ? 'friends' : 'everyone', readReceipts: true, activity: true, calls: defaultCallWho(isMinor), dndUntil: null });
+export const defaultDmSettings = (isMinor = false): DmSettings => ({ who: isMinor ? 'friends' : 'everyone', readReceipts: true, activity: true, calls: defaultCallWho(isMinor), dndUntil: null, downloads: 'ask' });
 export function normalizeDmSettings(s: Partial<DmSettings> | null | undefined, isMinor = false): DmSettings {
   const d = defaultDmSettings(isMinor);
   const who = s?.who && ['everyone', 'fof', 'friends', 'none'].includes(s.who) ? s.who : d.who;
   const dnd = typeof s?.dndUntil === 'number' && Number.isFinite(s.dndUntil) && s.dndUntil > 0 ? s.dndUntil : null;
-  return { who, readReceipts: s?.readReceipts ?? d.readReceipts, activity: s?.activity ?? d.activity, calls: normalizeCallWho(s?.calls ?? d.calls, isMinor), dndUntil: dnd };
+  const downloads = s?.downloads && (DL_POLICIES as readonly string[]).includes(s.downloads) ? s.downloads : d.downloads;
+  return { who, readReceipts: s?.readReceipts ?? d.readReceipts, activity: s?.activity ?? d.activity, calls: normalizeCallWho(s?.calls ?? d.calls, isMinor), dndUntil: dnd, downloads };
 }
 
 export type ConvKind = 'direct' | 'group';
@@ -82,8 +85,12 @@ export interface Member {
 export interface Conversation { id: string; kind: ConvKind; title?: string; createdBy: string; createdAt: number; lastMessageAt: number; members: Member[] }
 export type MsgKind = 'text' | 'image' | 'video' | 'workout' | 'system';
 export interface MsgMedia { url: string; path?: string; w: number; h: number; mime: string; size?: number; duration?: number; poster?: string; posterPath?: string }
-export type SystemType = 'created' | 'renamed' | 'added' | 'removed' | 'left' | 'admin' | 'accepted' | 'call';
-export interface SystemEvent { type: SystemType; actor: string; targets?: string[]; title?: string; call?: CallLog }
+export type SystemType = 'created' | 'renamed' | 'added' | 'removed' | 'left' | 'admin' | 'accepted' | 'call' | 'dl_request' | 'downloaded' | 'forwarded' | 'screenshot';
+export interface SystemEvent {
+  type: SystemType; actor: string; targets?: string[]; title?: string; call?: CallLog;
+  /** Downloads / forwards: the request id, the message it is about, what kind of item it is, and download vs forward. */
+  request?: string; message?: string; item?: DlItem; purpose?: DlPurpose;
+}
 export interface Message {
   id: string;
   conversationId: string;
@@ -102,6 +109,48 @@ export interface Message {
 }
 export interface MsgReaction { messageId: string; userId: string; type: ReactionType; createdAt: number }
 export class DmError extends Error { code: string; constructor(code: string, msg: string) { super(msg); this.code = code; } }
+
+// ---------- downloads (owner-approved) + screenshot notices ----------
+// The server enforces the same rules (supabase/migrations/20261204083637_dm_download_requests.sql). Honest limit: viewing
+// media in a chat still loads it on the viewer's device, so this controls HYBRD's Download button and tells the owner
+// about downloads; it can't stop someone saving what is on their screen.
+export const DL_POLICIES = ['ask', 'always', 'never'] as const;
+export type DlPolicy = (typeof DL_POLICIES)[number];
+export const DL_POLICY: { v: DlPolicy; label: string; sub: string }[] = [
+  { v: 'ask', label: 'Ask me each time', sub: 'You choose Allow or Deny for every download or forward request.' },
+  { v: 'always', label: 'Always allow', sub: 'Downloads and forwards go through right away. You still get a notice when someone saves or forwards your item.' },
+  { v: 'never', label: 'Never allow', sub: 'Download and forward requests are declined automatically. People can still view what you send in the chat.' },
+];
+export type DlItem = 'image' | 'video' | 'workout';
+export type DlPurpose = 'download' | 'forward';
+export type DlStatus = 'pending' | 'allowed' | 'denied';
+export interface DownloadReq {
+  id: string; messageId: string; conversationId: string; requesterId: string; ownerId: string; item: DlItem;
+  purpose: DlPurpose; status: DlStatus; auto: boolean; createdAt: number; decidedAt?: number;
+  downloadedAt?: number; count: number; forwardedAt?: number; forwardCount: number;
+}
+export const dlItemLabel = (k: DlItem | MsgKind | undefined) => (k === 'image' ? 'photo' : k === 'video' ? 'video' : 'workout');
+/** Photos, videos and shared workouts can be downloaded (not unsent ones). */
+export const isDownloadable = (m: Pick<Message, 'kind' | 'deletedAt' | 'media' | 'workout'>) =>
+  !m.deletedAt && ((m.kind === 'image' || m.kind === 'video') ? !!m.media : m.kind === 'workout' && !!m.workout);
+/** Someone else's photo, video or workout needs the owner's approval to forward. Your own items and plain text do not. */
+export const needsForwardApproval = (m: Pick<Message, 'kind' | 'deletedAt' | 'media' | 'workout' | 'senderId'>, me: string) =>
+  isDownloadable(m) && !!m.senderId && m.senderId !== me;
+/** Window between screenshot notices from the same person in the same chat (the server throttles to 30 s too). */
+export const SCREENSHOT_THROTTLE_MS = 30_000;
+/** Best-effort desktop screenshot shortcut: PrintScreen, macOS ⌘⇧3/4/5, Windows Snipping Tool (Win+Shift+S). Phones don't report screenshots to web apps. */
+export function isScreenshotKey(e: { key?: string; code?: string; metaKey?: boolean; shiftKey?: boolean; ctrlKey?: boolean }): boolean {
+  if (e.key === 'PrintScreen' || e.code === 'PrintScreen') return true;
+  if (e.metaKey && e.shiftKey && (['3', '4', '5', '#', '$', '%'].includes(e.key || '') || ['Digit3', 'Digit4', 'Digit5'].includes(e.code || ''))) return true;
+  if (e.metaKey && e.shiftKey && (e.key === 's' || e.key === 'S' || e.code === 'KeyS')) return true;
+  return false;
+}
+/** Download / screenshot lines that count as unread (and notify): requests and downloads for the owner, screenshots for everyone else. */
+export function isNoticeFor(e: SystemEvent | undefined, me: string): boolean {
+  if (!e || e.actor === me) return false;
+  if (e.type === 'screenshot') return true;
+  return (e.type === 'dl_request' || e.type === 'downloaded' || e.type === 'forwarded') && !!e.targets?.includes(me);
+}
 
 // ---------- helpers ----------
 export const directKey = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`);
@@ -269,11 +318,11 @@ export function visibleMessages<M extends Pick<Message, 'conversationId' | 'crea
   const from = m?.clearedAt || 0;
   return msgs.filter((x) => x.conversationId === conv.id && x.createdAt > from && !hidden.has(x.id)).sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
 }
-export function unreadCount(conv: Pick<Conversation, 'id' | 'members'>, me: string, msgs: Pick<Message, 'conversationId' | 'senderId' | 'createdAt' | 'kind' | 'deletedAt' | 'id'>[], hidden: Set<string> = new Set()): number {
+export function unreadCount(conv: Pick<Conversation, 'id' | 'members'>, me: string, msgs: (Pick<Message, 'conversationId' | 'senderId' | 'createdAt' | 'kind' | 'deletedAt' | 'id'> & { system?: SystemEvent })[], hidden: Set<string> = new Set()): number {
   const m = memberOf(conv, me);
   if (!m) return 0;
   const from = Math.max(m.lastReadAt || 0, m.clearedAt || 0);
-  return msgs.filter((x) => x.conversationId === conv.id && x.senderId !== me && x.kind !== 'system' && !x.deletedAt && x.createdAt > from && !hidden.has(x.id)).length;
+  return msgs.filter((x) => x.conversationId === conv.id && x.senderId !== me && (x.kind !== 'system' || isNoticeFor(x.system, me)) && !x.deletedAt && x.createdAt > from && !hidden.has(x.id)).length;
 }
 export type Folder = 'chats' | 'requests' | 'archived';
 /** `restricted`: a 1:1 chat with someone I restricted always sits in Requests (quietly: see inboxBadge). */
@@ -453,6 +502,21 @@ export function systemText(e: SystemEvent, name: (id: string) => string, me: str
     case 'admin': return `${who} made ${list} an admin`;
     case 'accepted': return `${who} accepted the message request`;
     case 'call': return callPreview(e, me);
+    case 'dl_request': {
+      const owner = e.targets?.[0];
+      const verb = e.purpose === 'forward' ? 'forward' : 'download';
+      if (owner === me) return `${who} wants to ${verb} your ${dlItemLabel(e.item)}`;
+      return `${who} asked to ${verb} ${owner ? `${name(owner)}’s` : 'a'} ${dlItemLabel(e.item)}`;
+    }
+    case 'downloaded': {
+      const owner = e.targets?.[0];
+      return `${who} downloaded ${owner === me ? 'your' : owner ? `${name(owner)}’s` : 'a'} ${dlItemLabel(e.item)}`;
+    }
+    case 'forwarded': {
+      const owner = e.targets?.[0];
+      return `${who} forwarded ${owner === me ? 'your' : owner ? `${name(owner)}’s` : 'a'} ${dlItemLabel(e.item)}`;
+    }
+    case 'screenshot': return `${who} took a screenshot of the chat`;
   }
 }
 export function previewText(m: Pick<Message, 'kind' | 'body' | 'senderId' | 'deletedAt' | 'system'> | null | undefined, me: string, name: (id: string) => string, group = false): string {
@@ -541,7 +605,7 @@ export function notificationFor(c: {
   now?: number;
 }): DmNotice | null {
   const { msg, member } = c;
-  if (msg.senderId === c.recipient || msg.kind === 'system' || msg.deletedAt || c.blocked || !member) return null;
+  if (msg.senderId === c.recipient || (msg.kind === 'system' && !isNoticeFor(msg.system, c.recipient)) || msg.deletedAt || c.blocked || !member) return null;
   if (member.state !== 'active' && member.state !== 'request') return null;
   if (isMuted(member, c.now)) return null;
   if (c.activeConversation === msg.conversationId) return null;
@@ -549,6 +613,10 @@ export function notificationFor(c: {
   const base = { tag: `dm:${msg.conversationId}`, url, conversationId: msg.conversationId, messageId: msg.id };
   // Requests never show the content in a notification (safety: unsolicited content stays inside the Requests folder).
   if (member.state === 'request') return { ...base, title: 'Message request', body: `${c.senderName} wants to send you a message` };
+  if (msg.kind === 'system' && msg.system) {
+    const body = systemText(msg.system, (id) => (id === msg.senderId ? c.senderName : 'Someone'), c.recipient);
+    return { ...base, title: c.groupTitle || c.senderName, body };
+  }
   const text = (msg.body || '').replace(/\s+/g, ' ').trim();
   const body = msg.kind === 'text' ? text : `${mediaLabel(msg)}${text && msg.kind !== 'workout' ? ` ${text}` : ''}`;
   const short = [...body].length > 90 ? [...body].slice(0, 89).join('') + '…' : body;
@@ -583,6 +651,13 @@ export function friendlyDmError(e: unknown): string {
   if (/mime type|not allowed|allowed_mime|invalid mime|content type|content-type/i.test(m)) return 'This video format couldn’t be uploaded. Try an MP4, or trim it in Photos and send it again.';
   if (/exceeded the.*limit|maximum allowed size|payload too large|413\b|too large to/i.test(m)) return 'That video is too large to send (50 MB max). Trim it in your Photos app first.';
   if (/dm_media_path/.test(m)) return 'The video didn’t finish uploading. Try sending it again.';
+  if (/dm_fwd_denied/.test(m)) return 'They don’t allow forwards of this.';
+  if (/dm_fwd_not_allowed/.test(m)) return 'The owner hasn’t allowed this forward.';
+  if (/dm_fwd_origin/.test(m)) return 'This can’t be forwarded.';
+  if (/dm_dl_not_allowed/.test(m)) return 'The owner hasn’t allowed this download.';
+  if (/dm_dl_unavailable/.test(m)) return 'This can’t be downloaded any more.';
+  if (/dm_dl_not_found/.test(m)) return 'That download request isn’t available.';
+  if (/dm_not_editable/.test(m)) return 'This notice can’t be changed.';
   if (/fetch|network|offline|load failed|failed to fetch/i.test(m)) return 'Couldn’t send. Check your connection and try again.';
   return m.replace(/^[a-z_]+: /, '');
 }

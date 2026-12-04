@@ -9,6 +9,7 @@ import {
   safeHref, linkRisk, linkify, strangerWarning, scamSignals, hasContactInfo, chatItems, dayLabel, previewText, systemText, convTitle, copyText, searchInbox, snippet,
   enqueue, dueItems, afterAttempt, retryItem, markSending, resumeOutbox, isRetryable, backoffMs, notificationFor, friendlyDmError, checkMessageMedia, validateDraft,
   normalizeDmSettings, defaultDmSettings, isFriendOfFriend, crisisInText, cleanMessage, DmError, REQUEST_MAX_MESSAGES, EDIT_WINDOW_MS, GROUP_MAX, MSG_MAX, MAX_AUTO_ATTEMPTS, MUTE_FOREVER,
+  isScreenshotKey, isNoticeFor, isDownloadable, needsForwardApproval, dlItemLabel,
   type Conversation, type Member, type Message, type MsgReaction, type OutboxItem,
 } from '../src/lib/messages.ts';
 import type { Graph } from '../src/lib/social.ts';
@@ -307,8 +308,10 @@ check('entitlements: messages features all free', (() => { const k = Object.keys
   check('demo: leaving removes the chat from my inbox', !(await dm.inbox()).some((c) => c.id === gid));
 
   // forward, search, report, under-18 profile
-  await dm.forward('m5', ['c-leo']);
-  check('demo: forward a photo (marked Forwarded)', (await dm.messages('c-leo')).some((m) => m.forwarded && m.kind === 'image'));
+  await dm.forward('m1', ['c-leo']);
+  check('demo: forward text stays allowed', (await dm.messages('c-leo')).some((m) => m.forwarded && m.kind === 'text' && m.body.startsWith('How did the tempo')));
+  await dm.forward('m3', ['c-leo']);
+  check('demo: forward your own workout stays allowed', (await dm.messages('c-leo')).some((m) => m.forwarded && m.kind === 'workout'));
   const found = await dm.search('saturday');
   check('demo: search finds messages across chats', found.hits.length >= 1 && found.hits.every((h) => h.conv.folder !== null));
   check('demo: search finds chats by name/handle', (await dm.search('maya')).chats.some((c) => c.id === 'c-maya'));
@@ -326,6 +329,69 @@ check('entitlements: messages features all free', (() => { const k = Object.keys
   const tj = await teen.eligibility('s6');
   check('demo: teen can’t message an adult who isn’t a friend', !tj.ok && tj.reason === 'minor');
   await rejects('demo: teen openDirect to adult stranger refused', () => teen.openDirect('s6'), /dm_minor/);
+
+  // owner-approved downloads + screenshot notices (demo backend mirrors the server rules)
+  {
+    const reqs = await dm.downloads('c-maya');
+    check('downloads: seeded request from Maya for my workout is pending', reqs.some((r) => r.id === 'dl-seed-1' && r.ownerId === DM_ME && r.requesterId === 's1' && r.status === 'pending'));
+    await rejects('downloads: can’t request your own item', () => dm.requestDownload('m3'), /dm_dl_own/);
+    const r1 = await dm.requestDownload('m5');
+    const r1b = await dm.requestDownload('m5');
+    check('downloads: requesting Maya’s photo → pending, no duplicate', r1.status === 'pending' && r1b.id === r1.id);
+    const photo = (await dm.messages('c-maya')).find((m) => m.id === 'm5')!;
+    await rejects('downloads: no file before the owner allows', () => dm.downloadSource(photo, r1.id), /dm_dl_not_allowed/);
+    await rejects('downloads: can’t mark downloaded before approval', () => dm.markDownloaded(r1.id), /dm_dl_not_allowed/);
+    await rejects('downloads: requester can’t decide', () => dm.decideDownload(r1.id, true), /dm_dl_not_found/);
+    await dm.decideDownload('dl-seed-1', true);
+    check('downloads: owner allows → allowed', (await dm.downloads('c-maya'))!.find((r) => r.id === 'dl-seed-1')?.status === 'allowed');
+    ((dm as unknown as { s: DmDemoState }).s.downloads || []).forEach((d) => { if (d.id === r1.id) { d.status = 'allowed'; d.decidedAt = clock; } });
+    const src = await dm.downloadSource(photo, r1.id);
+    check('downloads: allowed → file source', src.kind === 'file' && /^hybrd-photo-\d{4}-\d\d-\d\d\./.test(src.name));
+    await dm.markDownloaded(r1.id); await dm.markDownloaded(r1.id);
+    const after = await dm.messages('c-maya');
+    const lines = after.filter((m) => m.system?.type === 'downloaded');
+    check('downloads: one “downloaded” line per 10 minutes', lines.length === 1 && systemText(lines[0].system!, (id) => (id === 's1' ? 'Maya' : id), DM_ME) === 'You downloaded Maya’s photo', lines.map((l) => l.system));
+    check('downloads: owner sees “Maya wants to download your workout”', systemText({ type: 'dl_request', actor: 's1', targets: [DM_ME], item: 'workout' }, () => 'Maya', DM_ME) === 'Maya wants to download your workout');
+    check('screenshot: first notice posts, second within 30 s is throttled', (await dm.screenshotNotice('c-maya')) === true && (await dm.screenshotNotice('c-maya')) === false);
+    check('screenshot: line text', systemText({ type: 'screenshot', actor: 's2' }, () => 'Leo', DM_ME) === 'Leo took a screenshot of the chat');
+    check('notices: owner/others only', isNoticeFor({ type: 'dl_request', actor: 's1', targets: [DM_ME] }, DM_ME) && !isNoticeFor({ type: 'dl_request', actor: 's1', targets: ['s2'] }, DM_ME) && isNoticeFor({ type: 'screenshot', actor: 's1' }, DM_ME) && !isNoticeFor({ type: 'screenshot', actor: DM_ME }, DM_ME));
+    const n = notificationFor({ msg: { id: 'x', conversationId: 'c', senderId: 's1', kind: 'system', body: '', system: { type: 'downloaded', actor: 's1', targets: [DM_ME], item: 'video' } }, recipient: DM_ME, member: { state: 'active' }, senderName: 'Maya', blocked: false });
+    check('notices: “Maya downloaded your video” notification', n?.body === 'Maya downloaded your video', n);
+    check('notices: call/system lines still don’t notify', notificationFor({ msg: { id: 'y', conversationId: 'c', senderId: 's1', kind: 'system', body: '', system: { type: 'renamed', actor: 's1', title: 'x' } }, recipient: DM_ME, member: { state: 'active' }, senderName: 'Maya', blocked: false }) === null);
+    check('screenshot keys: PrintScreen, ⌘⇧3/4/5, Win+Shift+S; not ⌘C', isScreenshotKey({ key: 'PrintScreen' }) && isScreenshotKey({ key: '#', code: 'Digit3', metaKey: true, shiftKey: true }) && isScreenshotKey({ key: 'S', metaKey: true, shiftKey: true }) && !isScreenshotKey({ key: 'c', metaKey: true }) && !isScreenshotKey({ key: '3', shiftKey: true }));
+    check('downloadable kinds', isDownloadable({ kind: 'workout', workout: photo.workout || ({} as never) }) && !isDownloadable({ kind: 'text' }) && !isDownloadable({ kind: 'image', deletedAt: 1 }) && dlItemLabel('image') === 'photo');
+    check('settings: download policy defaults to ask, keeps valid values, drops junk', defaultDmSettings().downloads === 'ask' && normalizeDmSettings({ downloads: 'never' }).downloads === 'never' && normalizeDmSettings({ downloads: 'pirate' as 'ask' }).downloads === 'ask');
+
+    check('forwards: seeded request from Maya for my workout is pending', reqs.some((r) => r.id === 'fw-seed-1' && r.purpose === 'forward' && r.status === 'pending'));
+    check('forwards: owner card text', systemText({ type: 'dl_request', actor: 's1', targets: [DM_ME], item: 'workout', purpose: 'forward' }, () => 'Maya', DM_ME) === 'Maya wants to forward your workout');
+    await rejects('forwards: can’t request to forward your own item', () => dm.requestDownload('m3', 'forward'), /dm_dl_own/);
+    await rejects('forwards: Never / denied photo is blocked', () => dm.forward('m5', ['c-leo']), /dm_fwd_denied/);
+    check('forwards: asking again for a denied photo stays denied', (await dm.requestDownload('m5', 'forward')).status === 'denied');
+    await rejects('forwards: group workout needs approval first', () => dm.forward('g3', ['c-leo']), /dm_fwd_not_allowed/);
+    const fw = await dm.requestDownload('g3', 'forward');
+    const fwb = await dm.requestDownload('g3', 'forward');
+    check('forwards: requesting Ana’s workout → pending, no duplicate, independent of downloads', fw.status === 'pending' && fwb.id === fw.id && fw.purpose === 'forward');
+    const askLine = (await dm.messages('g-crew')).find((m) => m.system?.type === 'dl_request' && m.system.purpose === 'forward' && m.system.message === 'g3');
+    check('forwards: request line says “asked to forward”', !!askLine && systemText(askLine.system!, (id) => (id === 's3' ? 'Ana' : id), DM_ME) === 'You asked to forward Ana’s workout', askLine?.system);
+    ((dm as unknown as { s: DmDemoState }).s.downloads || []).forEach((d) => { if (d.id === fw.id) { d.status = 'allowed'; d.decidedAt = clock; } });
+    await dm.forward('g3', ['c-leo']);
+    check('forwards: after allow, workout lands in Leo’s chat', (await dm.messages('c-leo')).some((m) => m.forwarded && m.kind === 'workout' && m.workout?.title === 'Steady ride'));
+    const fwdLines = (await dm.messages('g-crew')).filter((m) => m.system?.type === 'forwarded');
+    check('forwards: one “You forwarded Ana’s workout” notice', fwdLines.length === 1 && systemText(fwdLines[0].system!, (id) => (id === 's3' ? 'Ana' : id), DM_ME) === 'You forwarded Ana’s workout', fwdLines.map((l) => l.system));
+    await dm.forward('g3', ['c-maya']);
+    check('forwards: second forward within 10 min doesn’t add another notice', (await dm.messages('g-crew')).filter((m) => m.system?.type === 'forwarded').length === 1);
+    const st = (dm as unknown as { s: DmDemoState }).s;
+    st.settings = { ...st.settings, s2: { ...(st.settings?.s2 || defaultDmSettings()), downloads: 'always' } };
+    st.messages.push({ id: 'l-photo', conversationId: 'c-leo', senderId: 's2', kind: 'image', body: '', createdAt: clock, media: { url: 'art:trail', w: 800, h: 1000, mime: 'image/svg+xml' } });
+    await dm.forward('l-photo', ['c-maya']);
+    check('forwards: Always allow goes through with no request', (await dm.messages('c-maya')).some((m) => m.forwarded && m.kind === 'image'));
+    const alwaysNotice = (await dm.messages('c-leo')).filter((m) => m.system?.type === 'forwarded' && m.system.message === 'l-photo');
+    check('forwards: Always still notifies the owner', alwaysNotice.length === 1 && systemText(alwaysNotice[0].system!, () => 'Leo', DM_ME) === 'You forwarded Leo’s photo', alwaysNotice.map((l) => l.system));
+    const fn = notificationFor({ msg: { id: 'z', conversationId: 'c', senderId: 's1', kind: 'system', body: '', system: { type: 'forwarded', actor: 's1', targets: [DM_ME], item: 'image', purpose: 'forward' } }, recipient: DM_ME, member: { state: 'active' }, senderName: 'Maya', blocked: false });
+    check('notices: “Maya forwarded your photo” notification', fn?.body === 'Maya forwarded your photo', fn);
+    check('notices: forwarded counts as unread for the owner', isNoticeFor({ type: 'forwarded', actor: 's1', targets: [DM_ME], item: 'image' }, DM_ME) && !isNoticeFor({ type: 'forwarded', actor: DM_ME, targets: ['s1'] }, DM_ME));
+    check('forwards: needsForwardApproval only for someone else’s downloadable item', needsForwardApproval({ kind: 'image', senderId: 's1', media: { url: 'x', w: 1, h: 1, mime: 'image/jpeg' } }, DM_ME) && !needsForwardApproval({ kind: 'image', senderId: DM_ME, media: { url: 'x', w: 1, h: 1, mime: 'image/jpeg' } }, DM_ME) && !needsForwardApproval({ kind: 'text', senderId: 's1' }, DM_ME));
+  }
 
   const seed = seedDm(clock);
   check('seed: sample-only ids, no real contact info anywhere', seed.messages.every((m) => !hasContactInfo(m.body)) && seed.convs.every((c) => c.members.every((m) => m.userId === DM_ME || /^s\d$/.test(m.userId))));
