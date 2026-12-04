@@ -776,3 +776,9 @@ Request (Jose): hook HYBRD to Supabase's free tier to test full functionality (a
 - Live `message-media` RLS (unchanged, already correct): insert requires foldername[2] = auth.uid() and `dm_is_active(conversation id)`; select via `dm_can_read_object`; delete own. Bucket allows `video/quicktime`, 50 MB. `messages` constraints: kind in (text,image,video,workout,system); body <= 2000; trigger `messages_before_insert` requires media.path like `<conv>/<sender>/%`.
 - Fixes: `detachBlob()` always copies the picked File (iOS can invalidate a photo-library File after the input is reset) and sets an explicit MIME (`video/quicktime` for .mov). `prepareVideo` uses it. Send now *awaits* the outbox upload for media, shows "Uploading video…" on the attachment chip and a busy Send button, toasts the real error on failure (and keeps the attachment so it can be retried), and changes the old "Video · location data removed" label (which looked like an error) to "Video ready to send".
 - `tools/verify-media.mjs` now covers the mocked send-failure toast + successful send path.
+
+## 2026-12-03 — Deployed iOS video send + camera/library options to GitHub Pages (10:15 PM America/New_York)
+- Jose approved (“Deploy live now” on t25s2). Fast-forward pushes (no force): `main` `698ecd29d7d858bfdd485d350b35407a77018999`, `source` `6b84405d0f52e1c5a97b04cbb4e464ca598add3f`.
+- Pages workflow `pages-build-deployment` run 47257797750 succeeded (status `completed`, conclusion `success`, commit `698ecd29d7d858bfdd485d350b35407a77018999`).
+- Live https://cryp2x1.github.io/hybrd/ serves `assets/index-De54LelD.js` and `assets/index-DxWbVTOC.css` (matches `dist/index.html`; Last-Modified Fri, 04 Dec 2026 03:15:52 GMT = 10:15:52 PM Eastern). HTTP 200 on `/hybrd/`, `/hybrd/?invite=HYBRD-BETA-26`, `/hybrd/config.js`, and the new JS/CSS assets.
+- Release archives: `/workspace/hybrd-releases/hybrd-dist.zip`, `/workspace/hybrd-releases/hybrd-source.tar.gz`.
