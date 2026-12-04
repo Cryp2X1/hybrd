@@ -22,6 +22,7 @@ import { captureSpotifyCallback } from './lib/spotify';
 import { captureStravaCallback } from './lib/strava';
 import { captureInvite } from './lib/beta';
 import { BetaGate } from './components/BetaGate';
+import { initPwa, UpdateBanner } from './lib/pwa';
 
 // Supabase auth emails land on the app root (?next=...). Route there after the session is picked up.
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -43,6 +44,7 @@ createRoot(document.getElementById('root')!).render(
               <MessagesProvider>
                 <RecorderProvider>
                   <ToastProvider>
+                    <UpdateBanner />
                     <CallProvider>
                       <App />
                     </CallProvider>
@@ -59,6 +61,4 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => {});
-}
+initPwa();

@@ -19,6 +19,7 @@ import { useToast } from '../lib/toast';
 import { prepareSocialImage } from '../lib/socialImage';
 import { prepareVideo } from '../lib/gallery';
 import { videoMime } from '../lib/media';
+import { holdAppReload, releaseAppReload } from '../lib/pwa';
 import {
   canEdit, canUnsend, chatItems, checkMessageMedia, copyText, crisisInText, DM_WHO, friendlyDmError, GROUP_MAX, GROUP_TITLE_MAX, hasContactInfo, liveTyping, MAX_PINS,
   MSG_MAX, MUTE_FOREVER, previewText, REQUEST_MAX_MESSAGES, strangerWarning, typingLabel, type Folder,
@@ -320,6 +321,7 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
       return;
     }
     sendLock.current = true; setUploading(true); setSendingId(clientId); setAttMenu(false);
+    holdAppReload('dm-send');
     try {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         void send(id, draft);
@@ -334,7 +336,7 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
       toast(friendlyDmError(e) || 'Couldn’t send. Try again.');
       discard(clientId);
     } finally {
-      sendLock.current = false; setUploading(false); setSendingId(null);
+      sendLock.current = false; setUploading(false); setSendingId(null); releaseAppReload('dm-send');
     }
   };
   const onFile = async (f: File | undefined) => {

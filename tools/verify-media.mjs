@@ -5,6 +5,7 @@ const sleep=(ms)=>new Promise(r=>setTimeout(r,ms)); const errors=[]; let fails=0
 const browser=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-gpu']});
 async function run(kind){
   const phone=kind==='mobile'; const ctx=await browser.createBrowserContext(); const page=await ctx.newPage();
+  await page.setBypassServiceWorker(true);
   await page.setViewport(phone?{width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true}:{width:1280,height:800});
   page.on('console',m=>{if(m.type()==='error')errors.push(`[${kind}] console.error ${m.text()}`)}); page.on('pageerror',e=>errors.push(`[${kind}] pageerror ${e.message}`));
   const check=(c,m)=>{console.log(c?'ok  ':'FAIL',kind,m); if(!c)fails++;};
@@ -15,7 +16,16 @@ async function run(kind){
   const attrs=(s)=>page.$eval(s,e=>`${e.accept}|${e.getAttribute('capture')}`);
   await page.setRequestInterception(true); page.on('request',r=>/\/config\.js(\?|$)/.test(r.url())?r.respond({status:200,contentType:'application/javascript',body:'window.HYBRD_CONFIG = {};'}):r.continue());
   await page.goto(BASE+'?invite=HYBRD-BETA-26',{waitUntil:'networkidle0'}); await sleep(800);
-  await page.evaluate(()=>['agree-terms','consent-location','consent-health'].forEach(t=>{const el=document.querySelector(`[data-testid="${t}"]`);if(el&&!el.checked)el.click()})); await clickText('Get started');
+  if (await page.$('[data-testid="beta-code"]')) { await setVal('[data-testid="beta-code"]','HYBRD-BETA-26'); await click('[data-testid="beta-enter"]'); await sleep(800); }
+  await page.evaluate(()=>['agree-terms','consent-location','consent-health'].forEach(t=>{const el=document.querySelector(`[data-testid="${t}"]`);if(el&&!el.checked)el.click()}));
+  const started = await page.waitForSelector('[data-testid="get-started"]',{timeout:10000}).catch(()=>null);
+  if (!started) {
+    console.log('DEBUG', await page.evaluate(()=>document.body.innerText.slice(0,500)+' | '+location.href));
+    throw new Error('no Get started');
+  }
+  await page.evaluate(()=>['agree-terms','consent-location','consent-health'].forEach(t=>{const el=document.querySelector(`[data-testid="${t}"]`);if(el&&!el.checked)el.click()}));
+  await sleep(200);
+  await page.click('[data-testid="get-started"]'); await sleep(400);
   await page.type('input[autocomplete="given-name"]','José Cruz');
   await clickText('Continue');await clickText('Continue');await clickText('Continue');await clickText('HYROX');await clickText('Running');await clickText('Continue');await clickText('Explore with sample data first');await sleep(1500);
   await go('/messages'); await click('[data-testid="enter-demo"]'); await sleep(1200);

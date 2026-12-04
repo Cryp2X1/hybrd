@@ -31,11 +31,15 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Must be set explicitly: injectRegister is false, so VitePWA will NOT auto-add these
+        // even when registerType is 'autoUpdate' (see vite-plugin-pwa dist/index.js).
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['*.{html,js,css}', 'assets/**/*.{js,css,woff2}', 'icons/*.png', 'data/*.json', 'manifest.webmanifest'],
         globIgnores: ['config.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
-        cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
             urlPattern: /config\.js$/,

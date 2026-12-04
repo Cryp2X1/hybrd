@@ -36,7 +36,8 @@ const Help = lazy(() => import('./Help'));
 const MessageSettings = lazy(() => import('./Messages').then((m) => ({ default: m.MessageSettings })));
 const SafetySettings = lazy(() => import('./Safety').then((m) => ({ default: m.SafetySettings })));
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
+export const APP_BUILD = '2026.12.03-sw';
 
 /** Old route → new Settings page, keeping #hash and ?query. */
 export function LegacyRedirect({ from }: { from: keyof typeof LEGACY_REDIRECTS }) {
@@ -106,7 +107,7 @@ export function SettingsHome() {
           {!q && <AccountHeader />}
           {auth.user && !q && <button type="button" className="btn set-signout" data-testid="settings-sign-out" onClick={signOut}>Sign out</button>}
           <SettingsNav q={q} />
-          <p className="muted small set-ver">HYBRD {APP_VERSION} · <Link className="link" to="/settings/about">About</Link></p>
+          <p className="muted small set-ver" data-testid="app-build">HYBRD {APP_VERSION} · Build {APP_BUILD} · <Link className="link" to="/settings/about">About</Link></p>
         </aside>
         <section className="set-main set-welcome">
           <Icon name="gear" size={34} />
@@ -444,7 +445,7 @@ function AboutSettings() {
   return (
     <SPage id="about">
       <Card>
-        <div className="row gap12"><span className="brand-mark" style={{ width: 52, height: 52, fontSize: 32, borderRadius: 14 }}>H</span><div><h3>HYBRD <BetaTag /></h3><div className="muted small">Version {APP_VERSION} · Train · Track · Fuel</div></div></div>
+        <div className="row gap12"><span className="brand-mark" style={{ width: 52, height: 52, fontSize: 32, borderRadius: 14 }}>H</span><div><h3>HYBRD <BetaTag /></h3><div className="muted small" data-testid="app-build-about">Version {APP_VERSION} · Build {APP_BUILD} · Train · Track · Fuel</div></div></div>
         <p className="muted small">Made for athletes & friends.</p>
       </Card>
       <Card>
