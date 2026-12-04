@@ -873,3 +873,19 @@ Request (Jose): hook HYBRD to Supabase's free tier to test full functionality (a
 - Previews (390px dark): `/workspace/hybrd-previews/fwd-request-owner.png` (Maya wants to forward your workout), `fwd-blocked.png` (toast: Maya doesn’t allow forwards of this photo), `fwd-allowed.png` (Allowed + Forward on Ana’s workout). Script `shoot-forwards.mjs`, all checks passed.
 - Honest limit unchanged: viewing still loads the file, so this gates HYBRD’s Forward button and the official insert path, not screenshots or a re-upload presented as a new message.
 - Deploy order when Jose approves: apply this same migration first, then push the build.
+
+## 2026-12-04 — Deployed owner-approved downloads + forwards to GitHub Pages (4:29 AM America/New_York)
+
+- Jose approved (“deploy downloads + forward approvals live now”). Migration applied first, then the frontend.
+- **Migration** `dm_download_requests` (`supabase/migrations/20261204083637_dm_download_requests.sql`) applied to live hybrd-beta (`mlewgbvdwkvmajsigphz`) via `apply_migration`. Success.
+  - Verified live: `dm_download_requests` exists with RLS and policy `dm_download_requests_select_party`; columns include `purpose`, `forwarded_at`, `forward_count`; `messages.forward_of` and `dm_settings.download_policy` exist; table is on `supabase_realtime`.
+  - Grants: anon has no table or RPC access. Authenticated can SELECT the table only (no INSERT/UPDATE/DELETE) and can execute `dm_download_request(uuid, text)`, `dm_download_decide`, `dm_download_grant`, `dm_download_done`, `dm_screenshot_notice`, `dm_inbox`. Internal helpers `dm_download_policy`, `dm_assert_can_forward`, `dm_record_forward`, and `messages_system_guard` are revoked from both anon and authenticated.
+  - BEGIN…ROLLBACK smoke (12/12 passed, rolled back): grants/RLS, owner cannot request their own item, download and forward requests coexist, forward before Allow is `dm_fwd_not_allowed`, plain text still forwards, Allow then copy writes a `forwarded` notice, anon SELECT is permission denied.
+  - Security advisors: no new issues on this table (RLS is on, with a policy; anon cannot execute the new RPCs). The new client RPCs appear in the existing “signed-in users can execute SECURITY DEFINER functions” lint, which is intentional and matches the other `dm_*` RPCs. Pre-existing warnings are unchanged (`social_bans` RLS with no policy, leaked-password protection off, mutable `search_path` on five older functions, and older helpers still executable by `anon`).
+- **Frontend deploy** (fast-forward only, no force, no PR):
+  - `main` `95002305dd42b926f64c74a78ef379e43af0dc1d` (parent `c39a082b1b0bc826631c1a7f2eb634b327382441`).
+  - `source` `815b46a4d0892873995f1216c754ce76f3ea18f6` (parent `7caf3c6`).
+  - Build label `2026.12.04-fwd`. `npm run build` clean.
+- Pages workflow `pages-build-deployment` run [47306925519](https://github.com/Cryp2X1/hybrd/actions/runs/47306925519) succeeded (status `completed`, conclusion `success`, commit `95002305dd42b926f64c74a78ef379e43af0dc1d`, created 4:29:03 AM EST, finished 4:29:36 AM EST).
+- Live https://cryp2x1.github.io/hybrd/ serves `assets/index-CC5fw1du.js` and `assets/index-DXHs2tpK.css` (matches `dist/index.html`; Last-Modified Fri, 04 Dec 2026 09:29:24 GMT = 4:29:24 AM Eastern). `sw.js` precaches those hashes plus `Messages-7cmRL6GJ.js` and `Settings-C-x6yamy.js`. HTTP 200 on `/hybrd/`, `/hybrd/?invite=HYBRD-BETA-26`, `/hybrd/sw.js`, `/hybrd/config.js`, and the new JS/CSS/Messages/Settings assets.
+- Release archives: `/workspace/hybrd-releases/hybrd-dist.zip`, `/workspace/hybrd-releases/hybrd-source.tar.gz`.
