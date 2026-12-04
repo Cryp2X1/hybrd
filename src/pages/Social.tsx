@@ -133,6 +133,7 @@ function CreateInner() {
   const [err, setErr] = useState('');
   const [reshare, setReshare] = useState<PostView | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const cam = useRef<HTMLInputElement>(null);
   const reshareId = sp.get('reshare');
   useEffect(() => { if (reshareId && backend) backend.post(reshareId).then(setReshare); }, [reshareId, backend]);
   useEffect(() => { if (sp.get('photo')) window.setTimeout(() => file.current?.click(), 300); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -189,10 +190,12 @@ function CreateInner() {
         {reshare && <div className="s-quote"><div className="row"><SAvatar p={reshare.author} size={24} /><Who p={reshare.author} sub={timeAgo(reshare.createdAt)} to={false} /></div>{reshare.text && <div className="s-text clamp small">{reshare.text}</div>}{reshare.workout && <WorkoutCardView w={reshare.workout} compactView />}</div>}
         {!reshare && (
           <div className="s-tools">
-            <button className="chip" onClick={() => file.current?.click()} disabled={imgs.length >= max}><Icon name="camera" size={16} />Photo</button>
+            <button className="chip" onClick={() => file.current?.click()} disabled={imgs.length >= max} data-testid="opt-library"><Icon name="image" size={16} />Library</button>
+            <button className="chip" onClick={() => cam.current?.click()} disabled={imgs.length >= max} data-testid="opt-photo"><Icon name="camera" size={16} />Take photo</button>
             <button className="chip" onClick={() => setPickG(true)} disabled={imgs.length >= max}><Icon name="image" size={16} />From Gallery</button>
             {kind === 'post' && <button className="chip" onClick={() => setPickW(true)} data-testid="attach-workout"><Icon name="bolt" size={16} />{workout ? 'Change workout' : 'Workout'}</button>}
-            <input ref={file} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple={kind === 'post'} hidden onChange={(e) => { add([...(e.target.files || [])]); e.target.value = ''; }} data-testid="photo-input" />
+            <input ref={file} type="file" accept="image/*,.heic,.heif" multiple={kind === 'post'} hidden onChange={(e) => { add([...(e.target.files || [])]); e.target.value = ''; }} data-testid="photo-input" />
+            <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { add([...(e.target.files || [])]); e.target.value = ''; }} data-testid="cam-input" />
           </div>
         )}
         <div className="s-aud-pick">

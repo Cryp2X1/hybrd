@@ -44,7 +44,7 @@ interface MsgCtx {
   online: boolean;
   refresh(): Promise<void>;
   saveSettings(s: DmSettings): Promise<void>;
-  send(conversationId: string, d: Draft): void;
+  send(conversationId: string, d: Draft): Promise<void>;
   retry(id: string): void;
   discard(id: string): void;
   setActive(conversationId: string | null): void;
@@ -155,6 +155,12 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     get<OutboxItem<Draft>[]>(OUTBOX_KEY).then((q) => { obLoaded.current = true; if (q?.length) saveOb(resumeOutbox(q, Date.now())); }).catch(() => { obLoaded.current = true; });
   }, [saveOb]);
   const pumping = useRef(false);
+  const waiters = useRef(new Map<string, { resolve: () => void; reject: (e: Error) => void }>());
+  const settle = (id: string, err?: string) => {
+    const w = waiters.current.get(id); if (!w) return;
+    waiters.current.delete(id);
+    if (err) w.reject(new Error(err)); else w.resolve();
+  };
   const pump = useCallback(async () => {
     if (!backend || pumping.current) return;
     pumping.current = true;
@@ -167,8 +173,12 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
         try {
           await backend.send(it.conversationId, it.draft);
           saveOb(afterAttempt(obRef.current, it.id, { ok: true }, Date.now()));
+          settle(it.id);
         } catch (e) {
-          saveOb(afterAttempt(obRef.current, it.id, { ok: false, retryable: isRetryable(e), error: friendlyDmError(e) }, Date.now()));
+          const error = friendlyDmError(e);
+          saveOb(afterAttempt(obRef.current, it.id, { ok: false, retryable: isRetryable(e), error }, Date.now()));
+          const cur = obRef.current.find((x) => x.id === it.id);
+          if (!cur || cur.status === 'failed') settle(it.id, error);
         }
         refresh();
       }
@@ -185,7 +195,9 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   const send = useCallback((conversationId: string, d: Draft) => {
     saveOb(enqueue(obRef.current, { id: d.clientId, conversationId, draft: d, createdAt: Date.now() }));
     setVersion((v) => v + 1);
+    const p = new Promise<void>((resolve, reject) => { waiters.current.set(d.clientId, { resolve, reject }); });
     window.setTimeout(() => pump(), 0);
+    return p;
   }, [pump, saveOb]);
 
   const value = useMemo<MsgCtx>(() => {

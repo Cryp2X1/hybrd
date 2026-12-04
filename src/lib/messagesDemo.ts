@@ -343,6 +343,9 @@ export class DemoDm implements DmBackend {
 
   // ---------- sending ----------
   async send(id: string, d: Draft): Promise<Message> {
+    const hook = typeof window !== 'undefined' ? (window as Window & { __HYBRD_TEST_FAIL_SEND?: string; __HYBRD_TEST_SEND_DELAY?: number }) : undefined;
+    if (hook?.__HYBRD_TEST_SEND_DELAY) await new Promise((r) => window.setTimeout(r, hook.__HYBRD_TEST_SEND_DELAY));
+    if (hook?.__HYBRD_TEST_FAIL_SEND) throw new Error(hook.__HYBRD_TEST_FAIL_SEND);
     const s = await this.st(); const w = await this.deps.world();
     const dup = s.messages.find((m) => m.id === d.clientId);
     if (dup) return dup;

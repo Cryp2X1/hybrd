@@ -580,6 +580,9 @@ export function friendlyDmError(e: unknown): string {
   if (/dm_accept_first/.test(m)) return 'Accept the request to reply.';
   if (/dm_not_member|not_member/.test(m)) return 'You’re no longer in this chat.';
   if (/rate_limit: max (\d+) (.+)/.test(m)) { const [, n, w] = /rate_limit: max (\d+) (.+)/.exec(m)!; return `Slow down: the limit is ${n} ${w.replace(/\s*\(.*$/, '')}. Try again later.`; }
-  if (/fetch|network|offline/i.test(m)) return 'You’re offline. It’ll send when you’re back online.';
+  if (/mime type|not allowed|allowed_mime|invalid mime|content type|content-type/i.test(m)) return 'This video format couldn’t be uploaded. Try an MP4, or trim it in Photos and send it again.';
+  if (/exceeded the.*limit|maximum allowed size|payload too large|413\b|too large to/i.test(m)) return 'That video is too large to send (50 MB max). Trim it in your Photos app first.';
+  if (/dm_media_path/.test(m)) return 'The video didn’t finish uploading. Try sending it again.';
+  if (/fetch|network|offline|load failed|failed to fetch/i.test(m)) return 'Couldn’t send. Check your connection and try again.';
   return m.replace(/^[a-z_]+: /, '');
 }

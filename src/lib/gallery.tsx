@@ -8,7 +8,7 @@ import { useAuth } from './auth';
 import { getSupabase, MEDIA_BUCKET } from './supabase';
 import {
   checkFile, readExif, fitPixels, fitWithin, pickDate, stripJpegMetadata, stripPngMetadata, extFor, uniqueNames, downloadName, localDay,
-  checkVideo, checkDuration, videoMime, cloudPlan, isBackedUp, zipPlan, zipLayout, crc32Update, fmtDuration, CLOUD_FILE_CAP,
+  checkVideo, checkDuration, videoMime, detachBlob, cloudPlan, isBackedUp, zipPlan, zipLayout, crc32Update, fmtDuration, CLOUD_FILE_CAP,
   ORIG_CAP, DISP_EDGE, THUMB_EDGE, AVATAR_PX, HEIC_ERROR, type GalleryItem, type GalleryTag, type BlobKind, type MediaKind,
 } from './media';
 import { sniffContainer, readTopHeader, parseMoov, stripLocationInBox, CLEAN_TOP, MAX_META_BOX, type MoovInfo, type VideoContainer } from './mp4';
@@ -163,7 +163,8 @@ export async function prepareVideo(file: File): Promise<Prepared> {
   if (!container) throw new Error(`${file.name} doesn’t look like a video file (MP4, MOV or WebM).`);
   const mime = videoMime(file, container)!;
   const cv = await cleanVideo(file, container);
-  const orig = cv.blob.type === mime ? cv.blob : new Blob([cv.blob], { type: mime });
+  // Always copy off the original File. iOS can revoke a photo-library File after the input is reset.
+  const orig = await detachBlob(cv.blob, mime);
   let meta: Awaited<ReturnType<typeof probeVideo>> | undefined;
   try { meta = await probeVideo(orig); } catch { /* browser can't decode this codec — keep the file, explain in the UI */ }
   const duration = meta?.duration ?? cv.info.duration;

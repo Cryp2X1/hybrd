@@ -18,6 +18,7 @@ import { useSocial } from '../lib/socialStore';
 import { useToast } from '../lib/toast';
 import { prepareSocialImage } from '../lib/socialImage';
 import { prepareVideo } from '../lib/gallery';
+import { videoMime } from '../lib/media';
 import {
   canEdit, canUnsend, chatItems, checkMessageMedia, copyText, crisisInText, DM_WHO, friendlyDmError, GROUP_MAX, GROUP_TITLE_MAX, hasContactInfo, liveTyping, MAX_PINS,
   MSG_MAX, MUTE_FOREVER, previewText, REQUEST_MAX_MESSAGES, strangerWarning, typingLabel, type Folder,
@@ -202,6 +203,12 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
   const scroller = useRef<HTMLDivElement>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null);
+  const recRef = useRef<HTMLInputElement>(null);
+  const [attMenu, setAttMenu] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const sendLock = useRef(false);
   const stick = useRef(true);
   const typingSent = useRef(0);
   const meId = me?.id || '';
@@ -245,7 +252,10 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
     backend.markRead(cid).then(() => refresh()).catch(() => undefined);
   }, [backend, cid, conv?.unread, conv?.lastMessageAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pending = useMemo(() => (cid && me ? pendingFor(cid, me) : []), [cid, me, pendingFor]);
+  const pending = useMemo(() => {
+    const list = cid && me ? pendingFor(cid, me) : [];
+    return sendingId ? list.filter((p) => p.id !== sendingId) : list;
+  }, [cid, me, pendingFor, sendingId]);
   const all = useMemo(() => { const ids = new Set(msgs.map((m) => m.id)); return [...msgs, ...pending.filter((p) => !ids.has(p.id))].sort((a, b) => a.createdAt - b.createdAt); }, [msgs, pending]);
   const items = useMemo(() => chatItems(all), [all]);
   const lastMine = useMemo(() => [...all].reverse().find((m) => m.mine && m.kind !== 'system' && !m.pending && !m.deletedAt)?.id, [all]);
@@ -296,18 +306,43 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
       try { id = await backend.openDirect(target.p.id); } catch (e) { toast(friendlyDmError(e)); return; }
     }
     if (!id) return;
-    send(id, { clientId: uuid(), kind: att ? att.kind : workout ? 'workout' : 'text', body, replyTo: replyTo?.id, workout: workout || undefined, media: att?.media });
+    if (uploading || prep || sendLock.current) return;
+    const clientId = uuid();
+    const draft = { clientId, kind: (att ? att.kind : workout ? 'workout' : 'text') as 'text' | 'image' | 'video' | 'workout', body, replyTo: replyTo?.id, workout: workout || undefined, media: att?.media };
     backend.setTyping(id, false); typingSent.current = 0;
     stick.current = true;
-    clearComposer();
-    if (!cid) nav(`/messages/chat?c=${encodeURIComponent(id)}`, { replace: true });
-    else ta.current?.focus();
+    // Text/workout: queue and clear immediately. Media: wait so we can show Uploading… and toast a real error.
+    if (!att) {
+      void send(id, draft);
+      clearComposer();
+      if (!cid) nav(`/messages/chat?c=${encodeURIComponent(id)}`, { replace: true });
+      else ta.current?.focus();
+      return;
+    }
+    sendLock.current = true; setUploading(true); setSendingId(clientId); setAttMenu(false);
+    try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        void send(id, draft);
+        toast('You’re offline. It’ll send when you’re back online.');
+      } else {
+        await send(id, draft);
+      }
+      clearComposer();
+      if (!cid) nav(`/messages/chat?c=${encodeURIComponent(id)}`, { replace: true });
+      else ta.current?.focus();
+    } catch (e) {
+      toast(friendlyDmError(e) || 'Couldn’t send. Try again.');
+      discard(clientId);
+    } finally {
+      sendLock.current = false; setUploading(false); setSendingId(null);
+    }
   };
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     setPrep(true);
     try {
-      if (f.type.startsWith('video/')) {
+      // iOS/Android sometimes report an empty or generic MIME for .mov/.mp4 — fall back to the extension
+      if (f.type.startsWith('video/') || !!videoMime(f)) {
         const v = await prepareVideo(f);
         const err = checkMessageMedia({ type: v.mime, size: v.orig.size, duration: v.duration }); if (err) throw new Error(err);
         setAtt({ kind: 'video', media: { blob: v.orig, poster: v.disp, w: v.w, h: v.h, mime: v.mime, duration: v.duration, preview: URL.createObjectURL(v.disp) } });
@@ -317,7 +352,7 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
         setAtt({ kind: 'image', media: { blob: p.blob, w: p.w, h: p.h, mime: p.blob.type, preview: p.preview } });
       }
       setWorkout(null);
-    } catch (e) { toast((e as Error).message || 'Couldn’t add that file.'); } finally { setPrep(false); if (fileRef.current) fileRef.current.value = ''; }
+    } catch (e) { toast((e as Error).message || 'Couldn’t add that file.'); } finally { setPrep(false); setAttMenu(false); for (const r of [fileRef, camRef, recRef]) if (r.current) r.current.value = ''; }
   };
 
   // ---------- long-press menu ----------
@@ -440,24 +475,34 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
                 <div className="dm-att" data-testid="dm-attachment">
                   {att && <span className="dm-att-th">{att.media.preview && <img src={att.media.preview} alt="" />}{att.kind === 'video' && <Icon name="play" size={16} />}</span>}
                   {workout && <span className="dm-att-w"><span className="pill yellow">{workout.label}</span> {workout.title}</span>}
-                  <span className="muted small">{att ? (att.kind === 'video' ? 'Video · location data removed' : 'Photo · location data removed') : 'Workout card'}</span>
-                  <button className="icon-btn sm" aria-label="Remove attachment" onClick={() => { setAtt(null); setWorkout(null); }}><Icon name="x" size={14} /></button>
+                  <span className="muted small" data-testid={uploading ? 'dm-uploading' : undefined}>{uploading ? (att?.kind === 'video' ? 'Uploading video…' : att ? 'Uploading photo…' : 'Sending…') : att ? (att.kind === 'video' ? 'Video ready to send' : 'Photo ready to send') : 'Workout card'}</span>
+                  {!uploading && <button className="icon-btn sm" aria-label="Remove attachment" onClick={() => { setAtt(null); setWorkout(null); }}><Icon name="x" size={14} /></button>}
                 </div>
               )}
               {emoji && <div className="dm-emoji" role="group" aria-label="Insert emoji">{EMOJI.map((e) => <button key={e} onClick={() => { const t = ta.current; const s = t?.selectionStart ?? text.length; const n = text.slice(0, s) + e + text.slice(t?.selectionEnd ?? s); onType(n); requestAnimationFrame(() => { t?.focus(); t?.setSelectionRange(s + e.length, s + e.length); }); }} aria-label={`Insert ${e}`}>{e}</button>)}</div>}
+              {prep && <div className="dm-att" role="status" data-testid="dm-prep"><Icon name="refresh" size={16} /><span className="muted small">Preparing your photo or video…</span></div>}
+              {attMenu && !editing && (
+                <div className="dm-attmenu" role="menu" data-testid="dm-attmenu" style={{ display: 'flex', gap: 8, padding: '8px 12px', flexWrap: 'wrap' }}>
+                  <button className="chip" role="menuitem" onClick={() => fileRef.current?.click()} data-testid="dm-opt-library"><Icon name="image" size={16} />Photo / Video library</button>
+                  <button className="chip" role="menuitem" onClick={() => camRef.current?.click()} data-testid="dm-opt-photo"><Icon name="camera" size={16} />Take photo</button>
+                  <button className="chip" role="menuitem" onClick={() => recRef.current?.click()} data-testid="dm-opt-video"><Icon name="play" size={16} />Record video</button>
+                </div>
+              )}
               <div className="dm-compose">
                 {!editing && <>
-                  <button className="dm-cbtn" aria-label="Add photo or video" onClick={() => fileRef.current?.click()} disabled={prep} data-testid="dm-attach"><Icon name={prep ? 'refresh' : 'image'} size={21} /></button>
-                  <button className="dm-cbtn" aria-label="Share a workout" onClick={() => setPickW(true)} data-testid="dm-workout"><Icon name="bolt" size={21} /></button>
+                  <button className="dm-cbtn" aria-label="Add photo or video" onClick={() => setAttMenu((x) => !x)} aria-expanded={attMenu} disabled={prep || uploading} data-testid="dm-attach"><Icon name={prep ? 'refresh' : 'image'} size={21} /></button>
+                  <button className="dm-cbtn" aria-label="Share a workout" onClick={() => setPickW(true)} disabled={uploading} data-testid="dm-workout"><Icon name="bolt" size={21} /></button>
                 </>}
-                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/quicktime,video/webm" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+                <input ref={fileRef} type="file" accept="image/*,video/*,.mov,.mp4,.m4v,.webm,.heic,.heif" hidden onChange={(e) => onFile(e.target.files?.[0])} data-testid="dm-lib-input" />
+                <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} data-testid="dm-cam-input" />
+                <input ref={recRef} type="file" accept="video/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} data-testid="dm-rec-input" />
                 <div className="dm-input">
                   <textarea ref={ta} rows={1} value={text} onChange={(e) => onType(e.target.value)} placeholder={att || workout ? 'Add a caption…' : 'Message…'} aria-label="Message" maxLength={MSG_MAX} data-testid="dm-input"
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); doSend(); } }}
                     onBlur={() => { if (cid && typingSent.current) { backend?.setTyping(cid, false); typingSent.current = 0; } }} />
                   <button className={`dm-cbtn sm ${emoji ? 'on' : ''}`} aria-label="Emoji" aria-pressed={emoji} onClick={() => setEmoji((x) => !x)}><Icon name="smile" size={20} /></button>
                 </div>
-                <button className="dm-send" aria-label={editing ? 'Save edit' : 'Send'} onClick={doSend} disabled={!(text.trim() || att || workout)} data-testid="dm-send"><Icon name={editing ? 'check' : 'send'} size={20} /></button>
+                <button className="dm-send" aria-label={editing ? 'Save edit' : uploading ? 'Sending' : 'Send'} onClick={doSend} disabled={uploading || prep || !(text.trim() || att || workout)} data-testid="dm-send" aria-busy={uploading}><Icon name={editing ? 'check' : uploading ? 'refresh' : 'send'} size={20} /></button>
               </div>
             </>
           )}

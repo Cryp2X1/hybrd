@@ -104,6 +104,13 @@ export function videoMime(f: { name: string; type: string }, sniffed?: VideoCont
   if (!f.type || f.type === 'application/octet-stream') return VIDEO_EXT[(f.name.split('.').pop() || '').toLowerCase()];
   return undefined;
 }
+/** Copy a File/Blob into a standalone Blob with an explicit MIME type.
+ *  iOS Safari can invalidate a <input type=file> File once the input is cleared, so callers must not keep that File. */
+export async function detachBlob(b: Blob, type: string): Promise<Blob> {
+  const mime = type || b.type || '';
+  try { return new Blob([await b.arrayBuffer()], { type: mime }); }
+  catch { return new Blob([b], { type: mime }); }
+}
 /** Validate a picked video by type + size (duration is checked after the metadata is read). */
 export function checkVideo(f: { name: string; type: string; size: number }): FileCheck {
   const mime = videoMime(f);

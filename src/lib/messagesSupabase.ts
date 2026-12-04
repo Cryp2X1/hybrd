@@ -218,9 +218,11 @@ export class SupabaseDm implements DmBackend {
 
   // ---------- sending ----------
   private async upload(convId: string, blob: Blob, mime: string): Promise<string> {
-    const path = `${convId}/${this.myId}/${rid()}.${ext(mime)}`;
-    const { error } = await this.sb.storage.from(DM_BUCKET).upload(path, blob, { contentType: mime, upsert: false, cacheControl: '3600' });
-    if (error) throw new Error(error.message);
+    const type = mime || blob.type || '';
+    if (!type || ext(type) === 'bin') throw new Error('This video format couldn’t be uploaded. Try an MP4, or trim it in Photos and send it again.');
+    const path = `${convId}/${this.myId}/${rid()}.${ext(type)}`;
+    const { error } = await this.sb.storage.from(DM_BUCKET).upload(path, blob, { contentType: type, upsert: false, cacheControl: '3600' });
+    if (error) throw new Error(error.message || 'Upload failed');
     return path;
   }
   async send(conversationId: string, d: Draft): Promise<Message> {
