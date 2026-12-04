@@ -814,3 +814,9 @@ Request (Jose): hook HYBRD to Supabase's free tier to test full functionality (a
 - Social create tools use the same tiles for consistency: 2×2 on Post (Library, Take photo, From Gallery, Workout) and 3-across on Story.
 - Files: `src/pages/Messages.tsx`, `src/pages/Social.tsx`, `src/styles.css`. `npm run typecheck` and `npm run build` both exit 0. Not deployed, not pushed.
 - Previews in `/workspace/hybrd-previews/`: `media-messages-mobile-menu.png` (390px dark, menu open), `media-messages-mobile-menu-375.png` (375px dark check — equal 113px tiles, no wrap), `media-social-mobile.png` (390px dark). Light-theme copies: `media-messages-mobile-menu-light.png`, `media-social-mobile-light.png`.
+
+## 2026-12-04 — Deployed attach-menu polish to GitHub Pages (12:43 AM America/New_York)
+- Jose approved deploying the Messages/Social attach-menu redesign live. Fast-forward pushes (no force): `main` `221e61786d9a165d3129c1e97e28de516049ccd7`, `source` `f4f6e177e4534e7aa322e3cede1721396c0d6080`.
+- Pages workflow `pages-build-deployment` run 47275854943 succeeded (status `completed`, conclusion `success`, commit `221e61786d9a165d3129c1e97e28de516049ccd7`).
+- Live https://cryp2x1.github.io/hybrd/ serves `assets/index-K4Ba3Ycb.js` and `assets/index-DGqoHVZ2.css` (matches `dist/index.html`; Last-Modified Fri, 04 Dec 2026 05:42:54 GMT = 12:42:54 AM Eastern). Live `sw.js` contains `skipWaiting` and precaches the new JS/CSS. Live `assets/Settings-B3GrkxCC.js` contains `2026.12.04-ui` (Settings footer / About string `HYBRD 1.5.0 · Build 2026.12.04-ui`). HTTP 200 on `/hybrd/`, `/hybrd/?invite=HYBRD-BETA-26`, `/hybrd/config.js`, `/hybrd/sw.js`, and the new JS/CSS/Settings/Messages assets.
+- Release archives: `/workspace/hybrd-releases/hybrd-dist.zip`, `/workspace/hybrd-releases/hybrd-source.tar.gz`.
