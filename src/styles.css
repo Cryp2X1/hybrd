@@ -1128,6 +1128,7 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 .react-pill.hot, .react-pill:focus-visible { transform: scale(1.38) translateY(-7px); z-index: 1; outline: none; }
 .react-pill.on { background: var(--card2); }
 .react-tip { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; background: var(--fg); color: var(--bg); padding: 2px 6px; border-radius: 99px; white-space: nowrap; pointer-events: none; }
+@media (hover: none) { .react-tip { display: none !important; } }
 .react-action { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: pan-y; }
 .react-sum { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line); font-weight: 700; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--fg); }
 .react-sum:hover { border-color: var(--line2); }
@@ -1710,12 +1711,42 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 .dm-flash .dm-bubble { animation: dm-flash 1.4s ease; }
 @keyframes dm-flash { 0%, 40% { box-shadow: 0 0 0 3px rgba(255,230,0,.7); } 100% { box-shadow: 0 0 0 0 rgba(255,230,0,0); } }
 
-/* long-press menu */
-.dm-menu { position: fixed; z-index: 79; width: 220px; background: var(--card2); border: 1px solid var(--line2); border-radius: 16px; box-shadow: 0 18px 50px var(--shadow); overflow: hidden; animation: up .16s ease; }
-.dm-menu button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; font-weight: 600; font-size: 14.5px; border-bottom: 1px solid var(--line); text-align: left; }
-.dm-menu button:last-child { border-bottom: 0; }
-.dm-menu button:hover, .dm-menu button:focus-visible { background: var(--card2); }
-.dm-menu button.danger { color: var(--bad-t); }
+/* long-press menu + reaction bar overlay */
+.dm-menu-layer { position: fixed; inset: 0; z-index: 78; pointer-events: none; }
+.dm-menu-layer > * { pointer-events: auto; }
+.dm-menu-backdrop {
+  position: fixed; inset: 0; z-index: 78; border: 0; padding: 0; margin: 0;
+  background: transparent; animation: dm-menu-fade .18s ease; cursor: default;
+}
+.dm-menu-backdrop > span {
+  position: absolute; display: block;
+  background: rgba(0,0,0,.66);
+  backdrop-filter: brightness(0.55) blur(8px);
+  -webkit-backdrop-filter: brightness(0.55) blur(8px);
+}
+.dm-menu-hole {
+  position: fixed; z-index: 79; pointer-events: none; border-radius: 20px;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08);
+}
+.dm-menu {
+  position: fixed; z-index: 80; width: 236px; background: var(--card);
+  border: 1px solid var(--line2); border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04);
+  overflow: hidden; animation: dm-menu-in .18s ease; transform-origin: top center;
+}
+.dm-menu.mine { transform-origin: top right; }
+.dm-menu.theirs { transform-origin: top left; }
+.dm-menu-group button {
+  width: 100%; height: 44px; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 0 14px; font-weight: 600; font-size: 15px; text-align: left;
+  border: 0; background: transparent; color: var(--fg);
+}
+.dm-menu-group button + button { border-top: 1px solid var(--line); }
+.dm-menu-group button:hover, .dm-menu-group button:focus-visible { background: var(--card2); }
+.dm-menu-group button.danger { color: var(--bad-t); }
+.dm-menu-sep { height: 8px; background: var(--bg); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+@keyframes dm-menu-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dm-menu-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 
 /* composer */
 .dm-compose-wrap { border-top: 1px solid var(--line); padding: 8px 10px calc(8px + var(--sab)); background: var(--bg); }
@@ -1835,7 +1866,7 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
   .dm-banner { top: 20px; left: auto; right: 24px; transform: none; animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dm-skel div, .dm-typing i, .dm-flash .dm-bubble, .dm-menu, .dm-banner { animation: none !important; }
+  .dm-skel div, .dm-typing i, .dm-flash .dm-bubble, .dm-menu, .dm-menu-backdrop, .react-bar, .dm-banner { animation: none !important; }
   .dm-scroll { scroll-behavior: auto; }
 }
 

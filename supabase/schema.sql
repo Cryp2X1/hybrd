@@ -1875,9 +1875,29 @@ create policy "messages_update_sender" on public.messages for update to authenti
 
 create policy "message_reactions_select_member" on public.message_reactions for select to authenticated
   using (public.dm_can_read_message(message_id) and (user_id = (select auth.uid()) or not public.social_is_blocked((select auth.uid()), user_id)));
-create policy "message_reactions_insert_own" on public.message_reactions for insert to authenticated with check (user_id = (select auth.uid()));
-create policy "message_reactions_update_own" on public.message_reactions for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
-create policy "message_reactions_delete_own" on public.message_reactions for delete to authenticated using (user_id = (select auth.uid()));
+create policy "message_reactions_insert_own" on public.message_reactions for insert to authenticated
+  with check (
+    user_id = (select auth.uid())
+    and public.dm_can_read_message(message_id)
+    and coalesce((select public.dm_is_active(x.conversation_id) from public.messages x where x.id = message_id), false)
+  );
+create policy "message_reactions_update_own" on public.message_reactions for update to authenticated
+  using (
+    user_id = (select auth.uid())
+    and public.dm_can_read_message(message_id)
+    and coalesce((select public.dm_is_active(x.conversation_id) from public.messages x where x.id = message_id), false)
+  )
+  with check (
+    user_id = (select auth.uid())
+    and public.dm_can_read_message(message_id)
+    and coalesce((select public.dm_is_active(x.conversation_id) from public.messages x where x.id = message_id), false)
+  );
+create policy "message_reactions_delete_own" on public.message_reactions for delete to authenticated
+  using (
+    user_id = (select auth.uid())
+    and public.dm_can_read_message(message_id)
+    and coalesce((select public.dm_is_active(x.conversation_id) from public.messages x where x.id = message_id), false)
+  );
 
 create policy "message_hidden_select_own" on public.message_hidden for select to authenticated using (user_id = (select auth.uid()));
 create policy "message_hidden_insert_own" on public.message_hidden for insert to authenticated with check (user_id = (select auth.uid()) and public.dm_can_read_message(message_id));
@@ -1901,7 +1921,7 @@ grant update (last_read_at, last_delivered_at, muted_until, archived, pinned_at,
 grant select, insert on public.messages to authenticated;
 grant update (body, deleted_at) on public.messages to authenticated;
 grant select, insert, delete on public.message_reactions, public.message_hidden to authenticated;
-grant update (kind) on public.message_reactions to authenticated;
+grant update (message_id, user_id, kind) on public.message_reactions to authenticated;
 grant insert on public.message_reports to authenticated;
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
 

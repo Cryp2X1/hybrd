@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Icon } from '../components/Icon';
 import { Card, Empty, Sheet } from '../components/ui';
 import { SAvatar, SampleTag, SocialGate } from '../components/Social';
-import { ReactionBar, ReactorsSheet } from '../components/Reactions';
+import { ReactorsSheet } from '../components/Reactions';
 import { CrisisCard } from '../components/MindBits';
 import { SafetyBanner, useCanInteract, useRestricted } from '../components/Safety';
 import { Bubble, ConvAvatar, DmReportSheet, ForwardSheet, isSampleConv, MsgMenu, timeLabel, WorkoutSheet, type MenuAction } from '../components/Messages';
@@ -520,11 +520,8 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
         </div>
       )}
 
-      {menu && <>
-        <ReactionBar open anchor={menu.rect} current={menu.m.myReaction} pointerId={menu.pointerId} onClose={() => setMenu(null)}
-          onPick={(t) => { const m = menu.m; setMenu(null); if (conv?.me.state !== 'active' || conv.blocked || m.deletedAt) { toast(incoming ? 'Accept the request to react.' : 'You can’t react to this.'); return; } react(m, m.myReaction === t ? null : t); }} />
-        <MsgMenu anchor={menu.rect} actions={actions(menu.m)} onClose={() => setMenu(null)} />
-      </>}
+      {menu && <MsgMenu messageId={menu.m.id} mine={menu.m.mine} anchor={menu.rect} actions={actions(menu.m)} current={menu.m.myReaction} pointerId={menu.pointerId} onClose={() => setMenu(null)}
+        onPick={(t) => { const m = menu.m; setMenu(null); if (conv?.me.state !== 'active' || conv.blocked || m.deletedAt) { toast(incoming ? 'Accept the request to react.' : 'You can’t react to this.'); return; } react(m, m.myReaction === t ? null : t); }} />}
       {reactors && backend && <ReactorsSheet open onClose={() => setReactors(null)} load={() => backend.reactors(reactors.id)} />}
       {fwd && <ForwardSheet m={fwd} onClose={() => setFwd(null)} />}
       {report && cid && <DmReportSheet target={{ type: report.type, id: report.m?.id || cid, conversationId: cid, who: report.m ? report.m.sender : otherP, groupTitle: conv?.kind === 'group' ? conv.title : undefined, preview: report.m ? previewText({ ...report.m, senderId: '_' }, meId, nameOf) : undefined,

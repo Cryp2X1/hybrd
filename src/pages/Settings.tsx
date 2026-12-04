@@ -37,7 +37,7 @@ const MessageSettings = lazy(() => import('./Messages').then((m) => ({ default: 
 const SafetySettings = lazy(() => import('./Safety').then((m) => ({ default: m.SafetySettings })));
 
 export const APP_VERSION = '1.5.0';
-export const APP_BUILD = '2026.12.04-ui';
+export const APP_BUILD = '2026.12.04-menu';
 
 /** Old route → new Settings page, keeping #hash and ?query. */
 export function LegacyRedirect({ from }: { from: keyof typeof LEGACY_REDIRECTS }) {

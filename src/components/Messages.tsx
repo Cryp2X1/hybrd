@@ -1,18 +1,18 @@
 // Messages UI pieces: chat avatars, message bubbles (reactions, replies, media, workout cards, safe links), the report,
 // forward and workout sheets, and the in-app notification banner. Pages live in src/pages/Messages.tsx.
-import { memo, useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
 import { Empty, Sheet } from './ui';
 import { SafetyReportSheet, type ReportMsg } from './Safety';
 import { SAvatar, SampleTag, WorkoutCardView } from './Social';
-import { ReactionSummaryBtn, usePressToReact } from './Reactions';
+import { ReactionBar, ReactionSummaryBtn, usePressToReact } from './Reactions';
 import { useMessages } from '../lib/messagesStore';
 import { useStore } from '../lib/store';
 import { useToast } from '../lib/toast';
 import { activityLabel, fmtTime, hybridScore } from '../lib/calc';
-import { workoutCard, type PublicProfile, type WorkoutCard } from '../lib/social';
+import { workoutCard, type PublicProfile, type ReactionType, type WorkoutCard } from '../lib/social';
 import { clockTime, friendlyDmError, linkify, linkRisk, listTime, STATUS_LABEL, systemText, type Seg } from '../lib/messages';
 import type { ConvView, MessageView } from '../lib/messagesApi';
 import { isCallEvent } from '../lib/calls';
@@ -140,17 +140,158 @@ export const Bubble = memo(BubbleImpl);
 
 // ---------- long-press menu (shown with the reaction bar) ----------
 export interface MenuAction { k: string; label: string; icon: string; danger?: boolean; run: () => void }
-export function MsgMenu({ anchor, actions, onClose }: { anchor: DOMRect; actions: MenuAction[]; onClose: () => void }) {
-  const below = anchor.bottom + 8 + actions.length * 46 < window.innerHeight;
-  const top = below ? Math.min(anchor.bottom + 8, window.innerHeight - 20) : Math.max(70, anchor.top - 8 - actions.length * 46 - 70);
-  const left = Math.max(8, Math.min(anchor.left, window.innerWidth - 228));
+
+function clamp(n: number, min: number, max: number) { return Math.max(min, Math.min(n, max)); }
+
+function chatBand() {
+  const head = document.querySelector('.dm-chat-h') as HTMLElement | null;
+  const compose = document.querySelector('.dm-compose-wrap') as HTMLElement | null;
+  const top = head ? head.getBoundingClientRect().bottom + 8 : 10;
+  const bottom = compose ? compose.getBoundingClientRect().top - 8 : (typeof window !== 'undefined' ? window.innerHeight - 10 : 844);
+  return { top, bottom, left: 10, right: typeof window !== 'undefined' ? window.innerWidth - 10 : 380 };
+}
+
+function scrollBubbleForMenu(bubble: HTMLElement, barH: number, menuH: number) {
+  const scroller = bubble.closest('.dm-scroll') as HTMLElement | null;
+  if (!scroller) return;
+  const band = chatBand();
+  const needTop = barH + 16;
+  const needBot = menuH + 16;
+  const br = bubble.getBoundingClientRect();
+  let delta = 0;
+  if (br.height > band.bottom - band.top - needTop - needBot) {
+    delta = br.top - band.top - 12;
+  } else {
+    if (br.top < band.top + needTop) delta = br.top - (band.top + needTop);
+    else if (br.bottom > band.bottom - needBot) delta = br.bottom - (band.bottom - needBot);
+  }
+  if (Math.abs(delta) > 1) scroller.scrollTop += delta;
+}
+
+/** Place the reaction bar just above the bubble and the action menu just below it, aligned
+ *  to the bubble’s side, never overlapping each other, the bubble (when it fits), or the
+ *  composer/header. Tall media gets a compact layout near the visible top and bottom. */
+function placeMsgOverlay(opts: { bubble: DOMRect; mine: boolean; barW: number; barH: number; menuW: number; menuH: number; band: { top: number; bottom: number; left: number; right: number } }) {
+  const gap = 8;
+  const { bubble, mine, band } = opts;
+  const barW = opts.barW || 336, barH = opts.barH || 56;
+  const menuW = opts.menuW || 240, menuH = opts.menuH || 180;
+  const align = (w: number) => mine
+    ? clamp(bubble.right - w, band.left, Math.max(band.left, band.right - w))
+    : clamp(bubble.left, band.left, Math.max(band.left, band.right - w));
+  const room = band.bottom - band.top;
+  const tall = bubble.height > room * 0.42 || bubble.height + barH + menuH + gap * 2 > room;
+  let barTop: number, menuTop: number;
+  const unstack = () => {
+    if (menuTop >= barTop + barH + gap) return;
+    menuTop = barTop + barH + gap;
+    if (menuTop + menuH > band.bottom) {
+      menuTop = band.bottom - menuH;
+      barTop = Math.max(band.top, menuTop - gap - barH);
+    }
+  };
+  if (!tall) {
+    barTop = bubble.top - gap - barH;
+    menuTop = bubble.bottom + gap;
+    barTop = clamp(barTop, band.top, Math.max(band.top, band.bottom - barH));
+    menuTop = clamp(menuTop, band.top, Math.max(band.top, band.bottom - menuH));
+    unstack();
+  } else {
+    barTop = bubble.top - gap - barH >= band.top ? bubble.top - gap - barH : band.top + 6;
+    menuTop = bubble.bottom + gap + menuH <= band.bottom ? bubble.bottom + gap : band.bottom - menuH - 6;
+    unstack();
+  }
+  return {
+    bar: { left: align(barW), top: clamp(barTop, band.top, Math.max(band.top, band.bottom - barH)) },
+    menu: { left: align(menuW), top: clamp(menuTop, band.top, Math.max(band.top, band.bottom - menuH)) },
+    hole: { left: bubble.left - 4, top: bubble.top - 4, width: bubble.width + 8, height: bubble.height + 8 },
+  };
+}
+
+export function MsgMenu({
+  messageId, mine, anchor, actions, current, pointerId, onClose, onPick,
+}: {
+  messageId: string;
+  mine: boolean;
+  anchor: DOMRect;
+  actions: MenuAction[];
+  current: ReactionType | null;
+  pointerId: number | null;
+  onClose: () => void;
+  onPick: (t: ReactionType) => void;
+}) {
+  const estimateH = () => {
+    const safeN = actions.filter((a) => !a.danger).length;
+    const dangerN = actions.filter((a) => a.danger).length;
+    return safeN * 44 + (safeN && dangerN ? 8 : 0) + dangerN * 44;
+  };
+  const [pos, setPos] = useState(() => placeMsgOverlay({
+    bubble: anchor, mine, barW: 336, barH: 56, menuW: 244, menuH: estimateH(),
+    band: { top: 10, bottom: typeof window !== 'undefined' ? window.innerHeight - 10 : 844, left: 10, right: typeof window !== 'undefined' ? window.innerWidth - 10 : 380 },
+  }));
+
+  useLayoutEffect(() => {
+    const bubbleEl = () => document.getElementById(`m-${messageId}`)?.querySelector('.dm-bubble') as HTMLElement | null;
+    const place = () => {
+      const el = bubbleEl();
+      const b = el?.getBoundingClientRect();
+      const bar = document.querySelector('[data-testid="reaction-bar"]') as HTMLElement | null;
+      const menu = document.querySelector('[data-testid="dm-menu"]') as HTMLElement | null;
+      if (!b || !bar || !menu) return;
+      setPos(placeMsgOverlay({
+        bubble: b, mine, barW: bar.offsetWidth, barH: bar.offsetHeight, menuW: menu.offsetWidth, menuH: menu.offsetHeight,
+        band: chatBand(),
+      }));
+    };
+    const el = bubbleEl();
+    const scroller = el?.closest('.dm-scroll') as HTMLElement | null;
+    const prevPad = scroller?.style.paddingBottom ?? '';
+    if (scroller) scroller.style.paddingBottom = `${Math.max(estimateH() + 80, 200)}px`;
+    if (el) {
+      const menu = document.querySelector('[data-testid="dm-menu"]') as HTMLElement | null;
+      scrollBubbleForMenu(el, 56, menu?.offsetHeight || estimateH());
+    }
+    const id = requestAnimationFrame(() => requestAnimationFrame(place));
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+      if (scroller) scroller.style.paddingBottom = prevPad;
+    };
+  }, [messageId, mine, actions.length]);
+
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
   }, [onClose]);
+
+  const safe = actions.filter((a) => !a.danger);
+  const danger = actions.filter((a) => a.danger);
+  const item = (a: MenuAction) => (
+    <button key={a.k} type="button" role="menuitem" className={a.danger ? 'danger' : ''} onClick={() => { a.run(); onClose(); }} data-testid={`dm-act-${a.k}`}>
+      <span>{a.label}</span><Icon name={a.icon} size={18} />
+    </button>
+  );
+  const hole = pos.hole;
+
   return createPortal(
-    <div className="dm-menu" style={{ top: below ? top : undefined, bottom: below ? undefined : window.innerHeight - anchor.top + 72, left }} role="menu" aria-label="Message options" data-testid="dm-menu" onPointerDown={(e) => e.stopPropagation()}>
-      {actions.map((a) => <button key={a.k} role="menuitem" className={a.danger ? 'danger' : ''} onClick={() => { a.run(); onClose(); }} data-testid={`dm-act-${a.k}`}><span>{a.label}</span><Icon name={a.icon} size={18} /></button>)}
+    <div className="dm-menu-layer" data-testid="dm-menu-layer">
+      <div className="dm-menu-backdrop" role="button" tabIndex={-1} aria-label="Close message options" onClick={onClose}>
+        <span style={{ top: 0, left: 0, right: 0, height: Math.max(0, hole.top) }} />
+        <span style={{ top: hole.top, left: 0, width: Math.max(0, hole.left), height: Math.max(0, hole.height) }} />
+        <span style={{ top: hole.top, left: hole.left + hole.width, right: 0, height: Math.max(0, hole.height) }} />
+        <span style={{ top: hole.top + hole.height, left: 0, right: 0, bottom: 0 }} />
+      </div>
+      <div className="dm-menu-hole" style={{ top: hole.top, left: hole.left, width: hole.width, height: hole.height }} />
+      <ReactionBar open inline managed position={pos.bar} anchor={anchor} current={current} pointerId={pointerId} onClose={onClose} onPick={onPick} />
+      <div className={`dm-menu ${mine ? 'mine' : 'theirs'}`} style={{ top: pos.menu.top, left: pos.menu.left }} role="menu" aria-label="Message options" data-testid="dm-menu" onPointerDown={(e) => e.stopPropagation()}>
+        {safe.length > 0 && <div className="dm-menu-group">{safe.map(item)}</div>}
+        {safe.length > 0 && danger.length > 0 && <div className="dm-menu-sep" role="separator" />}
+        {danger.length > 0 && <div className="dm-menu-group danger">{danger.map(item)}</div>}
+      </div>
     </div>,
     document.body,
   );

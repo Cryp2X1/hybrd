@@ -21,7 +21,7 @@ const MOVE_CANCEL_PX = 12;
 const haptic = (ms = 12) => { try { navigator.vibrate?.(ms); } catch { /* ignore */ } };
 
 export function ReactionBar({
-  open, anchor, current, onPick, onClose, pointerId,
+  open, anchor, current, onPick, onClose, pointerId, position, managed, inline,
 }: {
   open: boolean;
   anchor: { left: number; top: number; width: number; height: number } | null;
@@ -29,6 +29,12 @@ export function ReactionBar({
   onPick: (t: ReactionType) => void;
   onClose: () => void;
   pointerId?: number | null;
+  /** When set, the parent owns placement (used by the Messages long-press overlay). */
+  position?: { left: number; top: number };
+  /** Parent handles outside-click and Escape; skip auto-focus so iOS doesn’t show a LIKE tip. */
+  managed?: boolean;
+  /** Render in place instead of a document.body portal (so a parent overlay can wrap it). */
+  inline?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [hot, setHot] = useState<ReactionType | null>(null);
@@ -36,6 +42,7 @@ export function ReactionBar({
   const labelId = useId();
 
   const place = useCallback(() => {
+    if (position) { setPos(position); return; }
     const el = ref.current; if (!el || !anchor) return;
     const pad = 8;
     const w = el.offsetWidth || 336;
@@ -47,13 +54,13 @@ export function ReactionBar({
     let top = anchor.top - h - 10;
     if (top < pad) top = Math.min(vh - h - pad, anchor.top + anchor.height + 10);
     setPos({ left, top });
-  }, [anchor]);
+  }, [anchor, position]);
 
-  useEffect(() => { if (open) { setHot(null); requestAnimationFrame(place); } }, [open, place]);
+  useEffect(() => { if (open) { setHot(null); requestAnimationFrame(place); } }, [open, place, position]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+      if (e.key === 'Escape') { if (managed) return; e.preventDefault(); onClose(); }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
         const i = Math.max(0, REACTION_TYPES.indexOf((hot || current || REACTION_TYPES[0])));
@@ -65,12 +72,12 @@ export function ReactionBar({
       }
       if ((e.key === 'Enter' || e.key === ' ') && (hot || current)) { e.preventDefault(); onPick((hot || current)!); }
     };
-    const onDown = (e: PointerEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
+    const onDown = (e: PointerEvent) => { if (managed) return; if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onDown);
     window.addEventListener('resize', place);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onDown); window.removeEventListener('resize', place); };
-  }, [open, onClose, onPick, hot, current, place]);
+  }, [open, onClose, onPick, hot, current, place, managed]);
 
   // Slide-to-choose: follow the same pointer after a long-press opens the bar.
   useEffect(() => {
@@ -99,19 +106,21 @@ export function ReactionBar({
   }, [open, pointerId, onPick]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || managed) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches) return;
     const first = ref.current?.querySelector('[data-reaction]') as HTMLButtonElement | null;
     const cur = (current && ref.current?.querySelector(`[data-reaction="${current}"]`) as HTMLButtonElement | null) || first;
     cur?.focus();
-  }, [open, current]);
+  }, [open, current, managed]);
 
   if (!open || !anchor) return null;
   const shown = hot;
-  return createPortal(
+  const loc = position || pos;
+  const bar = (
     <div
       ref={ref}
       className="react-bar"
-      style={{ left: pos.left, top: pos.top }}
+      style={{ left: loc.left, top: loc.top }}
       role="listbox"
       aria-label="Choose a reaction"
       aria-activedescendant={shown ? `${labelId}-${shown}` : undefined}
@@ -143,9 +152,9 @@ export function ReactionBar({
           </button>
         );
       })}
-    </div>,
-    document.body,
+    </div>
   );
+  return inline ? bar : createPortal(bar, document.body);
 }
 
 /** Long-press (touch + mouse), context-menu key, and optional short-tap. Cancels if the pointer moves (so scrolling still works). */
