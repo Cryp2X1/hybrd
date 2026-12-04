@@ -2534,3 +2534,18 @@ body.in-call { overflow: hidden; }
 .dm-info-notes li b { color: var(--fg2); font-weight: 600; }
 .dm-info-notes li svg { flex: none; color: var(--ya); margin-top: 2px; }
 @media (prefers-reduced-motion: reduce) { .dm-dl-btn { transition: none; } .dm-dls-load svg { animation: none; } }
+
+/* ---- calls: "tap to turn on sound and video" (iPhone autoplay refusals) + ?calldebug=1 panel ---- */
+.call-resume { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; display: flex; align-items: center; gap: 14px; width: min(330px, calc(100vw - 48px)); padding: 14px 18px; border: 1px solid rgba(255,255,255,.18); border-radius: 18px; background: rgba(12,12,12,.82); color: #fff; text-align: left; font: inherit; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 12px 40px rgba(0,0,0,.45); cursor: pointer; animation: callIn .2s ease-out; }
+.call-resume b { display: block; font-size: 15px; font-weight: 700; }
+.call-resume small { display: block; margin-top: 2px; font-size: 12.5px; color: rgba(255,255,255,.7); }
+.call-resume-i { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--y); color: var(--ink); }
+.call-resume.compact { position: static; transform: none; padding: 6px 10px; gap: 8px; border-radius: 12px; box-shadow: none; animation: none; }
+.call-resume.compact b { font-size: 12.5px; }
+.call-resume.compact .call-resume-i { width: 26px; height: 26px; }
+.call-debug { position: absolute; left: 8px; right: 8px; top: calc(var(--sat) + 64px); z-index: 7; max-height: 46vh; overflow: auto; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.78); color: #b8ffb8; font: 10.5px/1.45 'JetBrains Mono', ui-monospace, Menlo, monospace; -webkit-user-select: text; user-select: text; }
+.call-debug.min { right: auto; }
+.call-debug-h { all: unset; cursor: pointer; font-weight: 700; color: #fff; letter-spacing: .06em; }
+.call-debug-row, .call-debug-peer { margin-top: 4px; word-break: break-word; }
+.call-debug-peer { padding-top: 4px; border-top: 1px solid rgba(255,255,255,.12); }
+.call-debug-log { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; color: #9fd0ff; font: inherit; }

@@ -6,6 +6,7 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { canCall, friendlyCallError, hasTurn, type CallCheck, type CallHistoryItem, type CallKind, type CallStatus, type Signal } from './calls';
 import { CallEngine, type SignalTransport } from './callEngine';
 import { getIceServers } from './callIce';
+import { callLog } from './callDiag';
 import type { CallBackend, CallEvent, CallMedia, ConnectOpts, PeerCallState, StartResult } from './callsApi';
 import type { SupabaseDm } from './messagesSupabase';
 import { MAX_CALL_PEOPLE } from './calls';
@@ -78,7 +79,7 @@ export class SupabaseCalls implements CallBackend {
     const e = new CallEngine({
       callId, me: this.myId, transport: new SupabaseSignal(this.sb, callId), iceServers: ice, relayOnly: !!o.relayOnly && hasTurn(ice), local: o.local, maxPeople: MAX_CALL_PEOPLE,
       allowed: () => this.participants.get(callId), onUpdate: o.onUpdate, onPeerLeft: o.onPeerLeft,
-      log: (...a) => console.debug('[call]', ...a),
+      log: (...a) => callLog(...a),
     });
     return e;
   }

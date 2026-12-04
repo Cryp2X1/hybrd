@@ -1,7 +1,7 @@
 // Calls UI: the full-screen incoming call, the ringing / in-call screen (voice + video, group tiles, draggable
 // self view), the minimized call bar, the camera/mic explainer + "access blocked" help, the call buttons in a chat
 // header, the call card in a chat thread, and the Calls tab list. State lives in lib/callStore.tsx.
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
@@ -12,6 +12,8 @@ import { useCalls, type ActiveCall } from '../lib/callStore';
 import { useMessages } from '../lib/messagesStore';
 import { avatarHue, callLine, callSeconds, endedText, formatDuration, historyFilter, QUALITY_TEXT, snapCorner, tileLayout, type CallHistoryItem, type CallKind, type CallLog, type Quality } from '../lib/calls';
 import type { PeerView } from '../lib/callEngine';
+import { anyBlocked, attachRemote, onPlayback, playbackVersion, remoteHandles, resumeAllRemote, type RemoteHandle } from '../lib/callPlayback';
+import { callDebugOn, callLogLines, onCallLog } from '../lib/callDiag';
 import type { ConvView } from '../lib/messagesApi';
 import type { PublicProfile } from '../lib/social';
 
@@ -29,18 +31,80 @@ const worst = (peers: PeerView[]): Quality => {
   return 'unknown';
 };
 
-function StreamVideo({ stream, track, muted = true, mirror, className, label }: { stream?: MediaStream | null; track?: MediaStreamTrack | null; muted?: boolean; mirror?: boolean; className?: string; label?: string }) {
+/** My own camera (always muted: no echo). */
+function StreamVideo({ stream, track, mirror, className, label }: { stream?: MediaStream | null; track?: MediaStreamTrack | null; mirror?: boolean; className?: string; label?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const src = useMemo(() => (track ? new MediaStream([track]) : stream || null), [stream, track]);
-  useEffect(() => { const v = ref.current; if (!v) return; if (v.srcObject !== src) v.srcObject = src; v.play().catch(() => undefined); }, [src]);
-  return <video ref={ref} className={`${className || ''} ${mirror ? 'mirror' : ''}`} autoPlay playsInline muted={muted} aria-label={label} />;
+  useEffect(() => {
+    const v = ref.current; if (!v) return;
+    v.muted = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    if (v.srcObject !== src) v.srcObject = src;
+    v.play().catch(() => undefined);
+  }, [src]);
+  return <video ref={ref} className={`${className || ''} ${mirror ? 'mirror' : ''}`} autoPlay playsInline muted aria-label={label} />;
 }
-/** Remote audio: one element per person, so audio keeps playing whatever the layout does. */
-function PeerAudio({ stream, sinkId }: { stream: MediaStream; sinkId: string }) {
+/** Re-attach on every render (cheap: only a changed track set touches srcObject) — the engine keeps one MediaStream per
+ *  person and adds tracks to it, so the stream object alone doesn't change when a track arrives. */
+function useRemote(ref: RefObject<HTMLMediaElement | null>, kind: 'audio' | 'video', stream: MediaStream, label: string) {
+  const h = useRef<RemoteHandle | null>(null);
+  useEffect(() => { const el = ref.current; if (!el) return; h.current = attachRemote(el, kind, label); return () => { h.current?.dispose(); h.current = null; }; }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { h.current?.update(stream); });
+}
+/** The other person's video. Muted on purpose: their sound plays through PeerAudio (one element per person). */
+function RemoteVideo({ stream, className, label, who }: { stream: MediaStream; className?: string; label?: string; who: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useRemote(ref, 'video', stream, who);
+  return <video ref={ref} className={className} autoPlay playsInline muted aria-label={label} data-testid="call-remote-video" />;
+}
+/** Remote audio: one element per person, so audio keeps playing whatever the layout does. Never muted. */
+function PeerAudio({ stream, sinkId, who }: { stream: MediaStream; sinkId: string; who: string }) {
   const ref = useRef<HTMLAudioElement>(null);
-  useEffect(() => { const a = ref.current; if (!a) return; if (a.srcObject !== stream) a.srcObject = stream; a.play().catch(() => undefined); }, [stream]);
+  useRemote(ref, 'audio', stream, who);
   useEffect(() => { const a = ref.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null; if (a?.setSinkId && sinkId) a.setSinkId(sinkId).catch(() => undefined); }, [sinkId]);
-  return <audio ref={ref} autoPlay />;
+  return <audio ref={ref} autoPlay data-testid="call-remote-audio" />;
+}
+const usePlayback = () => useSyncExternalStore(onPlayback, playbackVersion);
+/** iPhone/iPad can refuse to start call audio/video without a tap. This puts that tap one big button away. */
+function PlaybackGate({ compact }: { compact?: boolean }) {
+  usePlayback();
+  if (!anyBlocked()) return null;
+  return (
+    <button className={`call-resume ${compact ? 'compact' : ''}`} onClick={(e) => { e.stopPropagation(); resumeAllRemote(); }} data-testid="call-resume">
+      <span className="call-resume-i"><Icon name="volume" size={compact ? 16 : 22} /></span>
+      <span><b>Tap to turn on sound and video</b>{!compact && <small>Your phone paused the call. One tap brings it back.</small>}</span>
+    </button>
+  );
+}
+/** ?calldebug=1 — connection facts for troubleshooting on a phone (nothing is sent anywhere). */
+function CallDebugPanel({ c }: { c: ActiveCall }) {
+  usePlayback();
+  useSyncExternalStore(onCallLog, () => callLogLines().length);
+  useNow(true, 1000);
+  const [open, setOpen] = useState(true);
+  const els = remoteHandles();
+  const ua = navigator.userAgent;
+  return (
+    <div className={`call-debug ${open ? '' : 'min'}`} data-testid="call-debug" onClick={(e) => e.stopPropagation()}>
+      <button className="call-debug-h" onClick={() => setOpen((x) => !x)}>CALL DEBUG {open ? '▾' : '▸'}</button>
+      {open && <>
+        <div className="call-debug-row">{/iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : 'desktop'} · {(window.navigator as Navigator & { standalone?: boolean }).standalone || window.matchMedia?.('(display-mode: standalone)').matches ? 'installed app' : 'browser'} · phase {c.state.phase}</div>
+        {c.peers.length === 0 && <div className="call-debug-row">no peer connection yet</div>}
+        {c.peers.map((p) => {
+          const d = p.diag;
+          return (
+            <div key={p.id} className="call-debug-peer">
+              <div><b>{profileOf(c, p.id)?.displayName.split(' ')[0] || p.id.slice(0, 6)}</b> · conn {d?.pc ?? p.conn} · ice {d?.ice ?? '?'} · sig {d?.signaling ?? '?'}</div>
+              <div>pair {d?.pair ?? '—'}{d?.protocol ? ` (${d.protocol})` : ''} · {d?.polite ? 'polite' : 'impolite'} · negotiated {d?.negotiated ? 'yes' : 'no'} · offers {d?.offers ?? 0} · rollbacks {d?.rollbacks ?? 0}</div>
+              <div>remote tracks: {d?.tracks.join(' ') || p.stream.getTracks().map((t) => `${t.kind}:${t.readyState}${t.muted ? ':muted' : ''}`).join(' ') || 'none'} · their cam {p.cam ? 'on' : 'off'} · mic {p.mic ? 'on' : 'off'}</div>
+              <div>in: audio {d?.inAudio ?? 0} pkts · video {d?.inVideo ?? 0} pkts · {d?.framesDecoded ?? 0} frames · out: audio {d?.outAudio ?? 0} · video {d?.outVideo ?? 0}</div>
+            </div>
+          );
+        })}
+        {els.map((h, i) => <div key={i} className="call-debug-row">{h.kind} element: {h.state} · paused {String(h.el.paused)} · ready {h.el.readyState} · t {h.el.currentTime.toFixed(1)}s{h.kind === 'video' ? ` · ${(h.el as HTMLVideoElement).videoWidth}×${(h.el as HTMLVideoElement).videoHeight}` : ''} · muted {String(h.el.muted)}</div>)}
+        <pre className="call-debug-log">{callLogLines().slice(-14).join('\n')}</pre>
+      </>}
+    </div>
+  );
 }
 function QualityBars({ q, relayed }: { q: Quality; relayed?: boolean }) {
   const lit = q === 'good' ? 3 : q === 'fair' ? 2 : q === 'poor' ? 1 : 0;
@@ -84,7 +148,7 @@ function Tile({ c, p, solo }: { c: ActiveCall; p: PeerView; solo: boolean }) {
   const live = p.cam && p.stream.getVideoTracks().length > 0;
   return (
     <div className={`call-tile ${solo ? 'solo' : ''} ${p.conn !== 'connected' ? 'weak' : ''}`} data-testid="call-tile">
-      {live ? <StreamVideo stream={p.stream} className="call-tile-v" label={`${name}’s video`} /> : <div className="call-tile-av"><SAvatar p={prof} size={solo ? 132 : 84} /></div>}
+      {live ? <RemoteVideo stream={p.stream} className="call-tile-v" label={`${name}’s video`} who={name.split(' ')[0]} /> : <div className="call-tile-av"><SAvatar p={prof} size={solo ? 132 : 84} /></div>}
       <div className="call-tile-name">
         {!p.mic && <Icon name="micoff" size={14} />}<span>{solo ? '' : name.split(' ')[0]}</span>
         {p.conn === 'reconnecting' && <span className="muted"> · Reconnecting…</span>}
@@ -145,7 +209,7 @@ function CallScreen({ c }: { c: ActiveCall }) {
   const layout = tileLayout(connected.length);
   return (
     <div className={`call-screen ${videoMode ? 'video' : 'voice'} ${chrome ? '' : 'bare'} ${phase}`} role="dialog" aria-modal="true" aria-label={`Call with ${titleOf(c)}`} data-testid="call-screen" data-phase={phase} data-mode={videoMode ? 'video' : 'voice'}>
-      {c.peers.map((p) => <PeerAudio key={p.id} stream={p.stream} sinkId={c.sinkId} />)}
+      {c.peers.map((p) => <PeerAudio key={p.id} stream={p.stream} sinkId={c.sinkId} who={profileOf(c, p.id)?.displayName.split(' ')[0] || 'peer'} />)}
       {/* background: my camera while ringing a video call; the remote tiles once connected */}
       {videoMode && !showTiles && c.cam && c.local && <StreamVideo track={c.local.getVideoTracks()[0]} mirror={c.facing === 'user'} className="call-bg-v" />}
       {!videoMode || !c.cam ? <div className="call-bg" style={{ ['--hue' as string]: String(avatarHue(c.conv?.others[0]?.profile.avatarUrl)) }} /> : null}
@@ -165,6 +229,8 @@ function CallScreen({ c }: { c: ActiveCall }) {
         </div>
       </header>
       {calls.backend?.kind === 'demo' && <div className="call-sample" data-testid="call-sample">SAMPLE · simulated call, nothing is sent</div>}
+      {live && <PlaybackGate />}
+      {callDebugOn() && <CallDebugPanel c={c} />}
       {!showTiles && (
         <div className="call-hero">
           <div className={`call-av ${ringing && phase !== 'ended' ? 'pulse' : ''} ${live ? 'talk' : ''}`}>{c.conv ? <ConvAvatar c={c.conv} size={128} /> : <SAvatar p={null} size={128} />}</div>
@@ -230,7 +296,8 @@ function CallBar({ c }: { c: ActiveCall }) {
   const now = useNow(c.state.phase === 'active');
   return (
     <div className={`call-bar ${c.state.phase}`} role="region" aria-label="Ongoing call" data-testid="call-bar">
-      {c.peers.map((p) => <PeerAudio key={p.id} stream={p.stream} sinkId={c.sinkId} />)}
+      {c.peers.map((p) => <PeerAudio key={p.id} stream={p.stream} sinkId={c.sinkId} who={profileOf(c, p.id)?.displayName.split(' ')[0] || 'peer'} />)}
+      <PlaybackGate compact />
       <button className="call-bar-main" onClick={() => calls.setMinimized(false)} data-testid="call-bar-open">
         <Icon name={c.cam ? 'video' : 'call'} size={16} />
         <b>{titleOf(c)}</b>

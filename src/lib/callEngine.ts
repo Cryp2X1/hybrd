@@ -7,6 +7,12 @@
 //   track, so turning the camera on later (voice → video), flipping cameras or turning it off is a replaceTrack()
 //   with no renegotiation. Mic / camera on-off is also announced in a small "state" signal for the UI.
 // - ICE restarts on failure; "Reconnecting…" while a link is down; quality from getStats() every 2 s.
+// - The FIRST offer always comes from the impolite side; the polite side waits for it and answers (it only offers
+//   first after FIRST_OFFER_WAIT_MS as a fallback). Reason (Dec 2026, iPhone ⇄ Android bug): when both sides offered at
+//   once, the polite side rolled back its own offer (implicit rollback). In WebKit (iPhone/iPad Safari and the Home
+//   Screen app) the remote tracks then stayed `muted` forever although packets arrived, so the iPhone user neither
+//   heard nor saw the other person while the Android side worked. tools/test-calls-xbrowser.mjs reproduces it.
+// - Later collisions (ICE restarts) still use perfect negotiation, with an explicit rollback.
 import { isPolite, lossBetween, parseSignal, qualityOf, RECONNECT_GRACE_MS, videoBitrateFor, type MediaFlags, type Quality, type QualitySample, type RTCIceServerLike, type Signal } from './calls';
 
 export interface SignalTransport {
@@ -15,13 +21,22 @@ export interface SignalTransport {
   close(): void;
 }
 export type PeerConn = 'connecting' | 'connected' | 'reconnecting' | 'failed' | 'closed';
-export interface PeerView { id: string; stream: MediaStream; conn: PeerConn; mic: boolean; cam: boolean; quality: Quality; sample: QualitySample | null; relayed: boolean }
+/** Low-level connection facts for the ?calldebug=1 panel and the console log. */
+export interface PeerDiag {
+  pc: string; ice: string; signaling: string; polite: boolean; negotiated: boolean; offers: number; rollbacks: number;
+  /** selected candidate pair, local/remote: host · srflx · prflx · relay */
+  pair: string | null; protocol: string | null;
+  tracks: string[]; inAudio: number; inVideo: number; framesDecoded: number; outAudio: number; outVideo: number;
+}
+export interface PeerView { id: string; stream: MediaStream; conn: PeerConn; mic: boolean; cam: boolean; quality: Quality; sample: QualitySample | null; relayed: boolean; diag?: PeerDiag }
 interface Peer {
   id: string; sid: string; pc: RTCPeerConnection; stream: MediaStream; polite: boolean;
   makingOffer: boolean; ignoreOffer: boolean; pendingIce: RTCIceCandidateInit[];
   conn: PeerConn; mic: boolean; cam: boolean; quality: Quality; sample: QualitySample | null; relayed: boolean;
   lastLoss: { lost: number; received: number } | null; downSince: number; restarts: number;
   audio?: RTCRtpSender; video?: RTCRtpSender;
+  negotiated: boolean; offers: number; rollbacks: number; firstOfferTimer: number;
+  diag: PeerDiag;
 }
 export interface EngineOpts {
   callId: string;
@@ -40,6 +55,8 @@ export interface EngineOpts {
   statsMs?: number;
   RTC?: typeof RTCPeerConnection;
 }
+/** How long the polite side waits for the other side's first offer before offering itself. */
+export const FIRST_OFFER_WAIT_MS = 4000;
 const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 /** A video track that never paints a frame: lets a voice call keep a video sender without using the camera. */
@@ -72,7 +89,12 @@ export class CallEngine {
   }
   get flags(): MediaFlags { return { mic: this.mic, cam: !!this.videoTrack }; }
   get size() { return this.peers.size; }
-  peerViews(): PeerView[] { return [...this.peers.values()].map((p) => ({ id: p.id, stream: p.stream, conn: p.conn, mic: p.mic, cam: p.cam, quality: p.quality, sample: p.sample, relayed: p.relayed })); }
+  peerViews(): PeerView[] { return [...this.peers.values()].map((p) => ({ id: p.id, stream: p.stream, conn: p.conn, mic: p.mic, cam: p.cam, quality: p.quality, sample: p.sample, relayed: p.relayed, diag: this.diagOf(p) })); }
+  private diagOf(p: Peer): PeerDiag {
+    const pc = p.pc;
+    return { ...p.diag, pc: pc.connectionState, ice: pc.iceConnectionState, signaling: pc.signalingState, polite: p.polite, negotiated: p.negotiated, offers: p.offers, rollbacks: p.rollbacks,
+      tracks: p.stream.getTracks().map((t) => `${t.kind}:${t.readyState}${t.muted ? ':muted' : ''}${t.enabled ? '' : ':disabled'}`) };
+  }
   private emit() { if (!this.closed) this.o.onUpdate(this.peerViews()); }
   private send(m: Omit<Signal, 'v' | 'call' | 'from' | 'sid'>) {
     if (this.closed && m.t !== 'bye') return;
@@ -110,7 +132,13 @@ export class CallEngine {
         const desc = { type: m.t, sdp: m.sdp! } as RTCSessionDescriptionInit;
         const collision = desc.type === 'offer' && (p.makingOffer || p.pc.signalingState !== 'stable');
         p.ignoreOffer = !p.polite && collision;
-        if (p.ignoreOffer) return;
+        if (p.ignoreOffer) { this.o.log?.('offer collision: ignoring theirs (impolite)'); return; }
+        if (desc.type === 'answer' && p.pc.signalingState !== 'have-local-offer') { this.o.log?.('stray answer ignored', p.pc.signalingState); return; }
+        if (collision) {
+          // explicit rollback (not implicit inside setRemoteDescription), then take their offer
+          p.rollbacks++; this.o.log?.('offer collision: rolling back ours (polite)');
+          await p.pc.setLocalDescription({ type: 'rollback' });
+        }
         await p.pc.setRemoteDescription(desc);
         for (const c of p.pendingIce.splice(0)) await p.pc.addIceCandidate(c).catch(() => undefined);
         if (desc.type === 'offer') {
@@ -129,25 +157,38 @@ export class CallEngine {
   private create(id: string, sid: string): Peer {
     const RTC = this.o.RTC || RTCPeerConnection;
     const pc = new RTC({ iceServers: this.o.iceServers as RTCIceServer[], iceTransportPolicy: this.o.relayOnly ? 'relay' : 'all', bundlePolicy: 'max-bundle' });
-    const p: Peer = { id, sid, pc, stream: new MediaStream(), polite: isPolite(this.o.me, id), makingOffer: false, ignoreOffer: false, pendingIce: [], conn: 'connecting', mic: true, cam: false, quality: 'unknown', sample: null, relayed: false, lastLoss: null, downSince: 0, restarts: 0 };
+    const diag: PeerDiag = { pc: 'new', ice: 'new', signaling: 'stable', polite: false, negotiated: false, offers: 0, rollbacks: 0, pair: null, protocol: null, tracks: [], inAudio: 0, inVideo: 0, framesDecoded: 0, outAudio: 0, outVideo: 0 };
+    const p: Peer = { id, sid, pc, stream: new MediaStream(), polite: isPolite(this.o.me, id), makingOffer: false, ignoreOffer: false, pendingIce: [], conn: 'connecting', mic: true, cam: false, quality: 'unknown', sample: null, relayed: false, lastLoss: null, downSince: 0, restarts: 0, negotiated: false, offers: 0, rollbacks: 0, firstOfferTimer: 0, diag };
     this.peers.set(id, p);
     const a = this.o.local.getAudioTracks()[0];
     if (a) p.audio = pc.addTrack(a, this.o.local);
     const v = this.videoTrack || (this.blank ||= blankVideoTrack());
     if (v) p.video = pc.addTrack(v, this.o.local);
     else p.video = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
-    pc.ontrack = (e) => { e.track.onunmute = () => this.emit(); this.syncStream(p); };
-    pc.onsignalingstatechange = () => { if (pc.signalingState === 'stable') this.syncStream(p); };
-    pc.onicecandidate = (e) => { if (e.candidate) this.send({ t: 'ice', to: id, cand: e.candidate.toJSON() as Signal['cand'] }); };
-    pc.onnegotiationneeded = async () => {
-      try {
-        p.makingOffer = true;
-        await pc.setLocalDescription();
-        this.send({ t: 'offer', to: id, sdp: pc.localDescription!.sdp, state: this.flags });
-      } catch (e) { this.o.log?.('offer failed', e); } finally { p.makingOffer = false; }
+    pc.ontrack = (e) => {
+      this.o.log?.('remote track', e.track.kind, e.track.muted ? 'muted' : 'live', 'streams', e.streams.length);
+      this.watchTrack(e.track);
+      this.syncStream(p);
     };
+    pc.onsignalingstatechange = () => {
+      if (pc.signalingState === 'stable') {
+        if (pc.remoteDescription && pc.localDescription && !p.negotiated) { p.negotiated = true; window.clearTimeout(p.firstOfferTimer); }
+        this.syncStream(p);
+      }
+      this.emit();
+    };
+    pc.onicecandidate = (e) => { if (e.candidate) this.send({ t: 'ice', to: id, cand: e.candidate.toJSON() as Signal['cand'] }); };
+    pc.oniceconnectionstatechange = () => { this.o.log?.('ice', pc.iceConnectionState); this.emit(); };
+    pc.onnegotiationneeded = () => { void this.offer(p); };
+    if (p.polite) {
+      // fallback: if the other side hasn't offered by now (an older app version that waits too, a lost message), offer
+      p.firstOfferTimer = window.setTimeout(() => {
+        if (!this.closed && this.peers.get(id) === p && !p.negotiated && !pc.remoteDescription && pc.signalingState === 'stable') void this.offer(p, true);
+      }, FIRST_OFFER_WAIT_MS);
+    }
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
+      this.o.log?.('connection', s);
       if (s === 'connected') { p.conn = 'connected'; p.downSince = 0; void this.tuneBitrate(); }
       else if (s === 'disconnected') { if (p.conn === 'connected') { p.conn = 'reconnecting'; p.downSince = Date.now(); } }
       else if (s === 'failed') { p.conn = 'reconnecting'; p.downSince ||= Date.now(); this.restart(p); }
@@ -156,6 +197,26 @@ export class CallEngine {
     };
     this.emit();
     return p;
+  }
+  private async offer(p: Peer, force = false) {
+    const pc = p.pc;
+    if (this.closed || this.peers.get(p.id) !== p) return;
+    // the polite side never opens the first negotiation (see the header): it answers the impolite side's offer
+    if (p.polite && !p.negotiated && !force) { this.o.log?.('negotiation needed: waiting for their first offer (polite)'); return; }
+    if (pc.signalingState !== 'stable' && !force) { this.o.log?.('negotiation needed while', pc.signalingState, '— later'); return; }
+    try {
+      p.makingOffer = true;
+      await pc.setLocalDescription();
+      if (pc.localDescription?.type !== 'offer') return;
+      p.offers++;
+      this.send({ t: 'offer', to: p.id, sdp: pc.localDescription.sdp, state: this.flags });
+    } catch (e) { this.o.log?.('offer failed', e); } finally { p.makingOffer = false; }
+  }
+  /** Remote track mute/unmute/ended changes what the UI should show (and is when a paused element should retry play()). */
+  private watchTrack(t: MediaStreamTrack) {
+    t.onunmute = () => { this.o.log?.('remote', t.kind, 'unmuted'); this.emit(); };
+    t.onmute = () => { this.o.log?.('remote', t.kind, 'muted'); this.emit(); };
+    t.onended = () => this.emit();
   }
   /** The remote stream = the tracks of the receivers that are actually receiving (glare rollbacks leave stale ones). */
   private syncStream(p: Peer) {
@@ -166,7 +227,7 @@ export class CallEngine {
     for (const t of live) if (!want.has(t.receiver.track.kind)) want.set(t.receiver.track.kind, t.receiver.track);
     let changed = false;
     for (const t of p.stream.getTracks()) if (want.get(t.kind) !== t) { p.stream.removeTrack(t); changed = true; }
-    for (const t of want.values()) if (!p.stream.getTracks().includes(t)) { p.stream.addTrack(t); t.onunmute = () => this.emit(); changed = true; }
+    for (const t of want.values()) if (!p.stream.getTracks().includes(t)) { p.stream.addTrack(t); this.watchTrack(t); changed = true; }
     if (changed) this.emit();
   }
   private restart(p: Peer) {
@@ -185,6 +246,7 @@ export class CallEngine {
   private drop(id: string, notify: boolean) {
     const p = this.peers.get(id); if (!p) return;
     this.peers.delete(id);
+    window.clearTimeout(p.firstOfferTimer);
     try { p.pc.close(); } catch { /* ignore */ }
     for (const t of p.stream.getTracks()) p.stream.removeTrack(t);
     if (notify) this.o.onPeerLeft?.(id);
@@ -231,6 +293,7 @@ export class CallEngine {
       try {
         const r = await p.pc.getStats();
         let rtt: number | null = null, jitter: number | null = null, lost = 0, received = 0, fps: number | null = null, relayed = false;
+        let pair: string | null = null, protocol: string | null = null, inAudio = 0, inVideo = 0, framesDecoded = 0, outAudio = 0, outVideo = 0;
         const byId = new Map<string, Record<string, unknown>>();
         r.forEach((s) => byId.set(s.id, s as Record<string, unknown>));
         r.forEach((s: Record<string, unknown>) => {
@@ -238,9 +301,13 @@ export class CallEngine {
             if (typeof s.currentRoundTripTime === 'number') rtt = s.currentRoundTripTime * 1000;
             const lc = byId.get(s.localCandidateId as string); const rc = byId.get(s.remoteCandidateId as string);
             relayed = lc?.candidateType === 'relay' || rc?.candidateType === 'relay';
+            pair = `${lc?.candidateType ?? '?'}/${rc?.candidateType ?? '?'}`; protocol = (lc?.relayProtocol as string) || (lc?.protocol as string) || null;
           }
+          if (s.type === 'outbound-rtp') { if (s.kind === 'audio') outAudio += Number(s.packetsSent || 0); else if (s.kind === 'video') outVideo += Number(s.packetsSent || 0); }
           if (s.type === 'inbound-rtp') {
             lost += Number(s.packetsLost || 0); received += Number(s.packetsReceived || 0);
+            if (s.kind === 'audio') inAudio += Number(s.packetsReceived || 0);
+            if (s.kind === 'video') { inVideo += Number(s.packetsReceived || 0); framesDecoded += Number(s.framesDecoded || 0); }
             if (s.kind === 'audio' && typeof s.jitter === 'number') jitter = s.jitter * 1000;
             if (s.kind === 'video' && typeof s.framesPerSecond === 'number') fps = s.framesPerSecond;
           }
@@ -250,6 +317,7 @@ export class CallEngine {
         const loss = lossBetween(p.lastLoss, cur); p.lastLoss = cur;
         p.sample = { rttMs: rtt, lossPct: loss, jitterMs: jitter, fps, relayed };
         p.relayed = relayed;
+        Object.assign(p.diag, { pair, protocol, inAudio, inVideo, framesDecoded, outAudio, outVideo });
         p.quality = p.conn === 'connected' ? qualityOf(p.sample) : p.conn === 'reconnecting' ? 'poor' : 'unknown';
       } catch { /* closed */ }
     }
