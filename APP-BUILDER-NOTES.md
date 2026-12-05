@@ -950,3 +950,15 @@ A phone still on a pre-`2026.12.03-sw` / pre-tile-menu service worker would also
 - Real Playwright WebKit `newPage()` hung on this box (plain and iPhone contexts), so iPhone parity used Chromium + `devices['iPhone 13']`.
 
 Preview (Galaxy S9+, menu open): `/workspace/hybrd-previews/android-attach-menu.png`.
+
+## 2026-12-04 — Deployed Android attach-menu fix to GitHub Pages (7:53 PM America/New_York)
+
+- Jose approved (“Deploy live now” for Build 2026.12.04-and, Android attach menu fix + version.json self-heal). No database change.
+- **Frontend deploy** (fast-forward only, no force, no PR):
+  - `main` `4be28bd55316417f68e14a756638f2eb2d4d014b` (parent `007991aff37907420216bc4899786f89c7e35c21`).
+  - `source` `ad39449d2528f47c9febd1bc4dae150eab5acc8a` (parent `e48093a98b0fc97166b6da374e40136c972b440a`), plus a follow-up commit on `source` that records these deploy SHAs.
+  - Build label `2026.12.04-and`. `npm run build` clean. `dist/version.json` is `{ "version": "1.5.0", "build": "2026.12.04-and", "builtAt": "2026-12-05T00:51:55.555Z" }` and is not precached in `sw.js`.
+- Pages workflow `pages-build-deployment` run [47457607842](https://github.com/Cryp2X1/hybrd/actions/runs/47457607842) succeeded (status `completed`, conclusion `success`, commit `4be28bd55316417f68e14a756638f2eb2d4d014b`, created 7:53:25 PM EST, finished 7:53:50 PM EST).
+- Live https://cryp2x1.github.io/hybrd/ serves `assets/index-CwAPb1dj.js` and `assets/index-DaWhcpI4.css` (matches `dist/index.html`; SHA-256 prefixes and file bytes match the local dist; Last-Modified Sat, 05 Dec 2026 00:53:45 GMT = 7:53:45 PM Eastern). The build stamp `2026.12.04-and` is in the main JS chunk (`index-CwAPb1dj.js`; `APP_BUILD` now lives in `src/lib/version.ts`). `https://cryp2x1.github.io/hybrd/version.json` returns HTTP 200 with `build` `2026.12.04-and`. HTTP 200 on `/hybrd/`, `/hybrd/?invite=HYBRD-BETA-26`, `/hybrd/?calldebug=1`, `/hybrd/sw.js`, `/hybrd/config.js`, `/hybrd/version.json`, the new JS/CSS/Settings/Messages assets, every other `/hybrd/assets/*` and icon referenced from `index.html`, and the checked routes (`/hybrd/messages`, `/hybrd/messages/chat`, `/hybrd/sign-in`, `/hybrd/sign-up`, `/hybrd/forgot`, `/hybrd/settings`, `/hybrd/settings/about`, `/hybrd/social`, `/hybrd/legal`, `/hybrd/legal/terms`, `/hybrd/legal/privacy`, `/hybrd/legal/health-data`, `/hybrd/legal/disclaimer`, `/hybrd/train`, `/hybrd/record`, `/hybrd/fuel`, `/hybrd/mind`, `/hybrd/me`, `/hybrd/progress`, `/hybrd/coach`).
+- Release archives: `/workspace/hybrd-releases/hybrd-dist.zip`, `/workspace/hybrd-releases/hybrd-source.tar.gz`.
+- After this is live, phones still on the old service worker need a one-time refresh: fully close and reopen the app twice (the new `version.json` self-heal should also reload a stale tab once it is running this build). Settings should show **Build 2026.12.04-and**. Then Young can tap the image button in Messages and should see Library / Take photo / Record video, not the system Photo Picker.
