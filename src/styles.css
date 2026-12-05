@@ -1749,7 +1749,7 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 @keyframes dm-menu-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 
 /* composer */
-.dm-compose-wrap { border-top: 1px solid var(--line); padding: 8px 10px calc(8px + var(--sab)); background: var(--bg); }
+.dm-compose-wrap { position: relative; border-top: 1px solid var(--line); padding: 8px 10px calc(8px + var(--sab)); background: var(--bg); }
 .dm-compose { display: flex; align-items: flex-end; gap: 6px; }
 .dm-cbtn { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--ya); flex: none; }
 .dm-cbtn:hover { background: var(--card); }
@@ -1767,7 +1767,12 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 .att-opt:active { transform: scale(.97); background: var(--card2); }
 .att-opt:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
 .att-opt:disabled { opacity: .4; cursor: not-allowed; transform: none; }
-.dm-attmenu { padding: 2px 0 10px; animation: up .16s ease; }
+.dm-attmenu { padding: 2px 0 10px; animation: att-fade .16s ease; }
+.dm-attmenu:not(.is-armed) { pointer-events: none; }
+@keyframes att-fade { from { opacity: 0; } }
+/* Park file inputs off-screen and out of hit-testing. Programmatic .click() still works. */
+.dm-file-inputs { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
+.dm-file-inputs input { display: none !important; pointer-events: none; }
 
 .dm-input { flex: 1; min-width: 0; display: flex; align-items: flex-end; background: var(--card); border: 1px solid var(--line2); border-radius: 22px; padding: 3px 3px 3px 14px; }
 .dm-input:focus-within { border-color: var(--bar); }

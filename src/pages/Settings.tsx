@@ -28,6 +28,7 @@ import { trimLabel } from '../components/ActivityPrivacy';
 import { THEME_OPTIONS, prefLabel, useTheme, type ThemePref } from '../lib/theme';
 import type { Goal, Profile } from '../lib/types';
 import { BetaTag } from '../components/BetaGate';
+import { APP_VERSION, APP_BUILD } from '../lib/version';
 
 const Account = lazy(() => import('./Account'));
 const Devices = lazy(() => import('./Devices'));
@@ -36,8 +37,7 @@ const Help = lazy(() => import('./Help'));
 const MessageSettings = lazy(() => import('./Messages').then((m) => ({ default: m.MessageSettings })));
 const SafetySettings = lazy(() => import('./Safety').then((m) => ({ default: m.SafetySettings })));
 
-export const APP_VERSION = '1.5.0';
-export const APP_BUILD = '2026.12.04-call';
+export { APP_VERSION, APP_BUILD };
 
 /** Old route → new Settings page, keeping #hash and ?query. */
 export function LegacyRedirect({ from }: { from: keyof typeof LEGACY_REDIRECTS }) {

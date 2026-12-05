@@ -37,7 +37,7 @@ export default defineConfig({
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         globPatterns: ['*.{html,js,css}', 'assets/**/*.{js,css,woff2}', 'icons/*.png', 'data/*.json', 'manifest.webmanifest'],
-        globIgnores: ['config.js'],
+        globIgnores: ['config.js', 'version.json'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
         runtimeCaching: [

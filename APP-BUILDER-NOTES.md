@@ -919,3 +919,34 @@ Report (Jose): on a video call from his iPhone to Young (Android), Young sees an
 - Live https://cryp2x1.github.io/hybrd/ serves `assets/index-eTp-nY32.js` and `assets/index-C8chkB1E.css` (matches `dist/index.html`; SHA-256 prefixes and file bytes match the local dist; Last-Modified Fri, 04 Dec 2026 15:04:34 GMT = 10:04:34 AM Eastern). Settings chunk `assets/Settings-DvjQ636M.js` contains `2026.12.04-call` and not the previous `-fwd` stamp. HTTP 200 on `/hybrd/`, `/hybrd/?invite=HYBRD-BETA-26`, `/hybrd/?calldebug=1`, `/hybrd/sw.js`, `/hybrd/config.js`, the new JS/CSS/Settings/Messages assets, and every other `/hybrd/assets/*` and icon referenced from `index.html`.
 - Release archives: `/workspace/hybrd-releases/hybrd-dist.zip`, `/workspace/hybrd-releases/hybrd-source.tar.gz`.
 - After this is live, phones still on the old service worker need a one-time refresh: fully close and reopen the app twice, then confirm Settings shows **Build 2026.12.04-call**. Jose’s iPhone is the polite peer vs Young, so it must be on this build for the offer-glare fix to take effect. If a call still fails, open https://cryp2x1.github.io/hybrd/?calldebug=1 once and screenshot the panel during the call.
+
+## HB-8 — Android attach menu opens the system Photo Picker (2026.12.04-and)
+
+Jose’s iPhone showed the in-app Library / Take photo / Record video tiles. His wife’s Samsung (Chrome) did not: tapping the image button opened the Android system Photo Picker (Photos / Collections, photos and videos) immediately. Not live; no deploy or push.
+
+### Root cause (current build, not only a stale SW)
+
+There was **no platform/UA branch** that hid the tiles on Android, and the image button was not a `<label>` for a file input. The old pre-menu composer did call `fileRef.current.click()` on that button (that would produce the same Photo Picker if a phone is still on a pre-tile-menu SW). On the current build the failure was a **ghost click**:
+
+1. The image button opened the tile menu on `pointerdown` (or the menu mounted before the tap’s `click`).
+2. `.dm-attmenu` used the shared `up` keyframes (`translateY(40px)` → 0). For ~160ms the Library tile (left column, `accept="image/*,video/*"`, no `capture`) is slid down over the image button.
+3. Chrome Android delivers the same tap’s `click` to the Library tile, which calls `fileRef.click()`. The system Photo Picker covers the menu, so it looks like the feature is missing.
+4. Confirmed in Playwright (Galaxy S9+ / Pixel 7): `elementsFromPoint` on the button did not include a file input, but a patched `input.click` stack was `dm-opt-library`’s `onClick`. iPhone Safari typically fires `click` after the animation or does not retarget, which is why Jose saw the menu.
+
+A phone still on a pre-`2026.12.03-sw` / pre-tile-menu service worker would also open the picker directly and would never get the tiles until the SW updates, so a version self-heal was added as well.
+
+### Fixes (not deployed)
+
+- `src/pages/Messages.tsx`: open the menu on `click` (blur the textarea on `pointerdown` so the keyboard does not swallow the tap). File inputs moved out of `.dm-compose` into `.dm-file-inputs` (`display: none !important; pointer-events: none`). Menu tiles stay `pointer-events: none` for 280ms (`is-armed`) so a late click cannot hit Library. Outside tap / Escape still closes the menu.
+- `src/styles.css`: attach menu uses `att-fade` (opacity only, no `translateY`).
+- PWA self-heal: `src/lib/version.ts` holds `APP_VERSION` / `APP_BUILD` (`2026.12.04-and`). `tools/postbuild.mjs` writes `dist/version.json` (`{ version, build, builtAt }`). Not precached (`globIgnores` includes `version.json`). `src/lib/pwa.tsx` fetches it with `cache: 'no-store'` on load, focus, and visibility (prod only). If `build !== APP_BUILD`, `registration.update()` + `SKIP_WAITING` + reload; if still stale after one reload, unregister SWs, clear Cache Storage, reload once more; a third mismatch only shows the “Update ready” banner (sessionStorage guards, 10s reload guard kept). Settings re-exports the constants.
+- `npm run typecheck` and `npm run build` clean.
+
+### Tests
+
+`node tools/verify-android-attach.mjs` against `node tools/serve.mjs` on :4173, Playwright Chromium + device descriptors (`hasTouch`, `isMobile`):
+
+- Pixel 7, Galaxy S9+, iPhone 13: image button opens the tile menu and does **not** open a file chooser (`choosers=0`). Library / Take photo / Record video tiles trigger `dm-lib-input` (`image/*,video/*,.mov,…`, no capture), `dm-cam-input` (`image/*` + `capture=environment`), `dm-rec-input` (`video/*` + `capture=environment`). **FAILS: 0**.
+- Real Playwright WebKit `newPage()` hung on this box (plain and iPhone contexts), so iPhone parity used Chromium + `devices['iPhone 13']`.
+
+Preview (Galaxy S9+, menu open): `/workspace/hybrd-previews/android-attach-menu.png`.

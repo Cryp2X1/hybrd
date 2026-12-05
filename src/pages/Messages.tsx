@@ -383,6 +383,25 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
     } catch (e) { toast((e as Error).message || 'Couldn’t add that file.'); } finally { setPrep(false); setAttMenu(false); for (const r of [fileRef, camRef, recRef]) if (r.current) r.current.value = ''; }
   };
 
+  // Open the tile menu on click, not pointerdown. Opening it on pointerdown lets Android
+  // deliver the same tap's click to the newly mounted Library tile (the menu's slide-up
+  // animation also covers the image button for ~160ms) and the system Photo Picker opens.
+  const [attArmed, setAttArmed] = useState(false);
+  const toggleAttMenu = () => { ta.current?.blur(); setAttMenu((x) => !x); };
+  useEffect(() => {
+    if (!attMenu) { setAttArmed(false); return; }
+    const arm = window.setTimeout(() => setAttArmed(true), 280);
+    const onPtr = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (el?.closest('[data-testid="dm-attmenu"], [data-testid="dm-attach"]')) return;
+      setAttMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAttMenu(false); };
+    document.addEventListener('pointerdown', onPtr);
+    document.addEventListener('keydown', onKey);
+    return () => { window.clearTimeout(arm); document.removeEventListener('pointerdown', onPtr); document.removeEventListener('keydown', onKey); };
+  }, [attMenu]);
+
   // ---------- long-press menu ----------
   const react = async (m: MessageView, t: ReactionType | null) => {
     if (!backend) return;
@@ -569,7 +588,7 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
               {emoji && <div className="dm-emoji" role="group" aria-label="Insert emoji">{EMOJI.map((e) => <button key={e} onClick={() => { const t = ta.current; const s = t?.selectionStart ?? text.length; const n = text.slice(0, s) + e + text.slice(t?.selectionEnd ?? s); onType(n); requestAnimationFrame(() => { t?.focus(); t?.setSelectionRange(s + e.length, s + e.length); }); }} aria-label={`Insert ${e}`}>{e}</button>)}</div>}
               {prep && <div className="dm-att" role="status" data-testid="dm-prep"><Icon name="refresh" size={16} /><span className="muted small">Preparing your photo or video…</span></div>}
               {attMenu && !editing && (
-                <div className="dm-attmenu att-opts" role="menu" aria-label="Add a photo or video" data-testid="dm-attmenu">
+                <div className={`dm-attmenu att-opts${attArmed ? ' is-armed' : ''}`} role="menu" aria-label="Add a photo or video" data-testid="dm-attmenu">
                   <button type="button" className="att-opt" role="menuitem" onClick={() => fileRef.current?.click()} aria-label="Choose a photo or video from your library" data-testid="dm-opt-library">
                     <span className="att-opt-ic" aria-hidden="true"><Icon name="image" size={22} /></span>
                     <span className="att-opt-l">Library</span>
@@ -586,19 +605,26 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
               )}
               <div className="dm-compose">
                 {!editing && <>
-                  <button className="dm-cbtn" aria-label="Add photo or video" onClick={() => setAttMenu((x) => !x)} aria-expanded={attMenu} disabled={prep || uploading} data-testid="dm-attach"><Icon name={prep ? 'refresh' : 'image'} size={21} /></button>
-                  <button className="dm-cbtn" aria-label="Share a workout" onClick={() => setPickW(true)} disabled={uploading} data-testid="dm-workout"><Icon name="bolt" size={21} /></button>
+                  <button type="button" className="dm-cbtn" aria-label="Add photo or video" aria-expanded={attMenu} disabled={prep || uploading} data-testid="dm-attach"
+                    onPointerDown={(e) => { if (e.button && e.button !== 0) return; ta.current?.blur(); }}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleAttMenu(); }}><Icon name={prep ? 'refresh' : 'image'} size={21} /></button>
+                  <button type="button" className="dm-cbtn" aria-label="Share a workout" onClick={() => setPickW(true)} disabled={uploading} data-testid="dm-workout"><Icon name="bolt" size={21} /></button>
                 </>}
-                <input ref={fileRef} type="file" accept="image/*,video/*,.mov,.mp4,.m4v,.webm,.heic,.heif" hidden onChange={(e) => onFile(e.target.files?.[0])} data-testid="dm-lib-input" />
-                <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} data-testid="dm-cam-input" />
-                <input ref={recRef} type="file" accept="video/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} data-testid="dm-rec-input" />
                 <div className="dm-input">
                   <textarea ref={ta} rows={1} value={text} onChange={(e) => onType(e.target.value)} placeholder={att || workout ? 'Add a caption…' : 'Message…'} aria-label="Message" maxLength={MSG_MAX} data-testid="dm-input"
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); doSend(); } }}
                     onBlur={() => { if (cid && typingSent.current) { backend?.setTyping(cid, false); typingSent.current = 0; } }} />
                   <button className={`dm-cbtn sm ${emoji ? 'on' : ''}`} aria-label="Emoji" aria-pressed={emoji} onClick={() => setEmoji((x) => !x)}><Icon name="smile" size={20} /></button>
                 </div>
-                <button className="dm-send" aria-label={editing ? 'Save edit' : uploading ? 'Sending' : 'Send'} onClick={doSend} disabled={uploading || prep || !(text.trim() || att || workout)} data-testid="dm-send" aria-busy={uploading}><Icon name={editing ? 'check' : uploading ? 'refresh' : 'send'} size={20} /></button>
+                <button type="button" className="dm-send" aria-label={editing ? 'Save edit' : uploading ? 'Sending' : 'Send'} onClick={doSend} disabled={uploading || prep || !(text.trim() || att || workout)} data-testid="dm-send" aria-busy={uploading}><Icon name={editing ? 'check' : uploading ? 'refresh' : 'send'} size={20} /></button>
+              </div>
+              {/* Keep file inputs out of the composer flex row. On some Android Chrome/Samsung builds a
+                  hidden <input type="file"> next to the image button steals the tap and opens the system
+                  Photo Picker instead of the in-app Library / Take photo / Record video menu. */}
+              <div className="dm-file-inputs" aria-hidden="true">
+                <input ref={fileRef} type="file" accept="image/*,video/*,.mov,.mp4,.m4v,.webm,.heic,.heif" tabIndex={-1} onChange={(e) => onFile(e.target.files?.[0])} data-testid="dm-lib-input" />
+                <input ref={camRef} type="file" accept="image/*" capture="environment" tabIndex={-1} onChange={(e) => onFile(e.target.files?.[0])} data-testid="dm-cam-input" />
+                <input ref={recRef} type="file" accept="video/*" capture="environment" tabIndex={-1} onChange={(e) => onFile(e.target.files?.[0])} data-testid="dm-rec-input" />
               </div>
             </>
           )}
