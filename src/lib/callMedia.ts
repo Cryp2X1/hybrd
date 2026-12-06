@@ -1,8 +1,33 @@
 // Camera + microphone for calls: one place for constraints, permission checks, flip, and speaker selection.
 import { mediaErrorKind, type MediaErr, type PermissionStateLike } from './calls';
+import { callLog } from './callDiag';
 
 export const callsSupported = () => typeof window !== 'undefined' && !!window.RTCPeerConnection && !!navigator.mediaDevices?.getUserMedia;
-export const AUDIO: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+/** Voice processing on (echo cancellation is the one that matters most) and mono: a phone mic is mono, and the echo
+ *  canceller works best on a single channel. `ideal` so an odd device never fails the whole call over a constraint. */
+export const AUDIO: MediaTrackConstraints = { echoCancellation: { ideal: true }, noiseSuppression: { ideal: true }, autoGainControl: { ideal: true }, channelCount: { ideal: 1 } };
+
+/** After the mic opens: tell the browser it's speech, make sure echo cancellation / noise suppression really are on
+ *  (some Android builds hand back a track with them off), and report what we got so ?calldebug=1 can show it. */
+export async function tuneMic(stream: MediaStream): Promise<string> {
+  const t = stream.getAudioTracks()[0];
+  if (!t) return 'no microphone';
+  try { (t as MediaStreamTrack & { contentHint?: string }).contentHint = 'speech'; } catch { /* not supported */ }
+  const get = () => t.getSettings() as MediaTrackSettings & { echoCancellation?: boolean; noiseSuppression?: boolean; autoGainControl?: boolean; channelCount?: number };
+  const s0 = get();
+  const fix: MediaTrackConstraints = {};
+  if (s0.echoCancellation === false) fix.echoCancellation = true;
+  if (s0.noiseSuppression === false) fix.noiseSuppression = true;
+  if (s0.autoGainControl === false) fix.autoGainControl = true;
+  if (Object.keys(fix).length) { try { await t.applyConstraints({ ...AUDIO, ...fix }); } catch { /* keep what we have */ } }
+  return describeMic(stream);
+}
+export function describeMic(stream: MediaStream | null | undefined): string {
+  const t = stream?.getAudioTracks()[0]; if (!t) return 'none';
+  const s = t.getSettings() as MediaTrackSettings & { echoCancellation?: boolean; noiseSuppression?: boolean; autoGainControl?: boolean; channelCount?: number };
+  const f = (v: boolean | undefined) => (v === undefined ? '?' : v ? 'on' : 'OFF');
+  return `echo-cancel ${f(s.echoCancellation)} · noise ${f(s.noiseSuppression)} · auto-gain ${f(s.autoGainControl)} · ${s.channelCount ?? '?'}ch`;
+}
 const VIDEO = (facing: 'user' | 'environment'): MediaTrackConstraints => ({ facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } });
 
 export class MediaError extends Error { kind: MediaErr; video: boolean; constructor(kind: MediaErr, video: boolean, msg: string) { super(msg); this.kind = kind; this.video = video; } }
@@ -11,13 +36,16 @@ const wrap = (e: unknown, video: boolean) => new MediaError(mediaErrorKind((e as
 export async function getCallMedia(video: boolean, facing: 'user' | 'environment' = 'user'): Promise<MediaStream> {
   if (!window.isSecureContext) throw new MediaError('insecure', video, 'insecure context');
   if (!callsSupported()) throw new MediaError('unsupported', video, 'no getUserMedia');
-  try { return await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: video ? VIDEO(facing) : false }); }
+  let s: MediaStream;
+  try { s = await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: video ? VIDEO(facing) : false }); }
   catch (e) {
     if ((e as DOMException)?.name === 'OverconstrainedError' && video) {
-      try { return await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: true }); } catch (e2) { throw wrap(e2, video); }
-    }
-    throw wrap(e, video);
+      try { s = await navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: true }); } catch (e2) { throw wrap(e2, video); }
+    } else throw wrap(e, video);
   }
+  const mic = await tuneMic(s).catch(() => '?');
+  callLog(`mic: ${mic}`);
+  return s;
 }
 export async function getCamera(facing: 'user' | 'environment'): Promise<MediaStreamTrack> {
   try { const s = await navigator.mediaDevices.getUserMedia({ video: VIDEO(facing) }); return s.getVideoTracks()[0]; }

@@ -25,6 +25,10 @@ export const playbackVersion = () => version;
 export function onPlayback(f: () => void) { subs.add(f); return () => { subs.delete(f); }; }
 export const remoteHandles = () => [...handles];
 export const anyBlocked = () => [...handles].some((h) => h.state === 'blocked');
+/** Remote audio elements that are producing sound right now. For N people on the call this must be exactly N: two elements
+ *  playing the same person double the sound (an echo-like "phasing"). Shown in ?calldebug=1 and checked by the tests. */
+export const playingAudioCount = () => [...handles].filter((h) => h.kind === 'audio' && h.el.srcObject && !h.el.paused && !h.el.muted).length;
+export const audioHandleCount = () => [...handles].filter((h) => h.kind === 'audio' && h.el.srcObject).length;
 /** Must run inside a tap/click handler: play() is called synchronously, which is what iOS needs. */
 export function resumeAllRemote() { for (const h of handles) h.resume(); }
 
@@ -39,7 +43,7 @@ function hookGlobal() {
   document.addEventListener('click', gesture, { capture: true });
 }
 
-interface Impl extends RemoteHandle { kick(why: string): void }
+interface Impl extends RemoteHandle { kick(why: string): void; release(): void }
 
 export function attachRemote(el: HTMLMediaElement, kind: 'audio' | 'video', label: string = kind): RemoteHandle {
   hookGlobal();
@@ -96,6 +100,12 @@ export function attachRemote(el: HTMLMediaElement, kind: 'audio' | 'video', labe
         for (const t of tracks) t.removeEventListener('unmute', onUnmute);
         tracks = next; key = k;
         for (const t of tracks) t.addEventListener('unmute', onUnmute);
+        // exactly one element may output a person's voice: if another audio element already has one of these tracks, it lets go
+        if (kind === 'audio') for (const o of handles) {
+          if (o === h || o.kind !== 'audio' || !o.el.srcObject) continue;
+          const mine = new Set(tracks.map((x) => x.id));
+          if ((o.el.srcObject as MediaStream).getAudioTracks().some((x) => mine.has(x.id))) { callLog(`${label} audio: another element had this voice — released it`); (o as Impl).release(); }
+        }
         el.srcObject = tracks.length ? new MediaStream(tracks) : null;
         callLog(`${label} ${kind}: attached ${tracks.map((t) => `${t.kind}:${t.readyState}${t.muted ? ':muted' : ''}`).join(' ') || 'nothing'}`);
         if (!tracks.length) set('idle');
@@ -108,6 +118,7 @@ export function attachRemote(el: HTMLMediaElement, kind: 'audio' | 'video', labe
       try { void el.play().then(() => { pausedTicks = 0; set('playing'); }).catch((e: DOMException) => set(e?.name === 'NotAllowedError' ? 'blocked' : 'error', e?.name)); } catch { /* ignore */ }
     },
     kick: tryPlay,
+    release() { for (const x of tracks) x.removeEventListener('unmute', onUnmute); tracks = []; key = ''; try { el.pause(); } catch { /* ignore */ } el.srcObject = null; set('idle'); },
     dispose() {
       disposed = true; window.clearInterval(watchdog);
       for (const [n, f] of evs) el.removeEventListener(n, f);

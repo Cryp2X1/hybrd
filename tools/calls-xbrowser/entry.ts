@@ -2,7 +2,9 @@
 // (WebKit = "iPhone", Chrome = "Android"), signaling over a tiny HTTP relay served by the test script.
 import { CallEngine } from '../../src/lib/callEngine';
 import type { SignalTransport } from '../../src/lib/callEngine';
-import { attachRemote } from '../../src/lib/callPlayback';
+import { attachRemote, audioHandleCount, playingAudioCount } from '../../src/lib/callPlayback';
+import { AUDIO, describeMic, tuneMic } from '../../src/lib/callMedia';
+import { opusFmtp } from '../../src/lib/callSdp';
 import { MAX_CALL_PEOPLE, type Signal } from '../../src/lib/calls';
 
 function httpTransport(me: string): SignalTransport {
@@ -25,4 +27,4 @@ function httpTransport(me: string): SignalTransport {
     close: () => { closed = true; cbs.clear(); },
   };
 }
-(window as unknown as Record<string, unknown>).H = { CallEngine, httpTransport, MAX_CALL_PEOPLE, attachRemote };
+(window as unknown as Record<string, unknown>).H = { CallEngine, httpTransport, MAX_CALL_PEOPLE, attachRemote, AUDIO, describeMic, tuneMic, opusFmtp, audioHandleCount, playingAudioCount };

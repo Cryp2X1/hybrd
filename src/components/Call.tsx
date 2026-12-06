@@ -12,7 +12,8 @@ import { useCalls, type ActiveCall } from '../lib/callStore';
 import { useMessages } from '../lib/messagesStore';
 import { avatarHue, callLine, callSeconds, endedText, formatDuration, historyFilter, QUALITY_TEXT, snapCorner, tileLayout, type CallHistoryItem, type CallKind, type CallLog, type Quality } from '../lib/calls';
 import type { PeerView } from '../lib/callEngine';
-import { anyBlocked, attachRemote, onPlayback, playbackVersion, remoteHandles, resumeAllRemote, type RemoteHandle } from '../lib/callPlayback';
+import { anyBlocked, attachRemote, audioHandleCount, onPlayback, playbackVersion, playingAudioCount, remoteHandles, resumeAllRemote, type RemoteHandle } from '../lib/callPlayback';
+import { describeMic } from '../lib/callMedia';
 import { callDebugOn, callLogLines, onCallLog } from '../lib/callDiag';
 import type { ConvView } from '../lib/messagesApi';
 import type { PublicProfile } from '../lib/social';
@@ -34,7 +35,8 @@ const worst = (peers: PeerView[]): Quality => {
 /** My own camera (always muted: no echo). */
 function StreamVideo({ stream, track, mirror, className, label }: { stream?: MediaStream | null; track?: MediaStreamTrack | null; mirror?: boolean; className?: string; label?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const src = useMemo(() => (track ? new MediaStream([track]) : stream || null), [stream, track]);
+  // video tracks only, always: my own microphone must never reach a playing element (that would be my own voice back)
+  const src = useMemo(() => (track ? new MediaStream([track]) : stream && stream.getVideoTracks().length ? new MediaStream(stream.getVideoTracks()) : null), [stream, track]);
   useEffect(() => {
     const v = ref.current; if (!v) return;
     v.muted = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
@@ -100,6 +102,7 @@ function CallDebugPanel({ c }: { c: ActiveCall }) {
             </div>
           );
         })}
+        <div className="call-debug-row" data-testid="call-debug-audio">my mic: {describeMic(c.local)} · voices playing: {playingAudioCount()} of {audioHandleCount()} audio element{audioHandleCount() === 1 ? '' : 's'} for {c.peers.length} {c.peers.length === 1 ? 'person' : 'people'}{playingAudioCount() > c.peers.length ? ' · DUPLICATE!' : ''}</div>
         {els.map((h, i) => <div key={i} className="call-debug-row">{h.kind} element: {h.state} · paused {String(h.el.paused)} · ready {h.el.readyState} · t {h.el.currentTime.toFixed(1)}s{h.kind === 'video' ? ` · ${(h.el as HTMLVideoElement).videoWidth}×${(h.el as HTMLVideoElement).videoHeight}` : ''} · muted {String(h.el.muted)}</div>)}
         <pre className="call-debug-log">{callLogLines().slice(-14).join('\n')}</pre>
       </>}
@@ -186,6 +189,21 @@ function InfoSheet({ c, onClose, onReport }: { c: ActiveCall; onClose: () => voi
     </Sheet>
   );
 }
+/** One calm line, once per tab: two phones in the same room (or a speakerphone next to the mic) always feed back. */
+const ECHO_TIP_KEY = 'hybrd:echo-tip';
+function EchoTip({ show }: { show: boolean }) {
+  const [gone, setGone] = useState(() => { try { return sessionStorage.getItem(ECHO_TIP_KEY) === '1'; } catch { return false; } });
+  const hide = () => { setGone(true); try { sessionStorage.setItem(ECHO_TIP_KEY, '1'); } catch { /* ignore */ } };
+  useEffect(() => { if (!show || gone) return; const t = window.setTimeout(hide, 14000); return () => window.clearTimeout(t); }, [show, gone]);
+  if (!show || gone) return null;
+  return (
+    <div className="call-echo-tip" role="status" data-testid="call-echo-tip">
+      <Icon name="volume" size={16} />
+      <span>Hearing an echo? Use headphones, or move to a different room — two phones close together feed back.</span>
+      <button className="call-icon" onClick={(e) => { e.stopPropagation(); hide(); }} aria-label="Dismiss tip"><Icon name="x" size={14} /></button>
+    </div>
+  );
+}
 function CallScreen({ c }: { c: ActiveCall }) {
   const calls = useCalls();
   const nav = useNavigate();
@@ -209,7 +227,6 @@ function CallScreen({ c }: { c: ActiveCall }) {
   const layout = tileLayout(connected.length);
   return (
     <div className={`call-screen ${videoMode ? 'video' : 'voice'} ${chrome ? '' : 'bare'} ${phase}`} role="dialog" aria-modal="true" aria-label={`Call with ${titleOf(c)}`} data-testid="call-screen" data-phase={phase} data-mode={videoMode ? 'video' : 'voice'}>
-      {c.peers.map((p) => <PeerAudio key={p.id} stream={p.stream} sinkId={c.sinkId} who={profileOf(c, p.id)?.displayName.split(' ')[0] || 'peer'} />)}
       {/* background: my camera while ringing a video call; the remote tiles once connected */}
       {videoMode && !showTiles && c.cam && c.local && <StreamVideo track={c.local.getVideoTracks()[0]} mirror={c.facing === 'user'} className="call-bg-v" />}
       {!videoMode || !c.cam ? <div className="call-bg" style={{ ['--hue' as string]: String(avatarHue(c.conv?.others[0]?.profile.avatarUrl)) }} /> : null}
@@ -230,6 +247,7 @@ function CallScreen({ c }: { c: ActiveCall }) {
       </header>
       {calls.backend?.kind === 'demo' && <div className="call-sample" data-testid="call-sample">SAMPLE · simulated call, nothing is sent</div>}
       {live && <PlaybackGate />}
+      <EchoTip show={phase === 'active'} />
       {callDebugOn() && <CallDebugPanel c={c} />}
       {!showTiles && (
         <div className="call-hero">
@@ -296,7 +314,6 @@ function CallBar({ c }: { c: ActiveCall }) {
   const now = useNow(c.state.phase === 'active');
   return (
     <div className={`call-bar ${c.state.phase}`} role="region" aria-label="Ongoing call" data-testid="call-bar">
-      {c.peers.map((p) => <PeerAudio key={p.id} stream={p.stream} sinkId={c.sinkId} who={profileOf(c, p.id)?.displayName.split(' ')[0] || 'peer'} />)}
       <PlaybackGate compact />
       <button className="call-bar-main" onClick={() => calls.setMinimized(false)} data-testid="call-bar-open">
         <Icon name={c.cam ? 'video' : 'call'} size={16} />
@@ -358,7 +375,10 @@ export function CallLayer() {
   // stop the page behind a full-screen call from scrolling
   const full = !!call && (call.state.phase === 'incoming' || !call.minimized);
   useEffect(() => { document.body.classList.toggle('in-call', full); return () => document.body.classList.remove('in-call'); }, [full]);
-  return createPortal(<>{body}<ExplainSheet /><HelpSheet /></>, document.body);
+  // The ONLY place remote voices are played: one <audio> per person, mounted here so it keeps playing, untouched, when the
+  // call screen is minimized to the bar and back (it used to be re-created each time). Video elements are always muted.
+  const voices = call && call.state.phase !== 'incoming' ? call.peers.map((p) => <PeerAudio key={p.id} stream={p.stream} sinkId={call.sinkId} who={profileOf(call, p.id)?.displayName.split(' ')[0] || 'peer'} />) : null;
+  return createPortal(<>{voices}{body}<ExplainSheet /><HelpSheet /></>, document.body);
 }
 
 // ---------- chat header buttons ----------

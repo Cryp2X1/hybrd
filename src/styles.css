@@ -2548,6 +2548,10 @@ body.in-call { overflow: hidden; }
 .call-resume.compact { position: static; transform: none; padding: 6px 10px; gap: 8px; border-radius: 12px; box-shadow: none; animation: none; }
 .call-resume.compact b { font-size: 12.5px; }
 .call-resume.compact .call-resume-i { width: 26px; height: 26px; }
+.call-echo-tip { position: absolute; left: 50%; top: calc(var(--sat) + 100px); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; width: min(360px, calc(100vw - 24px)); padding: 9px 8px 9px 12px; border-radius: 14px; background: rgba(12,12,12,.78); color: #fff; font-size: 12.5px; line-height: 1.35; border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); animation: callIn .2s ease-out; }
+.call-echo-tip > svg { flex: none; color: var(--y); }
+.call-echo-tip .call-icon { width: 28px; height: 28px; flex: none; }
+.call-echo-tip > span { flex: 1; min-width: 0; }
 .call-debug { position: absolute; left: 8px; right: 8px; top: calc(var(--sat) + 64px); z-index: 7; max-height: 46vh; overflow: auto; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.78); color: #b8ffb8; font: 10.5px/1.45 'JetBrains Mono', ui-monospace, Menlo, monospace; -webkit-user-select: text; user-select: text; }
 .call-debug.min { right: auto; }
 .call-debug-h { all: unset; cursor: pointer; font-weight: 700; color: #fff; letter-spacing: .06em; }

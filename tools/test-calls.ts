@@ -17,6 +17,7 @@ import { DemoBackend, type DemoState } from '../src/lib/socialDemo.ts';
 import { DemoDm, DM_ME, type DmDemoState } from '../src/lib/messagesDemo.ts';
 import { DemoCalls, SAMPLE_PICKUP, type DemoMediaLike } from '../src/lib/callsDemo.ts';
 import type { CallEvent } from '../src/lib/callsApi.ts';
+import { OPUS_MAX_AVG_BITRATE, opusFmtp, tuneOpus } from '../src/lib/callSdp.ts';
 import { FEATURES, can } from '../src/lib/entitlements.ts';
 import { coturnCredential, handle } from '../supabase/functions/turn-credentials/index.ts';
 
@@ -241,6 +242,25 @@ check('server errors → friendly text', friendlyCallError({ message: 'call_requ
   check('demo: missed badge', missedSince(h, DM_ME, 0) >= 2);
   await calls.hide(h[0].id);
   check('demo: remove from history', !(await calls.history()).some((x) => x.id === h[0].id));
+
+  // ---------- Opus speech tuning (echo / bad audio hardening) ----------
+  {
+    const chrome = ['v=0', 'm=audio 9 UDP/TLS/RTP/SAVPF 111 63 9', 'a=rtpmap:111 opus/48000/2', 'a=fmtp:111 minptime=10;useinbandfec=1', 'a=rtpmap:63 red/48000/2', 'a=fmtp:63 111/111', 'a=rtpmap:9 G722/8000', 'm=video 9 UDP/TLS/RTP/SAVPF 96', 'a=rtpmap:96 VP8/90000', 'a=fmtp:96 x=1', ''].join('\r\n');
+    const out = tuneOpus(chrome);
+    const f = opusFmtp(out);
+    check('tuneOpus: one Opus fmtp, FEC + mono + bitrate cap', f.length === 1 && /useinbandfec=1/.test(f[0]) && /stereo=0/.test(f[0]) && /sprop-stereo=0/.test(f[0]) && new RegExp(`maxaveragebitrate=${OPUS_MAX_AVG_BITRATE}`).test(f[0]), f);
+    check('tuneOpus: keeps minptime and does not enable DTX', /minptime=10/.test(f[0]) && !/usedtx/.test(f[0]), f);
+    check('tuneOpus: leaves RED, G722 and the video section alone', out.includes('a=fmtp:63 111/111') && out.includes('a=fmtp:96 x=1') && out.includes('a=rtpmap:9 G722/8000'));
+    check('tuneOpus: keeps CRLF line endings', !/[^\r]\n/.test(out));
+    check('tuneOpus: idempotent', tuneOpus(out) === out);
+    const bare = ['v=0', 'm=audio 9 UDP/TLS/RTP/SAVPF 109', 'a=rtpmap:109 opus/48000/2', 'a=sendrecv', ''].join('\n');
+    const b = tuneOpus(bare);
+    check('tuneOpus: adds an fmtp line when there is none (Safari-style)', opusFmtp(b).length === 1 && /useinbandfec=1/.test(opusFmtp(b)[0]) && b.indexOf('a=fmtp:109') === b.indexOf('a=rtpmap:109') + 'a=rtpmap:109 opus/48000/2\n'.length, b);
+    check('tuneOpus: replaces conflicting stereo / FEC-off values', opusFmtp(tuneOpus(chrome.replace('useinbandfec=1', 'useinbandfec=0;stereo=1;maxaveragebitrate=510000'))).every((x) => /useinbandfec=1/.test(x) && /stereo=0/.test(x) && !/stereo=1/.test(x) && /maxaveragebitrate=32000/.test(x) && !/510000/.test(x)));
+    const noOpus = 'v=0\r\nm=audio 9 RTP/AVP 0\r\na=rtpmap:0 PCMU/8000\r\n';
+    check('tuneOpus: no Opus → unchanged', tuneOpus(noOpus) === noOpus);
+    check('tuneOpus: empty → unchanged', tuneOpus('') === '');
+  }
 
   console.log(failed ? `\n${failed} FAILED, ${passed} passed` : `\nALL ${passed} CALLS CHECKS PASSED`);
   process.exit(failed ? 1 : 0);

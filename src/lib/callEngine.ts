@@ -13,6 +13,7 @@
 //   Screen app) the remote tracks then stayed `muted` forever although packets arrived, so the iPhone user neither
 //   heard nor saw the other person while the Android side worked. tools/test-calls-xbrowser.mjs reproduces it.
 // - Later collisions (ICE restarts) still use perfect negotiation, with an explicit rollback.
+import { tuneOpus } from './callSdp';
 import { isPolite, lossBetween, parseSignal, qualityOf, RECONNECT_GRACE_MS, videoBitrateFor, type MediaFlags, type Quality, type QualitySample, type RTCIceServerLike, type Signal } from './calls';
 
 export interface SignalTransport {
@@ -142,7 +143,7 @@ export class CallEngine {
         await p.pc.setRemoteDescription(desc);
         for (const c of p.pendingIce.splice(0)) await p.pc.addIceCandidate(c).catch(() => undefined);
         if (desc.type === 'offer') {
-          await p.pc.setLocalDescription();
+          await this.setLocalTuned(p.pc, 'answer');
           this.send({ t: 'answer', to: p.id, sdp: p.pc.localDescription!.sdp });
         }
       } else if (m.t === 'ice') {
@@ -161,7 +162,15 @@ export class CallEngine {
     const p: Peer = { id, sid, pc, stream: new MediaStream(), polite: isPolite(this.o.me, id), makingOffer: false, ignoreOffer: false, pendingIce: [], conn: 'connecting', mic: true, cam: false, quality: 'unknown', sample: null, relayed: false, lastLoss: null, downSince: 0, restarts: 0, negotiated: false, offers: 0, rollbacks: 0, firstOfferTimer: 0, diag };
     this.peers.set(id, p);
     const a = this.o.local.getAudioTracks()[0];
-    if (a) p.audio = pc.addTrack(a, this.o.local);
+    if (a) {
+      p.audio = pc.addTrack(a, this.o.local);
+      // Opus first (it already is in Chrome and Safari; this makes sure of it) — it's the codec with voice echo/loss handling
+      try {
+        const tr = pc.getTransceivers().find((x) => x.sender === p.audio);
+        const caps = (typeof RTCRtpSender !== 'undefined' && RTCRtpSender.getCapabilities?.('audio')?.codecs) || [];
+        if (tr?.setCodecPreferences && caps.length) tr.setCodecPreferences([...caps.filter((c) => /opus/i.test(c.mimeType)), ...caps.filter((c) => !/opus/i.test(c.mimeType))]);
+      } catch { /* not supported everywhere */ }
+    }
     const v = this.videoTrack || (this.blank ||= blankVideoTrack());
     if (v) p.video = pc.addTrack(v, this.o.local);
     else p.video = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
@@ -189,7 +198,7 @@ export class CallEngine {
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
       this.o.log?.('connection', s);
-      if (s === 'connected') { p.conn = 'connected'; p.downSince = 0; void this.tuneBitrate(); }
+      if (s === 'connected') { p.conn = 'connected'; p.downSince = 0; void this.tuneBitrate(); void this.tuneAudio(p); }
       else if (s === 'disconnected') { if (p.conn === 'connected') { p.conn = 'reconnecting'; p.downSince = Date.now(); } }
       else if (s === 'failed') { p.conn = 'reconnecting'; p.downSince ||= Date.now(); this.restart(p); }
       else if (s === 'closed') p.conn = 'closed';
@@ -197,6 +206,22 @@ export class CallEngine {
     };
     this.emit();
     return p;
+  }
+  /** setLocalDescription() with the Opus speech settings applied (see callSdp.ts). Only when the connection is in the
+   *  plain state for it; anything unusual (a collision in flight, a browser that refuses the edited text) falls back to
+   *  the browser's own description, which is exactly what the app did before. */
+  private async setLocalTuned(pc: RTCPeerConnection, kind: 'offer' | 'answer') {
+    const ok = kind === 'offer' ? pc.signalingState === 'stable' : pc.signalingState === 'have-remote-offer';
+    if (ok) {
+      try {
+        const d = kind === 'offer' ? await pc.createOffer() : await pc.createAnswer();
+        if (d.sdp) {
+          const sdp = tuneOpus(d.sdp);
+          if ((kind === 'offer' ? pc.signalingState === 'stable' : pc.signalingState === 'have-remote-offer')) { await pc.setLocalDescription({ type: d.type, sdp }); return; }
+        }
+      } catch (e) { this.o.log?.('tuned description failed, using the default', e); }
+    }
+    await pc.setLocalDescription();
   }
   private async offer(p: Peer, force = false) {
     const pc = p.pc;
@@ -206,7 +231,7 @@ export class CallEngine {
     if (pc.signalingState !== 'stable' && !force) { this.o.log?.('negotiation needed while', pc.signalingState, '— later'); return; }
     try {
       p.makingOffer = true;
-      await pc.setLocalDescription();
+      await this.setLocalTuned(pc, 'offer');
       if (pc.localDescription?.type !== 'offer') return;
       p.offers++;
       this.send({ t: 'offer', to: p.id, sdp: pc.localDescription.sdp, state: this.flags });
@@ -272,6 +297,17 @@ export class CallEngine {
     this.send({ t: 'state', state: this.flags });
     void this.tuneBitrate();
     this.emit();
+  }
+  /** Voice is the last thing to sacrifice: ask the browser to treat the audio sender as high priority, mono-speech sized. */
+  private async tuneAudio(p: Peer) {
+    const s = p.audio; if (!s) return;
+    try {
+      const prm = s.getParameters();
+      if (!prm.encodings || !prm.encodings.length) return;
+      const e = prm.encodings[0] as RTCRtpEncodingParameters & { networkPriority?: string };
+      e.priority = 'high'; e.networkPriority = 'high';
+      await s.setParameters(prm);
+    } catch { /* not supported everywhere */ }
   }
   private async tuneBitrate() {
     const n = this.peers.size; const max = videoBitrateFor(n);

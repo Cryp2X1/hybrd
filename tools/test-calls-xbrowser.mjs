@@ -74,7 +74,8 @@ const WORLD = ({ me, ice, mode, relay }) => {
   window.W = {
     me, views: [], els: {},
     async start() {
-      const local = await navigator.mediaDevices.getUserMedia({ audio: true, video: { width: 320, height: 240 } });
+      const local = await navigator.mediaDevices.getUserMedia({ audio: H.AUDIO, video: { width: 320, height: 240 } });
+      this.mic = await H.tuneMic(local);
       this.local = local;
       this.e = new H.CallEngine({ callId: 'xb-call', me, transport: H.httpTransport(me), iceServers: ice, relayOnly: relay, local, maxPeople: H.MAX_CALL_PEOPLE,
         onUpdate: (v) => { this.views = v; this.render(v); }, statsMs: 1000, log: (...a) => console.log('[engine]', ...a.map(String)) });
@@ -111,12 +112,29 @@ const WORLD = ({ me, ice, mode, relay }) => {
         });
       }
       const els = this.els[p.id] || {};
+      // ---- audio quality facts (echo / doubled sound) ----
+      const ps = this.e.peers.get(p.id);
+      const senders = pc ? pc.getSenders().map((s) => s.track?.kind || 'none') : [];
+      const audioTransceivers = pc ? pc.getTransceivers().filter((x) => x.receiver.track.kind === 'audio').length : 0;
+      let prio = null;
+      try { const prm = ps?.audio?.getParameters(); prio = prm?.encodings?.[0] ? { priority: prm.encodings[0].priority, networkPriority: prm.encodings[0].networkPriority } : null; } catch { /* */ }
+      const allAudioEls = [...document.querySelectorAll('audio')];
+      const audio = {
+        mic: this.mic, micSettings: this.local.getAudioTracks()[0].getSettings(), contentHint: this.local.getAudioTracks()[0].contentHint,
+        localFmtp: H.opusFmtp(pc?.localDescription?.sdp || ''), remoteFmtp: H.opusFmtp(pc?.remoteDescription?.sdp || ''),
+        firstCodec: (pc?.localDescription?.sdp.match(/^m=audio .*$/m) || [''])[0].split(' ').slice(3, 4)[0],
+        senders, audioTransceivers, prio,
+        audioElements: allAudioEls.length, audioPlaying: H.playingAudioCount(), audioHandles: H.audioHandleCount(),
+        localAudioOnAnyElement: [...document.querySelectorAll('audio,video')].some((m) => m.srcObject && m.srcObject.getAudioTracks().some((t) => this.local.getAudioTracks().includes(t)) && !m.muted),
+        videoElsMuted: [...document.querySelectorAll('video')].filter((m) => m.srcObject).every((m) => m.muted || m.srcObject.getAudioTracks().length === 0),
+      };
       const el = (m) => m ? { paused: m.paused, readyState: m.readyState, t: Math.round(m.currentTime * 10) / 10, w: m.videoWidth, tracks: m.srcObject ? m.srcObject.getTracks().map((t) => `${t.kind}:${t.readyState}${t.muted ? ':muted' : ''}`) : [] } : null;
       return {
         conn: p.conn, pc: pc?.connectionState, ice: pc?.iceConnectionState, pair, cam: p.cam,
         stream: p.stream.getTracks().map((t) => `${t.kind}:${t.readyState}${t.muted ? ':muted' : ''}`),
         transceivers: pc?.getTransceivers().map((t) => `${t.mid}:${t.currentDirection}:${t.receiver.track.kind}`),
         inb, audioEl: el(els.a), videoEl: el(els.v), aErr: els.aErr, vErr: els.vErr,
+        audio,
         sdpLen: pc?.localDescription?.sdp.length, remoteSdpLen: pc?.remoteDescription?.sdp.length,
       };
     },
@@ -170,6 +188,21 @@ async function scenario(label, iosId, androidId) {
   check(`${label}: iOS remote tracks are live and NOT muted (WebKit rollback bug)`, ri.stream?.includes('audio:live') && ri.stream?.includes('video:live'), ri.stream);
   check(`${label}: iOS remote <audio> is playing (readyState ≥ 2)`, ri.audioEl && !ri.audioEl.paused && ri.audioEl.readyState >= 2 && ri.audioEl.tracks.some((t) => t.startsWith('audio')), ri.audioEl);
   check(`${label}: Android remote <audio> is playing (readyState ≥ 2)`, ra.audioEl && !ra.audioEl.paused && ra.audioEl.readyState >= 2, ra.audioEl);
+  // ---- echo / audio quality ----
+  for (const [side, r] of [['iOS', ri], ['Android', ra]]) {
+    const a = r.audio;
+    console.log(`--- ${label} ${side} audio facts:`, JSON.stringify(a));
+    check(`${label}: ${side} mic opened with echo cancellation + noise suppression + auto gain ON (or the browser can't report it)`, ['echoCancellation', 'noiseSuppression', 'autoGainControl'].every((k) => a.micSettings[k] !== false), a.micSettings);
+    check(`${label}: ${side} mic is mono`, a.micSettings.channelCount === undefined || a.micSettings.channelCount === 1, a.micSettings);
+    check(`${label}: ${side} mic hinted as speech`, a.contentHint === 'speech' || a.contentHint === undefined, a.contentHint);
+    check(`${label}: ${side} our Opus description: FEC on, mono, bitrate capped`, a.localFmtp.length > 0 && a.localFmtp.every((f) => /useinbandfec=1/.test(f) && /stereo=0/.test(f) && /maxaveragebitrate=32000/.test(f) && !/usedtx=1/.test(f)), a.localFmtp);
+    check(`${label}: ${side} accepted the other side's tuned Opus description`, a.remoteFmtp.length > 0 && a.remoteFmtp.every((f) => /useinbandfec=1/.test(f) && /maxaveragebitrate=32000/.test(f)), a.remoteFmtp);
+    check(`${label}: ${side} exactly one audio sender and one audio receiver (nothing added twice)`, a.senders.filter((k) => k === 'audio').length === 1 && a.audioTransceivers === 1, { senders: a.senders, audioTransceivers: a.audioTransceivers });
+    check(`${label}: ${side} exactly ONE remote audio element playing for the one person on the call`, a.audioPlaying === 1 && a.audioHandles === 1 && a.audioElements === 1, { playing: a.audioPlaying, handles: a.audioHandles, elements: a.audioElements });
+    check(`${label}: ${side} my own microphone is not played on any unmuted element`, !a.localAudioOnAnyElement, a);
+    check(`${label}: ${side} every <video> with a stream is muted or carries no audio`, a.videoElsMuted, a);
+    if (a.prio) check(`${label}: ${side} audio sender priority high`, a.prio.priority === 'high' || a.prio.priority === undefined, a.prio);
+  }
   const iosVideoOk = await ios.evaluate(() => W.canRenderVideo());
   const andVideoOk = await and.evaluate(() => W.canRenderVideo());
   const videoCheck = (side, r, canRender) => {
@@ -189,6 +222,9 @@ async function scenario(label, iosId, androidId) {
     // (WebKit restarts its inbound counters after an ICE restart, so compare two samples 2 s apart)
     check(`${label} glare: iOS keeps receiving audio + video`, gi.inb.audio - g0.inb.audio > 40 && gi.inb.video - g0.inb.video > 20 && gi.inb.frames > g0.inb.frames, { t0: g0.inb, t2s: gi.inb });
     check(`${label} glare: iOS remote <audio> still playing`, gi.audioEl && !gi.audioEl.paused && gi.audioEl.readyState >= 2, gi.audioEl);
+    check(`${label} glare: still exactly one audio sender/receiver and one playing audio element (iOS)`, gi.audio.senders.filter((k) => k === 'audio').length === 1 && gi.audio.audioTransceivers === 1 && gi.audio.audioPlaying === 1, gi.audio);
+    check(`${label} glare: still exactly one audio sender/receiver and one playing audio element (Android)`, ga.audio.senders.filter((k) => k === 'audio').length === 1 && ga.audio.audioTransceivers === 1 && ga.audio.audioPlaying === 1, ga.audio);
+    check(`${label} glare: re-negotiated Opus description still tuned (iOS)`, gi.audio.localFmtp.every((f) => /useinbandfec=1/.test(f)), gi.audio.localFmtp);
   }
   await ios.evaluate(() => W.stop()); await and.evaluate(() => W.stop());
   await ios.context().close(); await and.context().close();
