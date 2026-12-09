@@ -2473,6 +2473,21 @@ body.in-call { overflow: hidden; }
 /* Full-screen signed-out auth gate — no sidebar, topbar, bottom nav, or profile */
 .auth-gate { min-height: 100dvh; display: grid; place-items: center; padding: calc(var(--sat, 0px) + 24px) 20px calc(var(--sab, 0px) + 24px);
   background: radial-gradient(90% 60% at 100% 0%, rgba(var(--yrgb), .10), transparent 60%), radial-gradient(70% 50% at 0% 100%, rgba(var(--yrgb), .06), transparent 60%), var(--bg); }
+/* Looping clip behind the signed-out screens (Build 2026.12.09-authbg). Poster first, clip fades in once it is really playing. */
+.auth-gate { position: relative; isolation: isolate; overflow: hidden; }
+.auth-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: rgb(5, 8, 12) center / cover no-repeat; overflow: hidden; }
+.auth-bg-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: 0; transition: opacity .8s ease; background: transparent; }
+.auth-bg.is-playing .auth-bg-video { opacity: 1; }
+/* Always dark, so the same overlay keeps the card and logo readable in light and dark themes. */
+.auth-bg-shade { position: absolute; inset: 0;
+  background: radial-gradient(120% 80% at 50% 45%, rgba(5, 8, 12, .08), rgba(5, 8, 12, .50) 100%), linear-gradient(180deg, rgba(5, 8, 12, .38) 0%, rgba(5, 8, 12, .12) 40%, rgba(5, 8, 12, .62) 100%); }
+.auth-gate-card { position: relative; z-index: 1; }
+/* A touch of see-through so the clip reads behind the card; still opaque enough that the form text stays crisp in both themes. */
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .auth-gate-card { background: color-mix(in srgb, var(--card) 80%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1); }
+}
+@media (prefers-reduced-motion: reduce) { .auth-bg-video { display: none; } }
+
 .auth-gate-card { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--line2); border-radius: 22px; padding: 28px 24px 22px; box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .45); }
 .auth-gate-brand { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 22px; }
 .auth-gate-brand .brand { font-size: 30px; }

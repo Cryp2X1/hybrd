@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { Page, Card, Banner, Brand } from '../components/ui';
 import { Clickwrap, LegalLinks } from '../components/Legal';
 import { BetaTag } from '../components/BetaGate';
+import AuthBackdrop from '../components/AuthBackdrop';
 import { useStore } from '../lib/store';
 import { accept, canProceed, LEGAL_VERSIONS, minAge } from '../lib/legal';
 
@@ -62,6 +63,7 @@ export default function Auth({ mode, layout = 'page' }: { mode: Mode; layout?: '
   if (layout === 'fullscreen') {
     return (
       <div className="auth-gate" data-testid="auth-gate">
+        <AuthBackdrop />
         <div className="auth-gate-card">
           <div className="auth-gate-brand">
             <Brand />
