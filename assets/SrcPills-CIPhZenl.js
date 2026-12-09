@@ -1,0 +1,1 @@
+import{n as e}from"./sources-C8hs3W71.js";import{t}from"./jsx-runtime-CfddYCzo.js";var n=t();function r({ids:t}){return(0,n.jsx)(`div`,{className:`tag-row`,style:{marginTop:10},children:t.map(t=>{let r=e(t);return r?(0,n.jsxs)(`a`,{className:`pill yellow`,href:r.url,target:`_blank`,rel:`noopener`,children:[r.cite.split(/[.,]/)[0],`…`]},t):null})})}export{r as t};

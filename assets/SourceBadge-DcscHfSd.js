@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-CfddYCzo.js";var t=e();function n({w:e}){return e.source===`file`?(0,t.jsxs)(`span`,{className:`src-badge`,children:[`Imported`,e.device?` · `+e.device:``]}):null}export{n as t};
