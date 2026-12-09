@@ -32,7 +32,7 @@ export function parseHrMeasurement(v: DataView) {
 function detectSupport(): HrState['support'] {
   if (typeof navigator === 'undefined') return { ok: false, reason: 'No browser.' };
   if ('bluetooth' in navigator) return { ok: true };
-  if (isIOS()) return { ok: false, reason: 'iPhone and iPad browsers (Safari, and Chrome/Edge on iOS, which use Safari’s engine) don’t support Web Bluetooth. Options: record with your watch and import the file, sync from Strava, or use a Web Bluetooth browser such as Bluefy.' };
+  if (isIOS()) return { ok: false, reason: 'iPhone and iPad browsers (Safari, and Chrome/Edge on iOS, which use Safari’s engine) don’t support Web Bluetooth. Options: record with your watch and import the file, or use a Web Bluetooth browser such as Bluefy.' };
   if (/Firefox\//.test(navigator.userAgent)) return { ok: false, reason: 'Firefox doesn’t support Web Bluetooth. Use Chrome or Edge (Android, Windows, macOS, ChromeOS).' };
   if (!window.isSecureContext) return { ok: false, reason: 'Bluetooth needs HTTPS.' };
   return { ok: false, reason: 'This browser doesn’t support Web Bluetooth. Use Chrome or Edge on Android, Windows, macOS or ChromeOS (on Linux it must be enabled in chrome://flags).' };

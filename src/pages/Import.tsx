@@ -118,10 +118,9 @@ export default function Import() {
           <li><b>Garmin Connect</b> (web): activity › ⚙ › Export Original (.fit) or Export to TCX/GPX.</li>
           <li><b>Coros</b> app: activity › ⋯ › Export (.fit / .tcx / .gpx). <b>Suunto</b> app: activity › ⋯ › Export (.fit / .gpx).</li>
           <li><b>Polar Flow</b> (web): training session › Export (.tcx / .gpx). <b>Wahoo</b> ELEMNT app: history › share › .fit.</li>
-          <li><b>Strava</b> (web): activity › ⋯ › Export Original / Export GPX — files you export yourself are yours to keep.</li>
           <li><b>Apple Watch / Health:</b> Apple doesn’t export workouts as files directly. Use an app such as HealthFit or RunGap to export .fit/.gpx, or Health › profile › Export All Health Data (the zip’s <i>workout-routes</i> folder has .gpx routes, without heart rate).</li>
         </ul>
-        <p className="muted small" style={{ margin: 0 }}>Duplicates are detected by the file itself and by start time (±3 min with a similar duration), including workouts you recorded in HYBRD or synced from Strava.</p>
+        <p className="muted small" style={{ margin: 0 }}>Duplicates are detected by the file itself and by start time (±3 min with a similar duration), including workouts you recorded in HYBRD.</p>
       </Card>
       <Link className="link" to="/settings/help#devices">Help: devices & imports →</Link>
     </Page>

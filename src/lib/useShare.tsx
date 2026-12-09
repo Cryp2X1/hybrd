@@ -9,7 +9,7 @@ import { appUrl } from './config';
 import { shareUrl } from './share';
 import type { GpsRoute, Workout } from './types';
 
-export type LinkState = 'ready' | 'needs-visibility' | 'needs-profile' | 'local' | 'demo' | 'signin' | 'strava';
+export type LinkState = 'ready' | 'needs-visibility' | 'needs-profile' | 'local' | 'demo' | 'signin';
 export function useActivityPublisher() {
   const { configured, user } = useAuth();
   const social = useSocial();
@@ -17,7 +17,6 @@ export function useActivityPublisher() {
   const live = configured && !!user && social.mode === 'live';
   const canPublish = live && !!social.me;
   const linkState = (w: Pick<Workout, 'visibility' | 'source'>): LinkState => {
-    if (w.source === 'strava') return 'strava';
     if (!configured) return social.mode === 'demo' ? 'demo' : 'local';
     if (!user) return 'signin';
     if (!social.me) return 'needs-profile';
@@ -25,7 +24,7 @@ export function useActivityPublisher() {
     return 'ready';
   };
   const publish = useCallback(async (w: Workout, route: GpsRoute | undefined, image?: Blob | null): Promise<string | null> => {
-    if (!canPublish || !user || w.source === 'strava') return null;
+    if (!canPublish || !user) return null;
     const sb = await getSupabase(); if (!sb) return null;
     const id = await publishActivity(sb, user.id, w, route, profile, image);
     if (id !== (w.shareId || null)) upsert<Workout>('workouts', { ...w, shareId: id || undefined, updatedAt: Date.now() });

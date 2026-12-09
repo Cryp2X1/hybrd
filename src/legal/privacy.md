@@ -51,7 +51,6 @@ Health-related data has its own page, the [Consumer Health Data Privacy Policy](
 
 **From third parties, only if you connect them:**
 
-- **Strava:** activities you choose to import. They stay on your device and are not uploaded to your HYBRD account.
 - **Spotify:** your playlists and playback controls. Tokens stay on your device.
 - **Food databases:** nutrition facts for foods you look up.
 
@@ -83,7 +82,7 @@ We share personal information only:
   - map tiles from OpenFreeMap and OpenStreetMap;
   - food lookups from Open Food Facts;
   - public STUN servers (for example Google STUN) to set up calls;
-  - Strava and Spotify if you connect them;
+  - Spotify if you connect it;
   - embedded Spotify players.
 
   Their own privacy policies apply.
@@ -189,7 +188,7 @@ HYBRD does **not** set advertising or analytics cookies. To work, the app stores
   - settings such as theme;
   - drafts and outgoing message queues;
   - demo data;
-  - connection tokens for Strava and Spotify, if you connect them;
+  - connection tokens for Spotify, if you connect it;
   - your last map position.
 - A **service worker** caches the app so it works offline.
 

@@ -37,7 +37,7 @@ export default function Me() {
             <RowLink to="/settings/safety" icon="shield" title="Safety" sub="Account status, reports, who can message you" />
             <RowLink to="/settings/units" icon="ruler" title="Units & display" sub={`${distUnit(p.units)} · ${wUnit(wu(p))}`} />
             <RowLink to="/settings/account" icon="lock" title="Account & security" sub={user ? 'Email, password, sync' : configured ? 'Sign in or create an account' : 'Local mode — how accounts turn on'} />
-            <RowLink to="/settings/devices" icon="watch" title="Devices & integrations" sub="Heart-rate strap · watch files · Strava · Spotify" />
+            <RowLink to="/settings/devices" icon="watch" title="Devices & integrations" sub="Heart-rate strap · watch files · Spotify" />
           </Card>
           <Card>
             <RowLink to="/me/gallery" icon="image" title="Gallery" sub="Progress photos & training videos · private" />

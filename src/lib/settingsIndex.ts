@@ -10,7 +10,7 @@ export const SECTIONS: SettingsSection[] = [
   { id: 'recording', title: 'Recording', icon: 'record', sub: 'Auto-pause, map style, GPS tips', group: 'activity' },
   { id: 'notifications', title: 'Sounds & voice cues', icon: 'volume', sub: 'Beeps, vibration, spoken splits, notifications', group: 'activity' },
   { id: 'goals', title: 'Goals & fuel', icon: 'target', sub: 'Step and calorie goals, macros, plans', group: 'activity' },
-  { id: 'devices', title: 'Devices & integrations', icon: 'watch', sub: 'Heart-rate strap, watch files, Strava, Spotify', group: 'connections' },
+  { id: 'devices', title: 'Devices & integrations', icon: 'watch', sub: 'Heart-rate strap, watch files, Spotify', group: 'connections' },
   { id: 'messages', title: 'Messages & calls', icon: 'chat', sub: 'Who can message or call you, read receipts, Do not disturb', group: 'connections' },
   { id: 'appearance', title: 'Appearance', icon: 'sun', sub: 'Light, Dark or follow your device', group: 'app' },
   { id: 'data', title: 'Data & storage', icon: 'data', sub: 'Export, import, sample data, delete everything', group: 'app' },
@@ -78,7 +78,6 @@ export const ITEMS: SettingsItem[] = [
   // devices
   { label: 'Bluetooth heart-rate strap', section: 'devices', keywords: 'polar garmin wahoo chest strap ble' },
   { label: 'Import watch files', section: 'devices', keywords: 'fit tcx gpx garmin coros apple watch' },
-  { label: 'Strava', section: 'devices', keywords: 'connect sync' },
   { label: 'Spotify & music', section: 'devices', anchor: 'music', keywords: 'apple music playlist' },
   // messages
   { label: 'Read receipts', section: 'messages', keywords: 'seen' },

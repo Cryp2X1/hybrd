@@ -41,17 +41,16 @@ export function ShareSheet({ open, onClose, w, route }: { open: boolean; onClose
   const [askVis, setAskVis] = useState<null | 'link' | 'post'>(null);
   const [caption, setCaption] = useState('');
   const gen = useRef(0);
-  const strava = w.source === 'strava';
   const ls = pub.linkState(w);
   const link = ls === 'ready' && w.shareId ? pub.linkFor(w.shareId) : '';
   const text = shareText(a, u);
   const author = me?.username;
   useEffect(() => { if (!hasMap && style !== 'stats' && style !== 'transparent') setStyle('stats'); }, [hasMap, style]);
   useEffect(() => {
-    if (!open || strava) return;
+    if (!open) return;
     const g = ++gen.current; setRendering(true);
     renderShareImage(a, { ratio, style, units: u, author }).then((r) => { if (g === gen.current) { setImg((old) => { if (old) URL.revokeObjectURL(old.url); return r; }); } }).catch(() => toast('Couldn’t make the image')).finally(() => { if (g === gen.current) setRendering(false); });
-  }, [open, a, ratio, style, u, author, strava]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, a, ratio, style, u, author]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (open) { setCaption(w.description || ''); setIgHelp(false); setAskVis(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const file = () => (img ? new File([img.blob], shareFileName(a, 'png', style === 'transparent' ? 'sticker' : ratio), { type: 'image/png' }) : null);
@@ -119,7 +118,6 @@ export function ShareSheet({ open, onClose, w, route }: { open: boolean; onClose
 
   return (
     <Sheet open={open} onClose={onClose} title="Share activity">
-      {strava ? <Banner>Activities from Strava can’t be shared from HYBRD (Strava’s API terms keep that data private to you). Share it from the Strava app instead.</Banner> : <>
       <div className={`share-prev r-${ratio} ${style === 'transparent' ? 'checker' : ''}`} data-testid="share-preview">
         {img ? <img src={img.url} alt={`Share image: ${a.title}`} /> : <div className="share-prev-ph" />}
         {rendering && <div className="share-prev-busy"><span className="spin" /></div>}
@@ -146,7 +144,6 @@ export function ShareSheet({ open, onClose, w, route }: { open: boolean; onClose
       {linkNote && <p className="muted small" data-testid="share-link-note"><Icon name="info" size={14} /> {linkNote}{ls === 'needs-profile' && <> <Link className="link" to="/social/setup">Set up</Link></>}</p>}
       {link && <p className="muted small share-link" data-testid="share-link">{visibilityLabel(w.visibility)} · <span className="mono">{link}</span></p>}
       {!hasMap && a.mapHidden && <p className="muted small">The map is hidden for this activity, so images, links and posts show stats only.</p>}
-      </>}
     </Sheet>
   );
 }

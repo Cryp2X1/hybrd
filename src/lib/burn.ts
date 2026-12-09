@@ -27,7 +27,7 @@ export interface StepBurn { total: number; inWorkouts: number; outside: number; 
 /**
  * Steps that earn "daily movement" calories, without double counting:
  * - steps recorded inside walks/runs (sensor or GPS estimate) belong to that workout's own estimate;
- * - walks/runs that have a distance but no step count (imports, Strava, typed in) are converted to steps
+ * - walks/runs that have a distance but no step count (imports, typed in) are converted to steps
  *   with the step length, so a phone's full-day total ("set") doesn't count them twice;
  * - 'add' steps are on top of anything recorded, so they all count; with no typed steps there is nothing outside.
  */

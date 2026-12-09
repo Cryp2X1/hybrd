@@ -92,7 +92,6 @@ check('share sheet: Web Share API with files where supported', /navigator\.canSh
 check('share sheet: X via intent URL, Facebook via sharer', /xIntentUrl\(/.test(sheet) && /facebookShareUrl\(/.test(sheet));
 check('share sheet: Instagram → Web Share, else download + instructions', /shareIg/.test(sheet) && /setIgHelp\(true\)/.test(sheet) && /Instagram › \+/.test(sheet));
 check('share sheet: local / demo mode explains links', /Share links work once accounts are switched on/.test(sheet) && /Demo mode: links work once accounts are on/.test(sheet));
-check('share sheet: Strava activities can’t be shared (API terms)', /source === 'strava'/.test(sheet) && /Strava’s API terms/.test(sheet));
 check('share sheet: asks who can see it before a link or post when Only me', /setAskVis\('link'\)/.test(sheet) && /setAskVis\('post'\)/.test(sheet));
 check('share sheet: posts to the HYBRD feed with the image + workout card', /backend\.createPost\(\{ text: caption\.trim\(\) \|\| a\.title, images: \[/.test(sheet) && /workoutCard\(/.test(sheet));
 check('share sheet: minors / private profiles never post publicly', /v === 'public' && !me\.isMinor && me\.privacy === 'public' \? 'public' : 'friends'/.test(sheet));

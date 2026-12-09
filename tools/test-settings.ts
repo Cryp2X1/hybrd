@@ -35,14 +35,14 @@ check('search “password” → Account', searchSettings('password').items.some
 check('search is case / accent insensitive', searchSettings('PRIVACÝ').sections.some((s) => s.id === 'privacy') || searchSettings('PRIVACY').sections.some((s) => s.id === 'privacy'));
 check('search requires every word (“hide map”)', searchSettings('hide map').items.length >= 1 && searchSettings('hide map').items.every((i) => i.section === 'privacy'));
 check('nonsense → nothing; empty → all sections', searchSettings('zzqx').items.length === 0 && searchSettings('zzqx').sections.length === 0 && searchSettings('  ').sections.length === 14);
-check('search finds Strava, Spotify, heart-rate strap, 988', ['strava', 'spotify', 'strap', '988'].every((q) => searchSettings(q).items.length > 0));
+check('search finds Spotify, heart-rate strap, 988', ['spotify', 'strap', '988'].every((q) => searchSettings(q).items.length > 0));
 
 // ---------- routes / redirects ----------
 const routeTo = (p: string) => new RegExp(`path="${p.replace(/\//g, '\\/')}"`).test(app);
 check('routes: /settings and /settings/:section', routeTo('/settings') && routeTo('/settings/:section'));
 check('every old settings URL redirects to its new section', Object.entries(LEGACY_REDIRECTS).every(([from, to]) => sectionById(to.split('/')[2]) && new RegExp(`path="${from}" element=\\{<LegacyRedirect from="${from}" />\\}`).test(app)), LEGACY_REDIRECTS);
 check('old: /me/account, /me/data, /me/help, /me/devices, /messages/settings', ['/me/account', '/me/data', '/me/help', '/me/devices', '/messages/settings'].every((p) => LEGACY_REDIRECTS[p]));
-check('redirect keeps query + hash (e.g. Strava callback, #music)', /location\.search|loc\.search/.test(settings) && /location\.hash|loc\.hash/.test(settings));
+check('redirect keeps query + hash (e.g. an OAuth callback, #music)', /location\.search|loc\.search/.test(settings) && /location\.hash|loc\.hash/.test(settings));
 check('old Me anchors (#units, #goals, #music) redirect into Settings', /#units/.test(me) && /#goals/.test(me) && /#music/.test(me) && /MeRedirect/.test(me));
 check('gear icon in the sidebar and the phone top bar', /data-testid="side-settings"/.test(app) && /data-testid="top-settings"/.test(app) && /to="\/settings" className="top-set" aria-label="Settings"/.test(app));
 check('Me links to Settings', /data-testid="me-settings"/.test(me) && /to="\/settings\/account"/.test(me));

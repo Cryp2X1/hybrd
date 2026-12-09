@@ -102,7 +102,6 @@ const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).join('
 check('no analytics / ads SDKs in dependencies', !/analytics|gtag|segment|mixpanel|amplitude|posthog|sentry|admob|adsense|facebook/i.test(deps));
 const html = src('index.html');
 check('no tracking scripts in index.html', !/googletagmanager|google-analytics|gtag\(|fbq\(|hotjar|plausible/i.test(html));
-check('Strava data stays on the device (claim in privacy policy)', /isn’t synced to HYBRD accounts/.test(src('src/lib/strava.ts')));
 check('unsend window 24 h and story expiry 24 h (claims match schema)', /interval '24 hours'/.test(src('supabase/schema.sql')) && /dm_unsend_window/.test(src('supabase/schema.sql')));
 check('deletion is 30 days in the schema', /purge timestamptz := now\(\) \+ interval '30 days'/.test(src('supabase/schema.sql')));
 

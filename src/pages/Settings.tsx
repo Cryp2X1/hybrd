@@ -117,7 +117,7 @@ export function SettingsHome() {
             <Link to="/settings/privacy" className="set-qc"><Icon name="shield" /><b>Privacy</b><span className="muted small">Hide your start & end, privacy zones</span></Link>
             <Link to="/settings/appearance" className="set-qc" data-testid="set-qc-appearance"><Icon name="sun" /><b>Appearance</b><span className="muted small">Light, Dark or System</span></Link>
             <Link to="/settings/units" className="set-qc"><Icon name="ruler" /><b>Units</b><span className="muted small">mi / km, lb / kg</span></Link>
-            <Link to="/settings/devices" className="set-qc"><Icon name="watch" /><b>Devices</b><span className="muted small">Heart rate, Strava, music</span></Link>
+            <Link to="/settings/devices" className="set-qc"><Icon name="watch" /><b>Devices</b><span className="muted small">Heart rate, files, music</span></Link>
           </div>
           {auth.user && <button type="button" className="btn set-signout-main" onClick={signOut}>Sign out</button>}
         </section>
@@ -267,7 +267,7 @@ function PrivacySettings() {
   const u = profile.units;
   const [adding, setAdding] = useState(false);
   const set = (patch: Partial<PrivacyPrefs>) => setProfile({ privacy: { ...(profile.privacy || {}), seed: profile.privacy?.seed || newSeed(), ...patch } });
-  const latest = useMemo(() => [...data.workouts].filter((w) => w.routeId && w.source !== 'strava').sort((a, b) => b.date.localeCompare(a.date)).map((w) => ({ w, r: data.routes.find((r) => r.id === w.routeId) })).find((x) => x.r?.segments.some((s) => s.length > 1)), [data.workouts, data.routes]);
+  const latest = useMemo(() => [...data.workouts].filter((w) => w.routeId).sort((a, b) => b.date.localeCompare(a.date)).map((w) => ({ w, r: data.routes.find((r) => r.id === w.routeId) })).find((x) => x.r?.segments.some((s) => s.length > 1)), [data.workouts, data.routes]);
   return (
     <SPage id="privacy">
       {pr.minor && <Banner tone="yellow"><Icon name="lock" size={14} /> You’re under 18, so start & end are always hidden, activities can be shared with friends only, and only friends can message or call you.</Banner>}
@@ -450,7 +450,7 @@ function AboutSettings() {
       </Card>
       <Card>
         <div className="card-head"><h3>Credits</h3></div>
-        <ul className="cues"><li>Maps © OpenStreetMap contributors; record map by OpenFreeMap / OpenMapTiles; satellite imagery EOX Sentinel‑2 cloudless and USGS The National Map.</li><li>Food data: USDA FoodData Central.</li><li>People marked SAMPLE in demos are made up.</li><li>Strava, Spotify, Instagram, Facebook and X are trademarks of their owners; HYBRD isn’t affiliated with them.</li></ul>
+        <ul className="cues"><li>Maps © OpenStreetMap contributors; record map by OpenFreeMap / OpenMapTiles; satellite imagery EOX Sentinel‑2 cloudless and USGS The National Map.</li><li>Food data: USDA FoodData Central.</li><li>People marked SAMPLE in demos are made up.</li><li>Spotify, Instagram, Facebook and X are trademarks of their owners; HYBRD isn’t affiliated with them.</li></ul>
       </Card>
       <button className="btn ghost" onClick={() => nav('/settings/help')}>Help & legal</button>
       <LegalLinks className="about-legal" />

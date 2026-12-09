@@ -26,7 +26,6 @@ We use this data only to provide the features you request, to keep the Service s
 - **You,** when you type or select it.
 - **Your devices,** such as a GPS phone or a Bluetooth heart-rate strap.
 - **Files you import** (GPX/FIT).
-- **Services you connect:** Strava activities stay on your device only.
 
 ## 3. Categories of consumer health data we share
 

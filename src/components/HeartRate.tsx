@@ -118,7 +118,7 @@ export function HrSummary({ hr, durationSec }: { hr: NonNullable<import('../lib/
   const tot = tz ? tz.reduce((a, b) => a + b, 0) : 0;
   return (
     <div className="hr-summary" data-testid="hr-summary">
-      <div className="card-head"><h3>Heart rate</h3><span className="muted small">{hr.from === 'ble' ? 'Bluetooth sensor' : hr.from === 'strava' ? 'from Strava' : hr.from === 'file' ? 'from the file' : ''}</span></div>
+      <div className="card-head"><h3>Heart rate</h3><span className="muted small">{hr.from === 'ble' ? 'Bluetooth sensor' : hr.from === 'file' ? 'from the file' : ''}</span></div>
       <div className="grid3" style={{ marginBottom: 10 }}>
         <div className="stat"><div className="stat-v">{hr.avg}</div><div className="stat-l">avg bpm</div></div>
         <div className="stat"><div className="stat-v">{hr.max}</div><div className="stat-l">max bpm</div></div>

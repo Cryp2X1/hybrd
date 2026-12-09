@@ -1,3 +1,3 @@
 // Single source of truth for the visible build stamp (Settings) and the PWA self-heal (version.json).
 export const APP_VERSION = '1.5.0';
-export const APP_BUILD = '2026.12.09-pagebg';
+export const APP_BUILD = '2026.12.09-nostrava';

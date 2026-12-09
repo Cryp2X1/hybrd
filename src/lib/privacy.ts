@@ -1,4 +1,4 @@
-// Map privacy for shared activities (Strava-style "Map Visibility"): hide the start & end of a route by a
+// Map privacy for shared activities ("Map Visibility"): hide the start & end of a route by a
 // randomised distance, hide everything inside saved privacy zones, or hide the whole map.
 // PURE functions — every share path (feed post, share image, public link, GPX export, Supabase row) gets its
 // route ONLY from publicRoute()/publicActivity(), so hidden points never leave the device. The owner's own copy

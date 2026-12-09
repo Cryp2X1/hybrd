@@ -6,7 +6,7 @@ export async function sha256(buf: ArrayBuffer) {
   const h = await crypto.subtle.digest('SHA-256', buf);
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-/** Maps sport names from GPX/TCX/FIT/Strava to HYBRD types. */
+/** Maps sport names from GPX/TCX/FIT to HYBRD types. */
 export function mapSport(raw?: string | number | null, kmh?: number, opts?: { trainer?: boolean }): WorkoutType {
   const s = String(raw ?? '').toLowerCase().replace(/[\s_-]/g, '');
   // Indoor / virtual / trainer rides first — "ride" and "cycl" would otherwise catch VirtualRide.

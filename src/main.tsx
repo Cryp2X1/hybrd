@@ -19,7 +19,7 @@ import { SafetyProvider } from './lib/safetyStore';
 import { MessagesProvider } from './lib/messagesStore';
 import { CallProvider } from './lib/callStore';
 import { captureSpotifyCallback } from './lib/spotify';
-import { captureStravaCallback } from './lib/strava';
+import { clearLegacyData } from './lib/legacy';
 import { captureInvite } from './lib/beta';
 import { BetaGate } from './components/BetaGate';
 import { initPwa, UpdateBanner } from './lib/pwa';
@@ -28,7 +28,7 @@ import { initPwa, UpdateBanner } from './lib/pwa';
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '');
 // Spotify's PKCE callback also lands on the app root (?code=&state=). Take it before Supabase looks at ?code=.
 captureSpotifyCallback();
-captureStravaCallback();
+clearLegacyData();
 // Private beta: ?invite=CODE unlocks this browser and is removed from the address bar.
 captureInvite();
 

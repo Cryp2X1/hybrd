@@ -155,7 +155,6 @@ You agree to:
 
 The Service works with things other companies provide, including:
 
-- **Strava:** importing your activities;
 - **Spotify:** music, via an embedded player or your own Spotify account;
 - **map tiles and map data:** OpenFreeMap, OpenMapTiles and © OpenStreetMap contributors;
 - **food data:** the USDA FoodData Central database and Open Food Facts;
@@ -164,8 +163,6 @@ The Service works with things other companies provide, including:
 - **hosting:** Supabase and GitHub Pages.
 
 Your use of a third-party service is governed by that provider's own terms and privacy policy. We are not responsible for third-party services, their availability, their accuracy or their content. Linking a third-party account is your choice, and you can disconnect it at any time.
-
-Strava data you import is shown only to you and is not shared through HYBRD.
 
 ## 13. DISCLAIMER OF WARRANTIES
 

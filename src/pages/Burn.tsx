@@ -309,7 +309,7 @@ export function BurnInfo() {
     </ul>
     <h3>Workouts, in this order</h3>
     <ol className="cues tight">
-      <li><b>Device</b>: calories from your watch file or Strava, when it has them.</li>
+      <li><b>Device</b>: calories from your watch file, when it has them.</li>
       <li><b>Power</b>: average watts × time ÷ 4.184 ÷ an assumed 24% gross efficiency (indoor bike or a power meter).</li>
       <li><b>Heart rate</b>: Keytel et al. (2005) equation using HR, weight, age and sex, for cardio-type sessions with enough HR data. Lifting raises HR without the same energy cost, so strength stays on METs.</li>
       <li><b>MET</b>: MET × body weight (kg) × hours, with METs from the Compendium of Physical Activities (Ainsworth 2011; Herrmann 2024), adjusted for speed or effort.</li>

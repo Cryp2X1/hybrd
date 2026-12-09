@@ -354,7 +354,7 @@ export default function RecordMapScreen({ label, onStart, onResume, onAskFinish,
         </div>}
         <div className="rm-list">
           <button onClick={startDraw} data-testid="rm-draw-start"><Icon name="edit" /><span><b>Draw a route</b><small>Tap points on the map — distance adds up as you go</small></span><Icon name="chevron" size={16} /></button>
-          <button onClick={() => fileRef.current?.click()} disabled={importing}><Icon name="upload" /><span><b>{importing ? 'Reading file…' : 'Import GPX, TCX or FIT'}</b><small>From Strava, Garmin, Komoot or any route planner — read on this device</small></span><Icon name="chevron" size={16} /></button>
+          <button onClick={() => fileRef.current?.click()} disabled={importing}><Icon name="upload" /><span><b>{importing ? 'Reading file…' : 'Import GPX, TCX or FIT'}</b><small>From Garmin, Komoot or any route planner — read on this device</small></span><Icon name="chevron" size={16} /></button>
           <input ref={fileRef} type="file" accept=".gpx,.tcx,.fit,application/gpx+xml" hidden onChange={(e) => onFile(e.target.files?.[0])} data-testid="rm-route-file" />
         </div>
         {saved.length > 0 && <><div className="sr-label" style={{ marginTop: 14 }}>Saved routes</div>

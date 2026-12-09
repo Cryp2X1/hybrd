@@ -242,7 +242,7 @@ check('attribution always rendered (sheet + draw bar + layers)', (scr.match(/__h
 check('service worker caches OpenFreeMap + satellite tiles', /tiles\\\.openfreemap\\\.org/.test(vite) && /eox/.test(vite));
 check('wake lock still used by the recorder', /acquireWakeLock\(\)/.test(readFileSync(new URL('../src/lib/recorder.tsx', import.meta.url), 'utf8')));
 check('controls have accessible labels', /aria-label=\{`Map layers/.test(scr) && /aria-label="3D view"/.test(scr) && /aria-label="Centre on my location and follow"/.test(scr) && /aria-label="Expand stats"/.test(scr) && /aria-label="Back"/.test(scr));
-check('no Strava branding or trademark wording in the UI', !/strava|heatmap/i.test(scr.replace(/From Strava, Garmin, Komoot/, '')) && !/heatmap/i.test(css));
+check('no Strava branding or trademark wording in the UI', !/strava|heatmap/i.test(scr) && !/heatmap/i.test(css));
 
 console.log(`\n${n - failed}/${n} passed`);
 if (failed) process.exit(1);

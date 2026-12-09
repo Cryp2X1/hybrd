@@ -1,51 +1,15 @@
 // Headless checks for Devices & sync: fake Web Bluetooth HR strap, watch-file import (GPX/TCX/FIT samples),
-// and Strava with the token function + API mocked in-page (no real Strava calls, no keys).
+// and the Devices page has no Strava card (the integration was removed in build 2026.12.09-nostrava).
 import puppeteer from 'puppeteer-core';
 import { readFileSync } from 'node:fs';
 const BASE = 'http://127.0.0.1:4173/hybrd/';
 const OUT = new URL('../screenshots/', import.meta.url).pathname;
-const FN = 'https://fn.test/functions/v1/strava-token';
 const errors = [];
 const thirdParty = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HOME = [30.2672, -97.7431];
 const check = (kind, cond, msg) => { if (!cond) errors.push(`[${kind}] FAIL ${msg}`); else console.log(kind, 'ok:', msg); };
 
-function encPoly(pts) { let out = '', pl = 0, pg = 0; const e = (v) => { v = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); }; for (const [a, b] of pts) { const la = Math.round(a * 1e5), lo = Math.round(b * 1e5); out += e(la - pl) + e(lo - pg); pl = la; pg = lo; } return out; }
-
-function stravaMock() {
-  const now = Date.now();
-  const ride = Array.from({ length: 60 }, (_, i) => [HOME[0] + 0.0004 * i, HOME[1] - 0.0003 * i]);
-  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
-  const m = {
-    calls: [], exchanged: 0, revoked: 0, refreshes: 0,
-    acts: [
-      // same start + duration as public/samples/hybrd-sample-run.gpx → must be hidden as a duplicate once that file is imported
-      { id: 9001, name: 'Zilker Loop (Strava copy)', sport_type: 'Run', type: 'Run', start_date: '2026-11-07T13:10:00Z', moving_time: 1650, elapsed_time: 1650, distance: 5000, total_elevation_gain: 12, average_heartrate: 143, max_heartrate: 157, has_heartrate: true, map: { summary_polyline: encPoly(ride.slice(0, 20)) } },
-      { id: 9002, name: 'Sunday Ride', sport_type: 'Ride', type: 'Ride', start_date: iso(now - 2 * 86400e3), moving_time: 3600, elapsed_time: 3800, distance: 28500, total_elevation_gain: 140, average_heartrate: 138, max_heartrate: 171, has_heartrate: true, average_cadence: 86, device_name: 'Garmin Edge 840', map: { summary_polyline: encPoly(ride) } },
-      { id: 9003, name: 'Gym strength', sport_type: 'WeightTraining', type: 'WeightTraining', start_date: iso(now - 3 * 86400e3), moving_time: 2700, elapsed_time: 2700, distance: 0, map: { summary_polyline: '' } },
-    ],
-    fn(body, origin) {
-      const b = JSON.parse(body || '{}'); this.calls.push(`fn ${b.action}`);
-      if (b.action === 'exchange') { if (b.code !== 'STRAVACODE') return [400, { error: 'invalid code' }]; this.exchanged++; return [200, { access_token: 'SAT1', refresh_token: 'SRT1', expires_at: Math.floor(Date.now() / 1000) + 21600, scope: 'read,activity:read_all', athlete: { id: 4242, firstname: 'José' } }]; }
-      if (b.action === 'refresh') { this.refreshes++; return [200, { access_token: 'SAT1', refresh_token: 'SRT2', expires_at: Math.floor(Date.now() / 1000) + 21600 }]; }
-      if (b.action === 'revoke') { this.revoked++; return [200, { revoked: true }]; }
-      return [400, { error: 'bad action' }];
-    },
-    api(url, auth) {
-      const u = new URL(url); const p = u.pathname.replace('/api/v3', ''); this.calls.push(`GET ${p}${u.search}`);
-      if (auth !== 'Bearer SAT1') return [401, { message: 'Authorization Error' }];
-      if (p === '/athlete/activities') return [200, u.searchParams.get('page') === '1' ? this.acts.filter((a) => Date.parse(a.start_date) / 1000 > +u.searchParams.get('after')) : []];
-      const mm = p.match(/^\/activities\/(\d+)(\/streams)?$/);
-      const a = mm && this.acts.find((x) => x.id === +mm[1]);
-      if (!a) return [404, { message: 'Record Not Found' }];
-      if (!mm[2]) return [200, { ...a, calories: a.id === 9002 ? 742 : undefined }];
-      const n = 120, t = Array.from({ length: n }, (_, i) => i * 30);
-      return [200, { time: { data: t }, latlng: { data: t.map((_, i) => [HOME[0] + 0.0002 * i, HOME[1] - 0.00015 * i]) }, altitude: { data: t.map((_, i) => 150 + 10 * Math.sin(i / 10)) }, heartrate: { data: t.map((_, i) => 120 + Math.round(40 * Math.sin(i / 30) ** 2)) }, distance: { data: t.map((_, i) => i * 237.5) }, moving: { data: t.map(() => true) } }];
-    },
-  };
-  return m;
-}
 
 async function run(kind) {
   const phone = kind === 'phone';
@@ -62,10 +26,7 @@ async function run(kind) {
   page.on('response', (r) => { const u = r.url(); if (r.status() >= 400 && u.startsWith('http://127.0.0.1')) errors.push(`[${kind}] HTTP ${r.status()}: ${u}`); });
   page.on('requestfailed', (r) => { const u = r.url(); if (u.includes('openstreetmap')) return; if (r.frame() && r.frame() !== page.mainFrame() && !u.startsWith('http://127.0.0.1')) { thirdParty.push(`[${kind}] inside third-party iframe: ${u} ${r.failure()?.errorText}`); return; } errors.push(`[${kind}] requestfailed: ${u} ${r.failure()?.errorText}`); });
   page.on('dialog', (d) => d.accept());
-  const mock = stravaMock();
-  await page.exposeFunction('__stFn', (body, origin) => mock.fn(body, origin));
-  await page.exposeFunction('__stApi', (url, auth) => mock.api(url, auth));
-  await page.evaluateOnNewDocument((FN) => {
+  await page.evaluateOnNewDocument(() => {
     // ---- fake Web Bluetooth heart-rate strap (0x180D / 0x2A37) ----
     const bt = { connects: 0, bpm: 118 };
     window.__bt = bt;
@@ -76,28 +37,6 @@ async function run(kind) {
     const dev = Object.assign(new EventTarget(), { name: 'Polar H10 TEST', gatt: { connected: false, async connect() { bt.connects++; if (bt.failNext) { bt.failNext--; throw new DOMException('fail', 'NetworkError'); } this.connected = true; return server; }, disconnect() { this.connected = false; dev.dispatchEvent(new Event('gattserverdisconnected')); } } });
     bt.drop = () => { dev.gatt.connected = false; dev.dispatchEvent(new Event('gattserverdisconnected')); };
     if (!window.__noBt) Object.defineProperty(Navigator.prototype, 'bluetooth', { configurable: true, get: () => ({ async requestDevice(o) { bt.req = o; return dev; } }) });
-    // ---- Strava token function + API (mocked) ----
-    const of = window.fetch.bind(window);
-    window.fetch = async (input, init = {}) => {
-      const url = typeof input === 'string' ? input : input.url;
-      const J = ([s, b]) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json', 'X-ReadRateLimit-Usage': '3,12', 'X-ReadRateLimit-Limit': '100,1000' } });
-      if (url === FN) return J(await window.__stFn(String(init.body || ''), location.origin));
-      if (url.startsWith('https://www.strava.com/api/v3/')) return J(await window.__stApi(url, (init.headers && init.headers.Authorization) || ''));
-      if (url.startsWith('https://www.strava.com/oauth/deauthorize')) return J([200, {}]);
-      return of(input, init);
-    };
-  }, FN);
-  await page.setRequestInterception(true);
-  page.on('request', (req) => {
-    const u = req.url();
-    if (u.startsWith('https://www.strava.com/oauth/authorize')) {
-      const q = new URL(u).searchParams;
-      const ok = q.get('client_id') === '123456' && q.get('response_type') === 'code' && q.get('redirect_uri') === BASE && q.get('scope') === 'read,activity:read_all' && q.get('state')?.length === 32;
-      check(kind, ok, `Strava authorize params (${u.slice(0, 140)}…)`);
-      const back = `${BASE}?state=${q.get('state')}&code=STRAVACODE&scope=read,activity:read_all`;
-      return req.respond({ status: 200, contentType: 'text/html', body: `<!doctype html><title>Strava (mock)</title><script>location.replace(${JSON.stringify(back)})</script>` });
-    }
-    req.continue();
   });
   const clickText = async (txt, sel = 'button, a, summary, label') => {
     const ok = await page.evaluate((t, s) => { const el = [...document.querySelectorAll(s)].find((e) => e.textContent.trim().includes(t) && e.offsetParent !== null); if (el) { el.click(); return true; } return false; }, txt, sel);
@@ -122,7 +61,7 @@ async function run(kind) {
 
   // ---------- Devices: HR strap ----------
   await go('/me/devices');
-  check(kind, !!(await page.$('[data-testid="strava-setup-needed"]')), 'Strava shows “setup needed” when not configured');
+  check(kind, !(await has('Strava')) && !(await page.$('.strava-card')), 'Devices page has no Strava card or wording');
   await clickText('Connect heart-rate sensor');
   await sleep(3500);
   const req = await page.evaluate(() => window.__bt.req);
@@ -218,60 +157,11 @@ async function run(kind) {
   await go('/train?tab=history'); await page.evaluate(() => [...document.querySelectorAll('a.row-link')].find((a) => a.textContent.includes('Imported') && /ride|Ride|Cycl/.test(a.textContent))?.click()); await sleep(1500);
   check(kind, !!(await page.$('[data-testid="hr-summary"]')) && !!(await page.$('[data-testid="laps"]')) && await has('Calories as reported by'), 'imported FIT detail: HR summary, laps, device calories');
 
-  // ---------- Strava ----------
-  await go('/me/devices');
-  await clickText('Enter Client ID & function URL');
-  await page.type('input[aria-label="Strava Client ID"]', '123456');
-  await page.type('input[aria-label="Token function URL"]', FN);
-  await clickText('Save', '.strava-card button'); await sleep(400);
-  check(kind, !(await page.$('[data-testid="strava-setup-needed"]')), 'setup-needed cleared after config');
-  await page.click('.strava-connect-btn'); await sleep(600);
-  check(kind, !!(await page.$('[data-testid="strava-consent"]')), 'consent sheet before connecting');
-  const href = await page.$eval('[data-testid="strava-authorize"]', (a) => a.href);
-  check(kind, href.startsWith('https://www.strava.com/oauth/authorize?'), 'official button links to strava.com/oauth/authorize');
-  const btnSrc = await page.$eval('[data-testid="strava-authorize"] img', (i) => [i.getAttribute('src'), i.naturalHeight, i.getBoundingClientRect().height]);
-  check(kind, btnSrc[0].endsWith('brand/strava/btn_strava_connect_with_orange.svg') && Math.round(btnSrc[2]) === 48, `official Connect button asset at 48 px (${btnSrc})`);
-  if (phone) await shot('strava-connect');
-  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), page.click('[data-testid="strava-authorize"]')]);
-  await page.waitForFunction(() => location.search === '' || !location.search.includes('code='), { timeout: 5000 }).catch(() => {});
-  await sleep(3000);
-  check(kind, page.url() === BASE + 'me/devices', `returned to Devices with code removed from URL (${page.url()})`);
-  check(kind, mock.exchanged === 1, 'code exchanged via token function');
-  const summ = await text('[data-testid="strava-summary"]');
-  console.log(kind, 'strava summary:', summ, '| calls:', mock.calls.join(' ; '));
-  check(kind, /3 Strava activities/.test(summ) && /1 hidden as duplicate/.test(summ), 'synced 3, 1 hidden as duplicate of imported GPX');
-  check(kind, !mock.calls.some((c) => c.includes('client_secret')), 'no secret in browser calls');
-  await go('/train?tab=history');
-  const sHist = await all('a.row-link');
-  check(kind, sHist.filter((h) => h.includes('from Strava')).length === 2, `history shows 2 “from Strava” (${sHist.filter((h) => h.includes('from Strava')).length})`);
-  await page.evaluate(() => [...document.querySelectorAll('a.row-link')].find((a) => a.textContent.includes('Sunday Ride'))?.click()); await sleep(2500);
-  const vos = await page.$eval('a.view-on-strava', (a) => [a.textContent, a.href, getComputedStyle(a).color, getComputedStyle(a).fontWeight]).catch(() => null);
-  check(kind, vos && vos[0] === 'View on Strava' && vos[1] === 'https://www.strava.com/activities/9002' && vos[2] === 'rgb(252, 82, 0)' && +vos[3] >= 700, `“View on Strava” link ${JSON.stringify(vos)}`);
-  check(kind, mock.calls.some((c) => c.includes('/activities/9002/streams')) && !!(await page.$('[data-testid="hr-summary"] svg')), 'streams loaded: HR chart on Strava activity');
-  check(kind, await has('Calories as reported by Strava') && await has('742'), 'Strava calories used (742)');
-  check(kind, !!(await page.$('img.pwrd-strava')), 'Powered by Strava on activity');
-  // not in HYBRD's own data / export
-  const exp = await page.evaluate(async () => { const r = indexedDB.open('keyval-store'); const db = await new Promise((res) => { r.onsuccess = () => res(r.result); }); const tx = db.transaction('keyval'); const st = tx.objectStore('keyval'); const keys = await new Promise((res) => { const q = st.getAllKeys(); q.onsuccess = () => res(q.result); }); const out = {}; for (const k of keys) out[k] = await new Promise((res) => { const q = st.get(k); q.onsuccess = () => res(q.result); }); return out; });
-  const own = Object.entries(exp).filter(([k]) => !String(k).startsWith('hybrd:strava-cache')).map(([, v]) => JSON.stringify(v)).join('');
-  check(kind, !own.includes('Sunday Ride') && !!exp['hybrd:strava-cache:4242'], 'Strava data only in its own device cache, not in HYBRD data');
-  // 7-day cache purge: age one entry to 8 days, reload
-  await page.evaluate(async () => { const r = indexedDB.open('keyval-store'); const db = await new Promise((res) => { r.onsuccess = () => res(r.result); }); const tx = db.transaction('keyval', 'readwrite'); const st = tx.objectStore('keyval'); const c = await new Promise((res) => { const q = st.get('hybrd:strava-cache:4242'); q.onsuccess = () => res(q.result); }); c['strava-9003'].cachedAt = Date.now() - 8 * 86400e3; st.put(c, 'hybrd:strava-cache:4242'); await new Promise((res) => { tx.oncomplete = res; }); });
-  await page.goto(BASE + 'me/devices', { waitUntil: 'networkidle0' }); await sleep(1500);
-  check(kind, /2 Strava activities/.test(await text('[data-testid="strava-summary"]')), 'entry older than 7 days purged on load');
-  // deleted on Strava → removed at next sync
-  mock.acts = mock.acts.filter((a) => a.id !== 9002);
-  await clickText('Sync now'); await sleep(2000);
-  const info = await text('[data-testid="strava-info"]');
-  check(kind, /removed 1 no longer on Strava/.test(info), `sync drops activities deleted on Strava (“${info}”)`);
-  // disconnect & delete
-  await clickText('Disconnect & delete'); await sleep(1500);
-  const conf = await text('[data-testid="strava-info"]');
-  console.log(kind, 'disconnect confirmation:', conf);
-  check(kind, mock.revoked === 1 && /delet/i.test(conf), 'revoked via function + written confirmation');
-  const left = await page.evaluate(async () => { const ls = Object.keys(localStorage).filter((k) => k.startsWith('hybrd:strava') && !['hybrd:strava-cid', 'hybrd:strava-url'].includes(k)); const r = indexedDB.open('keyval-store'); const db = await new Promise((res) => { r.onsuccess = () => res(r.result); }); const keys = await new Promise((res) => { const q = db.transaction('keyval').objectStore('keyval').getAllKeys(); q.onsuccess = () => res(q.result); }); return [...ls, ...keys.filter((k) => String(k).startsWith('hybrd:strava'))]; });
-  check(kind, left.length === 0, `no Strava data left on device (${left})`);
-  await go('/train?tab=history');
-  check(kind, !(await has('from Strava')), 'history has no Strava items after disconnect');
+  // ---------- legacy Strava data is cleared on load ----------
+  await page.evaluate(() => { localStorage.setItem('hybrd:strava-tok', '{}'); localStorage.setItem('hybrd:strava-meta', '{}'); });
+  await page.goto(BASE + 'me/devices', { waitUntil: 'networkidle0' }); await sleep(800);
+  const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hybrd:strava')));
+  check(kind, left.length === 0, 'old Strava keys removed from this device (' + left + ')');
   await browser.close();
 }
 

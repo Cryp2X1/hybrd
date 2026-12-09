@@ -41,7 +41,7 @@ We will confirm the request and delete the account as described below. We may as
 - Delete any log, post, story, comment or message from its menu.
 - Unsend a message for everyone within 24 hours.
 - Use **Me › Your data › Delete everything** to erase all logs and photos at once.
-- In Settings, disconnect Strava or Spotify. This removes their tokens and cached data from your device.
+- In Settings, disconnect Spotify. This removes their tokens and cached data from your device.
 
 ## Local mode (no account)
 

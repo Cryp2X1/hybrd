@@ -70,7 +70,7 @@ Changing a document? Bump its date in \`src/lib/legal.ts\` (\`LEGAL_VERSIONS\`) 
 - Liability waivers: https://www.reuters.com/practical-law-the-journal/transactional/enforceability-liability-waivers-2024-07-01/
 - DMCA: https://www.copyright.gov/dmca-directory/faq.html · https://www.congress.gov/crs-product/IF11478 · Section 230: https://www.congress.gov/crs-product/R46751
 - Account deletion: Apple https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/ · Google Play https://support.google.com/googleplay/android-developer/answer/13327111
-- Strava API terms: https://developers.strava.com/guidelines/ · OSM attribution: https://osmfoundation.org/wiki/Licence/Attribution%5FGuidelines · Supabase DPA: https://supabase.com/legal/customer-resources/data-processing-addendum
+- OSM attribution: https://osmfoundation.org/wiki/Licence/Attribution%5FGuidelines · Supabase DPA: https://supabase.com/legal/customer-resources/data-processing-addendum
 `;
 writeFileSync(`${OUT}/README.md`, readme);
 console.log(`exported ${LEGAL_DOCS.length} documents + README to ${OUT}; ${left.size} placeholders left: ${[...left].sort().join(', ')}`);

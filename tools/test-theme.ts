@@ -35,7 +35,7 @@ for (const [name, b] of [['dark', dark], ['light', light]] as const) {
   check(`${name}: body text ≥ 7:1 on bg / card / card2`, textOk('--fg', 7));
   check(`${name}: muted text ≥ 4.5:1`, textOk('--mut', 4.5), bgs.map(([k, bg]) => `${k} ${ratio(val(b, '--mut'), bg).toFixed(2)}`));
   check(`${name}: accent text (--ya) ≥ 4.5:1`, textOk('--ya', 4.5), bgs.map(([k, bg]) => `${k} ${ratio(val(b, '--ya'), bg).toFixed(2)}`));
-  for (const t of ['--bad-t', '--warn-t', '--ok-t', '--info-t', '--hr-t', '--strava-t', '--violet-t']) check(`${name}: ${t} ≥ 4.5:1 on cards`, textOk(t, 4.5), bgs.map(([k, bg]) => `${k} ${ratio(val(b, t), bg).toFixed(2)}`));
+  for (const t of ['--bad-t', '--warn-t', '--ok-t', '--info-t', '--hr-t', '--violet-t']) check(`${name}: ${t} ≥ 4.5:1 on cards`, textOk(t, 4.5), bgs.map(([k, bg]) => `${k} ${ratio(val(b, t), bg).toFixed(2)}`));
   check(`${name}: chart colour (--yc) ≥ 3:1 on cards`, ['--card', '--card2'].every((t) => ratio(val(b, '--yc'), val(b, t)) >= 3));
   check(`${name}: ink on the yellow buttons ≥ 12:1`, ratio(val(b, '--ink'), val(b, '--y')) >= 12);
 }

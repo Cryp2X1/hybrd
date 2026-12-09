@@ -87,7 +87,7 @@ export interface Workout extends Rec {
   cadence?: number; // avg steps per minute while moving
   stepsSource?: 'sensor' | 'est';
   /** Heart rate: avg/max bpm and a downsampled series [seconds from start, bpm] */
-  hr?: { avg: number; max: number; samples?: [number, number][]; from?: 'ble' | 'file' | 'strava' };
+  hr?: { avg: number; max: number; samples?: [number, number][]; from?: 'ble' | 'file' };
   kcalMethod?: 'met' | 'hr' | 'device' | 'power';
   /** Indoor / stationary bike variant (type === 'indoor-cycle'). */
   bikeKind?: BikeKind;
@@ -95,7 +95,7 @@ export interface Workout extends Rec {
   maxWatts?: number;
   /** Resistance level as shown on the bike console (unitless; bikes differ). */
   resistance?: number;
-  /** Dedupe key: 'file:<sha256>' or 'strava:<id>' */
+  /** Dedupe key: 'file:<sha256>' */
   extId?: string;
   device?: string; // e.g. "Garmin Forerunner 265" (from the file) or the BLE sensor name
   laps?: Lap[];
