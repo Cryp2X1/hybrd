@@ -4,6 +4,7 @@ import { Icon } from './components/Icon';
 import { useStore } from './lib/store';
 import { useAuth } from './lib/auth';
 import { useRecorder } from './lib/recorder';
+import PageBackdrop, { sectionFor, useBackdropOff } from './components/PageBackdrop';
 import { setCuePrefs } from './lib/cues';
 import { newSeed } from './lib/privacy';
 import Home from './pages/Home';
@@ -108,6 +109,7 @@ export function App() {
   const auth = useAuth();
   const { session } = auth;
   const { s: rec } = useRecorder();
+  const bgOff = useBackdropOff();
   const { badge } = useSocial();
   const { badge: dmBadge } = useMessages();
   const loc = useLocation();
@@ -161,8 +163,14 @@ export function App() {
   }
   const live = rec.status !== 'idle';
   const dmChat = loc.pathname === '/messages/chat';
+  // Section background clip: Home, Social, Train, Fuel. Record only on its classic idle screen (indoor / treadmill / indoor bike):
+  // outdoor run / walk / ride open the map-first screen, and nothing plays behind a map or live tracking (bgOff covers the classic screen's map).
+  const bgSection = sectionFor(loc.pathname);
+  const recClassicIdle = !live && (rec.indoor || rec.type === 'indoor-cycle');
+  const bgOn = bgSection && !(bgSection === 'record' && (!recClassicIdle || bgOff)) ? bgSection : null;
   return (
-    <div className={`shell ${live && loc.pathname === '/record' ? 'focus' : ''} ${loc.pathname.startsWith('/messages') ? 'dm-route' : ''} ${dmChat ? 'dm-chat-open' : ''}`}>
+    <div className={`shell ${bgOn ? 'has-pagebg' : ''} ${live && loc.pathname === '/record' ? 'focus' : ''} ${loc.pathname.startsWith('/messages') ? 'dm-route' : ''} ${dmChat ? 'dm-chat-open' : ''}`}>
+      {bgOn && <PageBackdrop section={bgOn} />}
       <nav className="side-nav" aria-label="Main">
         <div className="side-brand"><Brand /><BetaTag className="side-beta" /></div>
         {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.end}><Icon name={n.icon} />{n.label}{n.to === '/record' && live && <span className="live-dot" style={{ marginLeft: 'auto' }} />}{n.to === '/social' && badge > 0 && <span className="s-badge" style={{ marginLeft: 'auto' }} data-testid="side-social-badge">{badge}</span>}{n.to === '/messages' && dmBadge > 0 && <span className="s-badge" style={{ marginLeft: 'auto' }} data-testid="side-dm-badge">{dmBadge}</span>}</NavLink>)}

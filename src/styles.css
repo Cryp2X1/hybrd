@@ -2573,3 +2573,18 @@ body.in-call { overflow: hidden; }
 .call-debug-row, .call-debug-peer { margin-top: 4px; word-break: break-word; }
 .call-debug-peer { padding-top: 4px; border-top: 1px solid rgba(255,255,255,.12); }
 .call-debug-log { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; color: #9fd0ff; font: inherit; }
+
+/* Section background clips: Home, Social, Record (start screen only), Train, Fuel (Build 2026.12.09-pagebg).
+   Fixed full-bleed layer behind the scrolling content; a stronger, theme-aware shade than sign-in so cards, charts and text stay readable. */
+.page-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--bg) center / cover no-repeat; overflow: hidden; contain: strict; }
+.page-bg-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: 0; transition: opacity .8s ease; background: transparent; }
+.page-bg.is-playing .page-bg-video { opacity: 1; }
+.page-bg-shade { position: absolute; inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 58%, transparent) 0%, color-mix(in srgb, var(--bg) 72%, transparent) 38%, color-mix(in srgb, var(--bg) 88%, transparent) 100%); }
+[data-theme="light"] .page-bg-shade {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 74%, transparent) 0%, color-mix(in srgb, var(--bg) 84%, transparent) 38%, color-mix(in srgb, var(--bg) 93%, transparent) 100%); }
+.shell.has-pagebg .main { position: relative; z-index: 1; }
+.shell.has-pagebg .side-nav { z-index: 2; }
+/* Cards: a touch see-through (no blur: blurring many cards over a playing video costs frames on phones). */
+.shell.has-pagebg .main .card:not(.hero) { background: color-mix(in srgb, var(--card) 92%, transparent); }
+@media (prefers-reduced-motion: reduce) { .page-bg-video { display: none; } }

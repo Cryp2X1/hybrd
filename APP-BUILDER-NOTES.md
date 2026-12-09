@@ -1009,3 +1009,39 @@ A review of the first clip found AI morphing (extra poles growing from the sled 
 **Final file:** public/media/auth-bg.mp4: 720x1280, 24 fps, 178 frames, 7.42 s, H.264 High, yuv420p, +faststart, no audio, 504,144 bytes. Poster public/media/auth-bg-poster.jpg (540 px wide, 16,333 bytes).
 **Integration unchanged:** AuthBackdrop, fallbacks, globIgnores media/**, APP_BUILD 2026.12.09-authbg.
 **Checks:** typecheck clean; build clean (precache 158 entries, no media in sw.js); tools/shoot-authbg.mjs ALL PASSED (iPhone/Android/desktop playing, attributes, loop wraps, reduced motion, Save-Data, load failure). test-legal, test-safety, test-share still fail as before (pre-existing).
+
+
+## 2026-12-09 — Deployed sign-in video background (v2 empty-gym clip) to GitHub Pages (2:49 AM America/New_York)
+
+- Jose approved (“Deploy live now” for Build 2026.12.09-authbg, the v2 empty-gym looping clip). No database change.
+- **Frontend deploy** (fast-forward only, no force, no PR):
+  - main b91f74a44c4355e0b560c25944eedc1bcdc42974 (parent 5bb9c79d33d53315594c87ab7cda3572c33d0fe7).
+  - source f1c8e1212ab07304f911bf897b2f12b8e10340e4 (parent 834cf8e9a002761b59ea942b8b800a0164c0717a). This deploy entry itself was appended after the push, so it is only in the local notes.
+- Build label 2026.12.09-authbg. npm run build clean. dist/version.json build 2026.12.09-authbg. dist/media/auth-bg.mp4 (504,144 bytes) and dist/media/auth-bg-poster.jpg (16,333 bytes) present; no media/ in sw.js precache (158 entries).
+- Pages workflow "pages build and deployment" run 48255292835 succeeded (commit b91f74a44c4355e0b560c25944eedc1bcdc42974, created 2:49:35 AM EST, finished 2:50:00 AM EST).
+- Live https://cryp2x1.github.io/hybrd/ serves assets/index-Cq8mwoi0.js and assets/index-D2TpSXO6.css (same as local dist). All 279 files in dist return 200 live and are byte-identical to local. /hybrd/version.json 200 with build 2026.12.09-authbg. /hybrd/media/auth-bg.mp4 200, video/mp4, 504,144 bytes, Accept-Ranges: bytes; a Range: bytes=0-1023 request returns 206 with Content-Range: bytes 0-1023/504144. Poster 200 image/jpeg. Routes /hybrd/, invite URL, /hybrd/sign-in, /hybrd/sign-up, /hybrd/forgot, /hybrd/reset-password and the other main routes return 200 (route paths without a trailing slash first answer 301 to the slash version, as GitHub Pages does).
+- Release archives: /workspace/hybrd-releases/hybrd-dist.zip, /workspace/hybrd-releases/hybrd-source.tar.gz.
+- After this is live, phones on the old service worker may need to fully close and reopen the app (twice if needed) until Settings shows Build 2026.12.09-authbg.
+
+
+## 2026-12-09 — Section background loops (Build 2026.12.09-pagebg, NOT deployed)
+Jose asked (pt39u) for looping background videos on Home, Social, Record, Train and Fuel that match each section, same approach as the sign-in clip. Built and tested locally only; waiting on Jose's approval before any deploy.
+- Scenes (all generated: still -> video with image_path = last_frame_path, then trim + <=4-frame linear blend at the seam; no people, no text/logos, dark and moody, 9:16, 720x1280 24fps H.264 High CRF 26, faststart, no audio):
+  - Home: rooftop at dawn with a rig, kettlebells and a rower, haze over the skyline (daily hub / hybrid training). bg-home.mp4 286,188 B, 7.42s, blend L=4. Candidate 1 rejected: skyline towers dissolved into fog and came back; c2 prompt kept the skyline fixed.
+  - Social: warm after-hours gym, bokeh pendant lights, empty (community feel). bg-social.mp4 413,328 B, 7.71s, L=3.
+  - Record: wet park road at blue hour, streetlights, mist (outdoor sessions). bg-record.mp4 593,003 B, 7.29s, L=4. c1 rejected (crack lines/puddles appeared on the road), track-still c3 rejected (nonsense crossing lane lines). Blend step ~2x median — the softest seam of the five.
+  - Train: outdoor calisthenics park at dusk, pull-up and parallel bars. bg-train.mp4 558,763 B, 7.29s, L=4.
+  - Fuel: dark kitchen counter, meal-prep bowl (rice, chicken, broccoli, avocado), eggs, veg, rising steam. bg-fuel.mp4 411,475 B, 7.42s, L=4.
+  - Posters (540px JPG): home 21,652; social 24,656; record 51,696; train 26,833; fuel 26,948. Files in public/media/bg-<section>.mp4/.jpg; media/** stays out of the SW precache (checked: no media/ in sw.js).
+  - Frame checks: 0.5s contact sheets, per-frame step diffs, per-block max change vs frame 0 (catches things appearing), seam/wrap diff. Work files in /workspace/pagebg-work/.
+- Code:
+  - New src/components/PageBackdrop.tsx: LoopBackdrop (shared with sign-in), sectionFor(pathname) (exact top-level paths only: / /social /record /train /fuel), setBackdropOff/useBackdropOff switch, reduced-motion and Save-Data -> poster only, onError -> video removed, pause when tab hidden, src removed + load() on unmount (one video at a time, keyed per section).
+  - src/components/AuthBackdrop.tsx now uses LoopBackdrop (same class names, same behaviour).
+  - src/App.tsx renders <PageBackdrop> as a fixed full-bleed layer behind .main on section routes; sub-pages (e.g. /train/log, /progress) get none.
+  - src/pages/Record.tsx turns the backdrop off while its map is shown (safety net).
+  - src/styles.css: .page-bg block, stronger shade than sign-in (dark 58/72/88%, light 74/84/93% of --bg), cards 92% opaque, no blur, theme tokens only.
+  - src/lib/version.ts APP_BUILD 2026.12.09-pagebg. New tools/shoot-pagebg.mjs (demo dist on :4182).
+- Record handling: no video behind the map or live tracking. Outdoor run/walk/ride open the map-first screen -> no backdrop. Recording/paused/live -> no backdrop. The clip only shows on the classic start screen (Indoor / treadmill / indoor bike), decided in App from recorder state so it never flashes.
+- Tests: tsc clean; npm run build clean; tools/shoot-pagebg.mjs ALL PASSED; tools/shoot-authbg.mjs ALL PASSED; tools/test-*.ts all pass except the 3 pre-existing failures (test-legal theme tokens, test-safety theme tokens, test-share "/a opens without onboarding").
+- Previews: /workspace/hybrd-previews/pagebg-<section>-iphone.png, pagebg-train-android.png, pagebg-home-iphone-light.png, pagebg-fuel-iphone-light.png, pagebg-home-desktop.png, bg-<section>.mp4.
+- Concerns: headless Chrome only, not yet on Jose's iPhone / wife's Android; each section streams ~0.3-0.6MB the first time and is not cached offline; Record clip rarely seen because outdoor is map-first.

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { setBackdropOff } from '../components/PageBackdrop';
 import { attachHr, hrForRange } from '../lib/hr';
 import { HrLive, HrPanel, HrButton } from '../components/HeartRate';
 import { MusicButton } from '../components/Music';
@@ -32,6 +33,8 @@ export default function Record() {
   const toast = useToast();
   const [sp] = useSearchParams();
   const [showMap, setShowMap] = useState(false);
+  // No background clip behind the map on the start screen (PageBackdrop).
+  useEffect(() => { setBackdropOff('record-map', showMap); return () => setBackdropOff('record-map', false); }, [showMap]);
   const [primary, setPrimary] = useState<'time' | 'dist'>('time');
   const [finishing, setFinishing] = useState(false);
   const [rpe] = useState(5);
