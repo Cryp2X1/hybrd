@@ -1045,3 +1045,10 @@ Jose asked (pt39u) for looping background videos on Home, Social, Record, Train 
 - Tests: tsc clean; npm run build clean; tools/shoot-pagebg.mjs ALL PASSED; tools/shoot-authbg.mjs ALL PASSED; tools/test-*.ts all pass except the 3 pre-existing failures (test-legal theme tokens, test-safety theme tokens, test-share "/a opens without onboarding").
 - Previews: /workspace/hybrd-previews/pagebg-<section>-iphone.png, pagebg-train-android.png, pagebg-home-iphone-light.png, pagebg-fuel-iphone-light.png, pagebg-home-desktop.png, bg-<section>.mp4.
 - Concerns: headless Chrome only, not yet on Jose's iPhone / wife's Android; each section streams ~0.3-0.6MB the first time and is not cached offline; Record clip rarely seen because outdoor is map-first.
+
+## 2026-12-09 — Section background loops v2 (seam fix, not deployed)
+- Video review flagged v1 section clips for loop-point jumps. v1 backed up in /workspace/auth-bg-work/pagebg-v1/.
+- Home, Social, Record: ping-pong loops (forward + reverse, duplicate end frames dropped), ~14.5–15.3s; Record has tmix=3 deflicker. Reviewed: seamless, approved.
+- Train, Fuel: new stills (calisthenics plaza at dusk; salmon meal-prep counter) animated with a subpixel cosine breathing zoom 1.00→1.05→1.00 over 288 frames (12s), rendered in Python/PIL (/workspace/auth-bg-work/pagebg-v2/zoom.py). Train has film grain + CRF 21 to stop sky banding (1.3MB). Generated-motion versions rejected (anti-gravity dust in reverse, AI streak artifacts, popping dust at wrap).
+- Sizes: home 344KB, social 520KB, record 559KB, train 1.30MB, fuel 363KB. Posters regenerated.
+- tsc + build clean; tools/shoot-pagebg.mjs ALL PASSED. Build label still 2026.12.09-pagebg. Deploy clone /workspace/hybrd-deploy/repo needs these new media copied in at deploy time.
