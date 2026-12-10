@@ -121,7 +121,7 @@ const settings = src('src/pages/Settings.tsx');
 check('Settings: two separate toggles + calm toggle + anchors', ['set-voice-countdown', 'set-voice-distance', 'set-voice-calm', 'id="voice-countdown"', 'id="distance-announcements"'].every((x) => settings.includes(x)));
 check('timer quick toggle', src('src/pages/Timers.tsx').includes('VoiceChip which="countdown"'));
 check('Record quick toggle (map More sheet + classic screen)', src('src/pages/Record.tsx').includes('rm-voice-distance') && src('src/pages/Record.tsx').includes('rec-voice-distance'));
-check('toggles persist to the profile', src('src/components/VoiceToggles.tsx').includes('setProfile({ voiceCues:') && src('src/lib/types.ts').includes('voiceCues?: { countdown?: boolean; distance?: boolean; calm?: boolean }'));
+check('toggles persist to the profile', src('src/components/VoiceToggles.tsx').includes('setProfile({ voiceCues:') && src('src/lib/types.ts').includes('voiceCues?: { countdown?: boolean; distance?: boolean; calm?: boolean;'));
 check('settings search: countdown', searchSettings('countdown').items.some((i) => i.anchor === 'voice-countdown'));
 check('settings search: mile announcements', searchSettings('mile').items.some((i) => i.anchor === 'distance-announcements'));
 check('Help explains lock-screen limits', src('src/pages/Help.tsx').includes('id="voice-cues"') && src('src/pages/Help.tsx').includes('iOS pauses the page'));

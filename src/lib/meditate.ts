@@ -139,8 +139,23 @@ export function pathProgress(all: unknown[], days: number): { done: Set<number>;
 }
 
 // ---------------------------------------------------------------- prefs (synced on the profile as profile.meditate)
+/**
+ * Seconds to wait before a cue's first word so it never talks over a bell that is ringing: a bowl strike rings for ~3 s
+ * (the opening bell at t = 0 too). 0 when no bell was struck in the last margin seconds.
+ */
+export function guidanceDelay(t: number, bellTimes: readonly number[], opts: { startBell?: boolean; margin?: number } = {}): number {
+  const margin = opts.margin ?? 3;
+  const all = opts.startBell ? [0, ...bellTimes] : bellTimes;
+  let d = 0;
+  for (const b of all) if (b <= t + 0.001 && t < b + margin) d = Math.max(d, b + margin - t);
+  return Math.round(d * 1000) / 1000;
+}
+/** After a pause only a cue that began moments ago is repeated; an old one would be confusing. */
+export const REPLAY_WITHIN_S = 25;
+export const shouldReplayOnResume = (t: number, cueT: number) => t - cueT >= 0 && t - cueT <= REPLAY_WITHIN_S;
+
 export interface MeditatePrefs { voice?: boolean; bell?: boolean; bellEvery?: number; habitAfter?: string; habitMin?: number }
-export const medPrefs = (p?: MeditatePrefs) => ({ voice: p?.voice ?? false, bell: p?.bell ?? true, bellEvery: p?.bellEvery, habitAfter: p?.habitAfter || '', habitMin: p?.habitMin || 5 });
+export const medPrefs = (p?: MeditatePrefs) => ({ voice: p?.voice ?? true, bell: p?.bell ?? true, bellEvery: p?.bellEvery, habitAfter: p?.habitAfter || '', habitMin: p?.habitMin || 5 });
 export const HABIT_ANCHORS = ['I make my morning coffee', 'I finish my workout', 'I get home', 'I brush my teeth at night', 'I get into bed', 'my lunch break starts'];
 export const mmss = (s: number) => { const v = Math.max(0, Math.round(s)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
 

@@ -1,12 +1,28 @@
 // /train/meditate/learn/:id — Learn to meditate lessons (plain language, sourced), each linking to a session to try.
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { LESSONS, lessonById, sessionById } from '../data/meditation';
+import { cancelVoice, speakGuidance, speechOk } from '../lib/voiceCues';
+import { unlockAudio } from '../lib/cues';
+import { VoicePicker } from '../components/VoiceToggles';
+import { LESSONS, lessonById, sessionById, type Lesson } from '../data/meditation';
 import { MED_SAFETY_SHORT, levelLabel } from '../lib/meditate';
 import { Page, Card } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { SrcPills } from '../components/SrcPills';
 import { CrisisCard } from '../components/MindBits';
 import '../meditate.css';
+
+/** The lesson as paragraphs for the voice: title, summary, then each heading and paragraph / list item. */
+export const lessonSpeech = (l: Pick<Lesson, 'title' | 'summary' | 'blocks'>): string[] => [l.title + '.', l.summary, ...l.blocks.flatMap((b) => [b.h ? b.h + '.' : '', b.p || '', ...(b.list || [])])].filter(Boolean);
+
+/** Optional "Listen" for a lesson: reads it aloud in your chosen voice; stops when you leave or tap Stop. */
+function ListenBar({ l }: { l: Lesson }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { setOn(false); return () => cancelVoice(); }, [l.id]);
+  if (!speechOk()) return null;
+  const toggle = () => { if (on) { cancelVoice(); setOn(false); return; } unlockAudio(); setOn(true); speakGuidance(lessonSpeech(l), { paraGapMs: 500, rate: 0.92, onDone: () => setOn(false) }); };
+  return <div className="stack" style={{ gap: 8 }}><button type="button" className={'btn ' + (on ? '' : 'y')} onClick={toggle} aria-pressed={on} data-testid="lesson-listen"><Icon name={on ? 'pause' : 'volume'} size={16} />{on ? 'Stop listening' : 'Listen to this lesson'}</button>{on && <VoicePicker compact testid="lesson-voice" />}</div>;
+}
 
 export default function MeditateLesson() {
   const { id = '' } = useParams();
@@ -19,6 +35,7 @@ export default function MeditateLesson() {
     <div className="stack med-root" data-testid="meditate-lesson">
       <Card className="med-lesson">
         <p className="med-lede">{l.summary}</p>
+        <ListenBar l={l} />
         {l.blocks.map((b, k) => <div key={k}>
           {b.h && <h3>{b.h}</h3>}
           {b.p && <p>{b.p}</p>}

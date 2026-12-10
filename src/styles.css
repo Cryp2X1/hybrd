@@ -2591,3 +2591,13 @@ body.in-call { overflow: hidden; }
 
 /* voice countdown / distance quick switch */
 .voice-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13px; }
+/* Female | Male voice picker (Settings, meditation, timers, record) */
+.voice-picker { display: grid; gap: 8px; }
+.vp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vp-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 999px; background: rgba(var(--ovrgb), .06); border: 1px solid var(--line); }
+.vp-seg button { min-width: 84px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: transparent; color: var(--mut); font-weight: 800; font-size: 14px; cursor: pointer; }
+.vp-seg button.on { background: var(--y); color: #111; }
+.vp-seg button:focus-visible, .vp-names .chip:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
+.vp-names { margin: 0; }
+.vp-now { margin: 0; }
+.vp-note { margin: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, .45); background: rgba(251, 191, 36, .10); }

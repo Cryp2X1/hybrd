@@ -17,7 +17,8 @@ import { useAuth } from '../lib/auth';
 import { useSocial } from '../lib/socialStore';
 import { useToast } from '../lib/toast';
 import { unlockAudio, cue } from '../lib/cues';
-import { VoiceToggle } from '../components/VoiceToggles';
+import { VoicePicker, VoiceToggle } from '../components/VoiceToggles';
+import { medPrefs } from '../lib/meditate';
 import { speakNow } from '../lib/voiceCues';
 import { ACTIVITY_LEVELS, fromW, toW, wUnit, wu, stepGoalOf, strideM, hrMaxOf } from '../lib/calc';
 import { burnGoalOf } from '../lib/burn';
@@ -326,6 +327,11 @@ function SoundSettings() {
         <button className="btn sm" onClick={() => { unlockAudio(); cue('go'); }}><Icon name="volume" size={16} />Test sound</button>
       </Card>
       <Card>
+        <div className="card-head" id="voice-choice"><h3>Voice</h3><span className="muted small">Applies to every spoken cue</span></div>
+        <p className="muted small" style={{ marginTop: 0 }}>Pick a female or male voice. It speaks your meditation guidance, the 10-second countdown, mile / km announcements and interval cues — one setting for the whole app. Tap Preview to hear it.</p>
+        <VoicePicker testid="set-voice-picker" />
+      </Card>
+      <Card>
         <div className="card-head" id="voice-countdown"><h3>Voice countdown &amp; distance</h3><span className="muted small">Each has its own switch</span></div>
         <VoiceToggle which="countdown" testid="set-voice-countdown" />
         <div id="distance-announcements"><VoiceToggle which="distance" testid="set-voice-distance" /></div>
@@ -338,7 +344,7 @@ function SoundSettings() {
       </Card>
       <Card>
         <div className="card-head" id="meditation"><h3>Meditation</h3><span className="muted small">Train › Meditate</span></div>
-        <Toggle on={!!p.meditate?.voice} onClick={() => setProfile({ meditate: { ...(p.meditate || {}), voice: !p.meditate?.voice } })} title="Voice guidance" sub="Reads meditation cues aloud with your device’s built-in voice" testid="set-med-voice" />
+        <Toggle on={medPrefs(p.meditate).voice} onClick={() => setProfile({ meditate: { ...(p.meditate || {}), voice: !medPrefs(p.meditate).voice } })} title="Voice guidance" sub="Reads every meditation instruction aloud so you can close your eyes. On by default; turn off to just read" testid="set-med-voice" />
         <Toggle on={p.meditate?.bell !== false} onClick={() => setProfile({ meditate: { ...(p.meditate || {}), bell: p.meditate?.bell === false } })} title="Bells" sub="A soft synthesized bowl at the start, end and optional intervals" testid="set-med-bell" />
         <VoiceToggle which="calm" testid="set-voice-calm" />
         <Link className="link" to="/train?tab=meditate">Open Meditation →</Link>

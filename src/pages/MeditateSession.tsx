@@ -6,9 +6,10 @@ import { todayKey } from '../lib/calc';
 import { acquireWakeLock } from '../lib/cues';
 import { defaultMindQuiz, toolStatus, type MindSession } from '../lib/mind';
 import { sessionById, START_PATH, lessonById } from '../data/meditation';
-import { BREATH_CAUTION, MED_SAFETY_SHORT, PACERS, bellTimes, cueIndexAt, isMedLog, levelLabel, medPrefs, medStats, minutesFor, mmss, orbScale, pacerAt, resolveCues, type MedSession } from '../lib/meditate';
+import { BREATH_CAUTION, MED_SAFETY_SHORT, PACERS, bellTimes, cueIndexAt, guidanceDelay, isMedLog, levelLabel, medPrefs, medStats, minutesFor, mmss, orbScale, pacerAt, resolveCues, shouldReplayOnResume, type MedSession } from '../lib/meditate';
 import { bell, speak, speechOk, stopSpeaking, unlockMeditationAudio, vibrateSoft } from '../lib/meditateAudio';
-import { getVoicePrefs, primeVoice, useVoiceCountdown } from '../lib/voiceCues';
+import { getVoicePrefs, isSpeaking, primeVoice, useVoiceCountdown } from '../lib/voiceCues';
+import { VoicePicker } from '../components/VoiceToggles';
 import { Page, Card, Banner, Pill } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { SrcPills } from '../components/SrcPills';
@@ -98,11 +99,11 @@ function Session({ s }: { s: MedSession }) {
       if (bellOn) bell(3); vibrateSoft([120, 80, 120]);
       log(total, false); return;
     }
-    if (idx !== lastCue.current) { lastCue.current = idx; if (cur && voice) speak(cur.say); }
+    if (idx !== lastCue.current) { lastCue.current = idx; if (cur && voice && !(getVoicePrefs().calm && total - t < 11)) speak(cur.say, { delayMs: Math.round(guidanceDelay(t, bells, { startBell: bellOn }) * 1000) }); } // let a bell ring out first; never talk over the gentle end count
     while (bellIdx.current < bells.length && bells[bellIdx.current] <= t) { if (bells[bellIdx.current] > t - 2) { bell(1); vibrateSoft(60); } bellIdx.current++; }
     if (pacer) {
       const k = pacer.cycle + ':' + pacer.idx;
-      if (k !== lastPacerKey.current) { lastPacerKey.current = k; if (voice && pacer.cycle < 3 && !speechSynthesis.speaking) speak(pacer.phase.label); }
+      if (k !== lastPacerKey.current) { lastPacerKey.current = k; if (voice && pacer.cycle < 3 && !isSpeaking()) speak(pacer.phase.label, { rate: 0.8 }); }
     }
   });
 
@@ -111,16 +112,17 @@ function Session({ s }: { s: MedSession }) {
   useVoiceCountdown({ key: phase === 'run' || phase === 'paused' ? 'med-end' : '', remainMs: (total - t) * 1000, running: phase === 'run', kind: 'calm' });
 
   const start = () => {
-    unlockMeditationAudio(voice); if (!voice && getVoicePrefs().calm) primeVoice();
+    stopSpeaking(); unlockMeditationAudio(voice); if (!voice && getVoicePrefs().calm) primeVoice();
     saved.current = false; setLogged(0); lastCue.current = -2; bellIdx.current = 0; lastPacerKey.current = '';
     reset(); setPhase('run');
     if (bellOn) bell(1);
-    if (voice && cues[0] && cues[0].t === 0) { lastCue.current = 0; speak(cues[0].say); } // first utterance inside the tap (iOS)
+    // The first cue starts right inside the tap when there is no opening bell (iOS); with a bell it waits ~3 s so the bowl rings out, after the silent unlock above.
+    if (voice && cues[0] && cues[0].t === 0) { lastCue.current = 0; speak(cues[0].say, { delayMs: Math.round(guidanceDelay(0, [], { startBell: bellOn }) * 1000) }); }
   };
   const pause = () => { setPhase('paused'); stopSpeaking(); };
-  const resume = () => { unlockMeditationAudio(voice); if (!voice && getVoicePrefs().calm) primeVoice(); setPhase('run'); if (voice && cur) speak(cur.say); };
+  const resume = () => { unlockMeditationAudio(voice); if (!voice && getVoicePrefs().calm) primeVoice(); setPhase('run'); if (voice && cur && shouldReplayOnResume(t, cur.t)) speak(cur.say); };
   const end = () => { stopSpeaking(); const m = log(t, true); if (m) toast(m + ' min logged'); nav(BACK); };
-  const toggleVoice = () => { const v = !voice; setVoice(v); savePref({ voice: v }); if (v) { unlockMeditationAudio(true); if (phase === 'run' && cur) speak(cur.say); } else stopSpeaking(); };
+  const toggleVoice = () => { const v = !voice; setVoice(v); savePref({ voice: v }); if (v) { unlockMeditationAudio(true); if (phase === 'run' && cur) speak(cur.say, { queue: false }); } else stopSpeaking(); };
   const toggleBell = () => { const b = !bellOn; setBellOn(b); savePref({ bell: b }); if (b) { unlockMeditationAudio(false); bell(1, 0.15); } };
 
   const logs = (data.mindsessions as unknown[]).filter(isMedLog);
@@ -145,7 +147,8 @@ function Session({ s }: { s: MedSession }) {
       {s.pacer && <p className="muted small" style={{ margin: 0 }}>{BREATH_CAUTION}</p>}
       <Card>
         {lengths.length > 1 && <div className="field"><span>Length</span><div className="chips" data-testid="meditate-length">{lengths.map((m) => <button key={m} className={'chip ' + (minutes === m ? 'on' : '')} aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} min</button>)}</div></div>}
-        <label className="toggle"><span><b>Voice guidance</b><br /><span className="muted small">{speechOk() ? 'Reads each cue aloud with your device’s built-in voice.' : 'Not available in this browser — cues still appear on screen.'}</span></span><input type="checkbox" data-testid="meditate-voice" checked={voice} disabled={!speechOk()} onChange={toggleVoice} /></label>
+        <label className="toggle"><span><b>Voice guidance</b><br /><span className="muted small">{speechOk() ? 'On: every instruction is read aloud, so you can close your eyes. Off: read it on screen.' : 'Not available in this browser — cues still appear on screen.'}</span></span><input type="checkbox" data-testid="meditate-voice" checked={voice} disabled={!speechOk()} onChange={toggleVoice} /></label>
+        {speechOk() && <div className="med-voicepick"><div className="kicker" style={{ margin: '2px 0 6px' }}>Voice</div><VoicePicker compact testid="med-voice-picker" /></div>}
         <label className="toggle"><span><b>Bells</b><br /><span className="muted small">A soft bowl at the start and end.</span></span><input type="checkbox" data-testid="meditate-bell" checked={bellOn} onChange={toggleBell} /></label>
         {bellOn && <div className="field"><span>Interval bell</span><div className="chips">{[0, 2, 5, 10].map((m) => <button key={m} className={'chip ' + (every === m ? 'on' : '')} aria-pressed={every === m} onClick={() => { setEvery(m); savePref({ bellEvery: m }); }}>{m ? 'Every ' + m + ' min' : 'Off'}</button>)}</div></div>}
         <button className="btn y block" style={{ marginTop: 12 }} data-testid="meditate-start" onClick={start}><Icon name="play" size={18} />Begin · {minutes} min</button>
@@ -159,8 +162,8 @@ function Session({ s }: { s: MedSession }) {
         <button className="med-p-ic" onClick={phase === 'done' ? () => nav(BACK) : pause} aria-label={phase === 'done' ? 'Close' : 'Pause'}><Icon name={phase === 'done' ? 'x' : 'collapse'} size={20} /></button>
         <div className="med-p-title"><b>{s.name}</b><span>{levelLabel(s.level)} · {minutes} min</span></div>
         <div className="row" style={{ gap: 6 }}>
-          <button className={'med-p-ic ' + (voice ? 'on' : '')} onClick={toggleVoice} disabled={!speechOk()} aria-pressed={voice} aria-label="Voice guidance"><Icon name={voice ? 'volume' : 'mute'} size={18} /></button>
-          <button className={'med-p-ic ' + (bellOn ? 'on' : '')} onClick={toggleBell} aria-pressed={bellOn} aria-label="Bells"><Icon name="bell" size={18} /></button>
+          <button className={'med-p-tog ' + (voice ? 'on' : '')} onClick={toggleVoice} disabled={!speechOk()} aria-pressed={voice} aria-label="Voice guidance" data-testid="meditate-player-voice"><Icon name={voice ? 'volume' : 'mute'} size={18} /><span>Voice {voice ? 'on' : 'off'}</span></button>
+          <button className={'med-p-tog ' + (bellOn ? 'on' : '')} onClick={toggleBell} aria-pressed={bellOn} aria-label="Bells" data-testid="meditate-player-bell"><Icon name="bell" size={18} /><span>Bells {bellOn ? 'on' : 'off'}</span></button>
         </div>
       </div>
 
@@ -178,6 +181,7 @@ function Session({ s }: { s: MedSession }) {
         </div>
         <div className="med-p-meta"><span className="mono" data-testid="meditate-elapsed">{mmss(t)}</span><span className="mono">−{mmss(total - t)}</span></div>
         {phase === 'paused' && <p className="med-paused" data-testid="meditate-paused">Paused</p>}
+        {phase === 'paused' && speechOk() && <div className="med-voicepick paused"><VoicePicker compact testid="med-paused-voice" /></div>}
         <div className="med-p-ctrl">
           {phase === 'run' ? <button className="med-p-big" onClick={pause} aria-label="Pause" data-testid="meditate-pause"><Icon name="pause" size={30} /></button>
             : <button className="med-p-big" onClick={resume} aria-label="Resume" data-testid="meditate-resume"><Icon name="play" size={30} /></button>}

@@ -26,7 +26,9 @@ export interface Profile {
   sound?: boolean;
   voice?: boolean;
   /** Voice countdown (last 10 s of every timer), distance announcements (every mi / km), calm = meditation & breathwork countdown. */
-  voiceCues?: { countdown?: boolean; distance?: boolean; calm?: boolean };
+  voiceCues?: { countdown?: boolean; distance?: boolean; calm?: boolean;
+    /** One voice for the whole app (meditation guidance, countdown, distance, cues). Default female. */ gender?: 'female' | 'male';
+    /** A named voice picked on one device (ignored where it isn't installed). */ voiceName?: string };
   hrMax?: number; // user-set max heart rate; otherwise Tanaka 208 − 0.7 × age
   /** Recent race or time trial used for Expert running paces (Daniels VDOT). */
   runRef?: { distM: number; sec: number; date?: string };

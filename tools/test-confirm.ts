@@ -68,7 +68,7 @@ for (const [name, b] of [['dark', dark], ['light', light]] as const) {
 }
 check('.btn.danger is one outlined-danger style (transparent, red border, soft hover, filled on press)', /\.btn\.danger \{ background: transparent;[^}]*border: 1\.5px solid var\(--danger-line\)/.test(styles) && /\.btn\.danger:active \{ background: var\(--danger-fill\)/.test(styles));
 check('Icon "alert" exists', /alert: '/.test(read('src/components/Icon.tsx')));
-check('build tag', /2026\.12\.10-confirm/.test(read('src/lib/version.ts')));
+check('build tag (confirm or a later build)', /APP_BUILD = '2026\.1[2-9]\.\d\d-[a-z]+'/.test(read('src/lib/version.ts')));
 
 console.log('\n' + (n - failed) + '/' + n + ' passed');
 if (failed) process.exit(1);

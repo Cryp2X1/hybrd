@@ -16,7 +16,7 @@ import { isIOS, isStandalone, onWakeLock, unlockAudio, wakeLockSupported } from 
 import type { BikeKind, GpsRoute, Workout } from '../lib/types';
 import { useToast } from '../lib/toast';
 import RecordMapScreen from './RecordMapScreen';
-import { VoiceToggle } from '../components/VoiceToggles';
+import { VoicePicker, VoiceToggle } from '../components/VoiceToggles';
 import { SaveActivityForm, type SaveFields } from '../components/SaveActivity';
 import { useMedia } from '../lib/gallery';
 import { useActivityPublisher } from '../lib/useShare';
@@ -199,6 +199,7 @@ export default function Record() {
       <div data-testid="rm-more">
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}><b>Distance units</b><DistToggle /></div>
         <VoiceToggle which="distance" testid="rm-voice-distance" />
+        <div className="field"><span>Voice</span><VoicePicker compact testid="rm-voice-picker" /></div>
         {s.status === 'idle' && <button className="toggle" style={{ width: '100%' }} onClick={toggleAutoPause}><span><b>Auto-pause</b><div className="muted small">Pauses when you stop for ~10 s (lights, traffic)</div></span><span className={`switch ${s.autoPause ? 'on' : ''}`} /></button>}
         {s.status === 'idle' && <button className="toggle" style={{ width: '100%' }} onClick={() => r.setup({ indoor: true })}><span><b>Indoor / treadmill</b><div className="muted small">Timer only, enter the distance at the end</div></span><span className="switch" /></button>}
         <div className="card" style={{ margin: '10px 0' }}><div className="card-head"><h3>Heart rate</h3><span className="muted small">Optional · Bluetooth</span></div><HrPanel /></div>

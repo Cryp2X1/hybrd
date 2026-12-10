@@ -1,9 +1,11 @@
 // Voice countdown / distance announcement switches: full rows for Settings and Record, a compact chip for timers.
+import { useEffect, useState } from 'react';
 import { Toggle } from './ActivityPrivacy';
 import { Icon } from './Icon';
 import { useStore } from '../lib/store';
 import { unlockAudio } from '../lib/cues';
 import { setVoicePrefs, speakNow, voicePrefsOf, type VoicePrefs } from '../lib/voiceCues';
+import { currentVoice, deviceVoices, fallbackNote, onVoicesChanged, previewLine, resolveVoice, setVoiceChoice, voiceChoiceOf, voiceSupported, voicesFor, type Gender, type VoiceChoice } from '../lib/voices';
 
 type Which = keyof VoicePrefs;
 const COPY: Record<Which, { title: string; sub: string; on: string }> = {
@@ -37,6 +39,79 @@ export function VoiceChip({ which, label, testid }: { which: Which; label: strin
   return (
     <button type="button" className={'chip voice-chip ' + (on ? 'on' : '')} onClick={toggle} aria-pressed={on} data-testid={testid || 'chip-voice-' + which} title={COPY[which].title}>
       <Icon name="volume" size={14} />{label}: {on ? 'On' : 'Off'}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- Female / Male voice (one setting for every voice in the app)
+/** Saves the Female / Male choice (and optionally a named voice) and plays a short preview in it. */
+export function useVoiceChoice() {
+  const { profile, setProfile } = useStore();
+  const [, bump] = useState(0);
+  useEffect(() => onVoicesChanged(() => bump((n) => n + 1)), []); // the voice list loads asynchronously in Chrome
+  const choice = voiceChoiceOf(profile);
+  const list = deviceVoices();
+  const resolved = resolveVoice(list, choice);
+  const preview = () => { unlockAudio(); speakNow(previewLine(currentVoice()), { rate: 0.95, pitch: 0.97 }); };
+  const choose = (gender: Gender, name?: string, say = true) => {
+    unlockAudio(); // inside the tap: unlocks speech on iOS
+    const next: VoiceChoice = name ? { gender, name } : { gender };
+    setVoiceChoice(next);
+    const vc = { ...(profile.voiceCues || {}), gender } as NonNullable<typeof profile.voiceCues>;
+    if (name) vc.voiceName = name; else delete vc.voiceName;
+    setProfile({ voiceCues: vc });
+    if (say) speakNow(previewLine(currentVoice()), { rate: 0.95, pitch: 0.97 });
+  };
+  return { choice, list, resolved, choose, preview, supported: voiceSupported(), note: fallbackNote(resolved, choice) };
+}
+
+const MORE_VOICES = () => {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'iPhone: Settings › Accessibility › Spoken Content › Voices — download an “Enhanced” or “Premium” voice, then reopen HYBRD.';
+  if (/Android/i.test(ua)) return 'Android: Settings › search “Text-to-speech” › install or switch voices, then reopen HYBRD.';
+  if (/Mac/i.test(ua)) return 'Mac: System Settings › Accessibility › Spoken Content › System Voice › Manage Voices.';
+  return 'Windows: Settings › Time & language › Speech › Manage voices. More natural voices appear in Edge.';
+};
+
+/**
+ * The Female | Male switch + named voices + Preview. Changing it changes meditation guidance, the 10-second countdown,
+ * mile / km announcements and every other spoken cue at once. compact = just the switch, Preview and any note.
+ */
+export function VoicePicker({ compact, testid }: { compact?: boolean; testid?: string }) {
+  const v = useVoiceChoice();
+  const tid = testid || 'voice-picker';
+  if (!v.supported) return <p className="muted small" data-testid={tid + '-unsupported'}>Spoken voices aren’t available in this browser. Everything still appears on screen.</p>;
+  const named = voicesFor(v.list, v.choice.gender, 4);
+  const sel = v.choice.name && named.some((x) => x.voice.name === v.choice.name) ? v.choice.name : '';
+  return (
+    <div className="voice-picker" data-testid={tid}>
+      <div className="vp-row">
+        <div className="vp-seg" role="radiogroup" aria-label="Voice">
+          {(['female', 'male'] as Gender[]).map((g) => (
+            <button key={g} type="button" role="radio" aria-checked={v.choice.gender === g} className={v.choice.gender === g ? 'on' : ''} data-testid={tid + '-' + g} onClick={() => v.choose(g, g === v.choice.gender ? v.choice.name : undefined)}>{g === 'female' ? 'Female' : 'Male'}</button>
+          ))}
+        </div>
+        <button type="button" className="btn sm vp-prev" data-testid={tid + '-preview'} onClick={v.preview}><Icon name="volume" size={16} />Preview</button>
+      </div>
+      {!compact && named.length > 1 && <div className="chips vp-names" role="group" aria-label="Choose a voice">
+        <button type="button" className={'chip ' + (!sel ? 'on' : '')} aria-pressed={!sel} data-testid={tid + '-auto'} onClick={() => v.choose(v.choice.gender, undefined)}>Best available</button>
+        {named.map((x) => <button key={x.voice.name + x.voice.lang} type="button" className={'chip ' + (sel === x.voice.name ? 'on' : '')} aria-pressed={sel === x.voice.name} data-testid={tid + '-name'} onClick={() => v.choose(v.choice.gender, x.voice.name)}>{x.label}</button>)}
+      </div>}
+      <p className="muted small vp-now" data-testid={tid + '-now'}>Speaking now: <b>{v.resolved.label}</b></p>
+      {v.note && <p className="vp-note small" role="note" data-testid={tid + '-note'}>{v.note}</p>}
+      {!compact && <p className="muted small" style={{ margin: '6px 0 0' }}>{MORE_VOICES()}</p>}
+    </div>
+  );
+}
+
+/** Compact Voice: Female / Male chip for timer screens: tap to switch, you hear the new voice. */
+export function VoiceGenderChip({ testid }: { testid?: string }) {
+  const v = useVoiceChoice();
+  if (!v.supported) return null;
+  const female = v.choice.gender === 'female';
+  return (
+    <button type="button" className="chip voice-chip" onClick={() => v.choose(female ? 'male' : 'female', undefined)} data-testid={testid || 'chip-voice-gender'} title="Switch between a female and a male voice for every spoken cue">
+      <Icon name="volume" size={14} />Voice: {female ? 'Female' : 'Male'}
     </button>
   );
 }

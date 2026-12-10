@@ -86,7 +86,7 @@ const pp = pathProgress([L(T, 3, { path: 'start:1' }), L(T, 3, { path: 'start:2'
 check('path progress: days 1–2 done, next 3, bogus day ignored', pp.done.size === 2 && pp.next === 3 && pp.pct === 29);
 check('Mind stats still work with meditate rows (counted as mind minutes)', mindStats([], [L(T, 5) as unknown as MindSession], [], T).minutes7 === 5);
 check('Mind program progress ignores meditate rows', programProgress([L(T, 3, { path: 'start:1' }) as unknown as MindSession], 'focus', 5).done.size === 0);
-check('prefs defaults: voice off, bell on, 5-min habit', (() => { const p = medPrefs(undefined); return p.voice === false && p.bell === true && p.habitMin === 5; })());
+check('prefs defaults: voice ON (HB-20: read aloud so eyes can be closed), bell on, 5-min habit', (() => { const p = medPrefs(undefined); return p.voice === true && p.bell === true && p.habitMin === 5; })());
 
 // ---------- wiring
 const app = read('src/App.tsx'), train = read('src/pages/Train.tsx'), post = read('tools/postbuild.mjs'), mind = read('src/lib/mind.ts'), types = read('src/lib/types.ts'), player = read('src/pages/MeditateSession.tsx'), audio = read('src/lib/meditateAudio.ts'), css = read('src/meditate.css');
@@ -96,9 +96,9 @@ check('SessionKind includes meditate; old shape kept', /SessionKind = 'breathe' 
 check('profile.meditate prefs synced with the profile', /meditate\?: import\('\.\/meditate'\)\.MeditatePrefs/.test(types));
 check('player logs to mindsessions with kind meditate', /upsert<MindSession>\('mindsessions', \{[^}]*kind: 'meditate'/.test(player));
 check('player: wake lock, reduced motion, aria-live cue, pause/resume/end', /acquireWakeLock/.test(player) && /prefers-reduced-motion: reduce/.test(player) && /aria-live="polite"/.test(player) && /meditate-pause/.test(player) && /meditate-resume/.test(player) && /meditate-end/.test(player));
-check('iOS: audio + first utterance unlocked inside the Start tap', /const start = \(\) => \{\s*unlockMeditationAudio\(voice\)/.test(player) && /first utterance inside the tap/.test(player));
+check('iOS: audio + first utterance unlocked inside the Start tap', /const start = \(\) => \{\s*stopSpeaking\(\); unlockMeditationAudio\(voice\)/.test(player) && /first cue starts right inside the tap/.test(player));
 check('bell is synthesized (no audio files)', /createOscillator/.test(audio) && !/\.mp3|\.wav|\.ogg|new Audio\(/.test(audio));
-check('speech cancels before speaking (no pile-up)', /speechSynthesis\.cancel\(\);\s*const u = new SpeechSynthesisUtterance/.test(audio));
+check('speech cancels before speaking (no pile-up)', /speakGuidance\(text, \{ queue: true/.test(audio) && /cancelVoice\(\);\s*runGuide/.test(read('src/lib/voiceCues.ts')));
 check('player CSS: safe areas + reduced motion', /var\(--sat\)/.test(css) && /var\(--sab\)/.test(css) && /prefers-reduced-motion: reduce/.test(css));
 check('settings search finds meditation', searchSettings('meditation').items.some((r) => /Meditation/.test(r.label)) && ITEMS.some((i) => i.anchor === 'meditation') && read('src/pages/Settings.tsx').includes('id="meditation"'));
 check('Help has a meditation section', read('src/pages/Help.tsx').includes('id="meditation"'));

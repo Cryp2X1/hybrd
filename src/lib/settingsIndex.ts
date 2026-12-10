@@ -69,6 +69,7 @@ export const ITEMS: SettingsItem[] = [
   // sounds
   { label: 'Sounds & vibration', section: 'notifications', keywords: 'beeps haptics' },
   { label: 'Voice cues', section: 'notifications', keywords: 'spoken interval names audio coach' },
+  { label: 'Voice: female or male', section: 'notifications', anchor: 'voice-choice', keywords: 'voice female male man woman men women gender speaker accent preview samantha daniel spoken audio guidance meditation countdown announcements choose' },
   { label: 'Voice countdown (last 10 sec)', section: 'notifications', anchor: 'voice-countdown', keywords: 'countdown count down ten seconds 10 9 8 3 2 1 timer interval rest tabata emom amrap hold plank spoken voice audio' },
   { label: 'Distance announcements (every mile/km)', section: 'notifications', anchor: 'distance-announcements', keywords: 'mile km kilometer split pace speed spoken voice announce gps run walk ride bike audio coach' },
   { label: 'Meditation & breathwork end countdown', section: 'notifications', anchor: 'meditation', keywords: 'gentle countdown meditate breathe calm voice' },

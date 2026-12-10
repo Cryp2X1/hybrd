@@ -1,6 +1,6 @@
 // Train › Meditation audio: a synthesized singing-bowl bell (Web Audio, no recordings) and optional voice guidance
 // (Web Speech API). iOS Safari only allows both after a tap, so the player calls unlockMeditationAudio() in Start.
-import { pickVoice, speechOk } from './voiceCues';
+import { cancelVoice, speakGuidance, speechOk, type GuideOpts } from './voiceCues';
 export { speechOk };
 let ctx: AudioContext | null = null;
 
@@ -43,16 +43,10 @@ export function bell(strikes = 1, volume = 0.22) {
   }
 }
 
-/** Speak a cue calmly. Cancels anything still being spoken so cues never pile up after a pause or a slow device. */
-export function speak(text: string) {
-  if (!speechOk()) return;
-  try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
-    u.rate = 0.88; u.pitch = 0.95; u.volume = 1;
-    speechSynthesis.speak(u);
-  } catch { /* ignore */ }
-}
-export function stopSpeaking() { try { if (speechOk()) speechSynthesis.cancel(); } catch { /* ignore */ } }
+/**
+ * Speak a cue calmly in the voice chosen in Settings (Female / Male): sentence by sentence, slower, with natural pauses.
+ * By default a new cue waits for the one still being read (never cuts a sentence off); opts.delayMs lets a bell ring out first.
+ */
+export function speak(text: string, o: GuideOpts = {}) { speakGuidance(text, { queue: true, ...o }); }
+export function stopSpeaking() { cancelVoice(); }
 export function vibrateSoft(p: number | number[]) { try { if ('vibrate' in navigator) navigator.vibrate(p); } catch { /* not supported (iOS) */ } }

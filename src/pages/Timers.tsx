@@ -19,7 +19,7 @@ import { ExpertNote } from '../components/Expert';
 import { Link } from 'react-router-dom';
 import { BackyardTimer } from '../components/BackyardTimer';
 import { activeUltra, planOf, sessionAt, unitText } from '../lib/ultra';
-import { VoiceChip } from '../components/VoiceToggles';
+import { VoiceChip, VoiceGenderChip } from '../components/VoiceToggles';
 
 type T = 'stopwatch' | 'countdown' | 'interval' | 'tabata' | 'emom' | 'amrap' | 'hyrox' | 'plan' | 'ultra' | 'backyard';
 
@@ -146,7 +146,7 @@ export default function Timers() {
   return (
     <Page title="Timers" kicker="Chronometer · Intervals · HYROX" wide actions={<><HrButton /><MusicButton /></>}>
       <Segmented value={t} onChange={(v) => setSp({ t: v })} options={[...(t === 'plan' && sess?.plan ? [{ v: 'plan' as T, label: 'Session' }] : []), ...(t === 'ultra' && ultraSess ? [{ v: 'ultra' as T, label: 'Ultra session' }] : []), { v: 'stopwatch', label: 'Stopwatch' }, { v: 'countdown', label: 'Countdown' }, { v: 'interval', label: 'Intervals' }, { v: 'tabata', label: 'Tabata' }, { v: 'emom', label: 'EMOM' }, { v: 'amrap', label: 'AMRAP' }, { v: 'hyrox', label: 'HYROX Sim' }, { v: 'backyard', label: 'Backyard' }]} />
-      {t !== 'stopwatch' && <div className="chips voice-row" style={{ margin: '4px 0 10px' }}><VoiceChip which="countdown" label="Voice countdown" testid="timer-voice-chip" /></div>}
+      {t !== 'stopwatch' && <div className="chips voice-row" style={{ margin: '4px 0 10px' }}><VoiceChip which="countdown" label="Voice countdown" testid="timer-voice-chip" /><VoiceGenderChip testid="timer-voice-gender" /></div>}
       {isIOS() && !isStandalone() && <Banner tone="warn">iPhone: sounds work after you tap Start; there’s no vibration on iOS. Add HYBRD to your Home Screen to keep the screen awake (iOS 18.4+).</Banner>}
       <HrLive />
       <div className="desk-grid">
