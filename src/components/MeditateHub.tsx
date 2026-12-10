@@ -1,5 +1,6 @@
 // Train › Meditate tab: sessions by level, the 7-day Start Here path, Learn to meditate lessons and your practice stats.
 import { Link, useSearchParams } from 'react-router-dom';
+import { askConfirm, compactFacts } from '../lib/confirm';
 import { useStore } from '../lib/store';
 import { todayKey } from '../lib/calc';
 import { Card, Segmented, Pill, Banner, Empty } from './ui';
@@ -124,7 +125,7 @@ function Progress({ logs }: { logs: MedLog[] }) {
       <div className="card-head"><h3>Recent sessions</h3></div>
       {recent.length ? <ul className="med-recent" data-testid="meditate-recent">{recent.map((l) => { const s = sessionById(l.ref); return <li key={l.id}>
         <div style={{ flex: 1 }}><b>{s?.name || 'Meditation'}</b><span className="muted small">{new Date(l.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {l.minutes} min{l.level ? ' · ' + levelLabel(l.level) : ''}{l.path ? ' · Start here day ' + l.path.split(':')[1] : ''}{l.partial ? ' · ended early' : ''}</span></div>
-        <button className="icon-btn" aria-label={'Delete ' + (s?.name || 'session') + ' on ' + l.date} onClick={() => confirm('Delete this session from your log?') && remove('mindsessions', l.id)}><Icon name="trash" size={16} /></button>
+        <button className="icon-btn" aria-label={'Delete ' + (s?.name || 'session') + ' on ' + l.date} onClick={async () => { if (await askConfirm({ title: 'Delete this session?', body: 'It will be removed from your meditation log and your streak totals.', facts: compactFacts([s?.name, l.date]), confirmLabel: 'Delete session', cancelLabel: 'Keep it', permanent: true, icon: 'trash' })) remove('mindsessions', l.id); }}><Icon name="trash" size={16} /></button>
       </li>; })}</ul> : <Empty title="No sessions yet" icon="mind">Finish a session (or sit for at least a minute) and it shows up here.</Empty>}
     </Card>
   </>;

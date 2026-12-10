@@ -1,5 +1,6 @@
 // Profile photo: avatar (initials fallback), crop editor, and the Me › profile + gallery preview cards.
 import { useEffect, useRef, useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link } from 'react-router-dom';
 import { Icon } from './Icon';
 import { Card, Sheet } from './ui';
@@ -109,7 +110,7 @@ export function ProfilePhotoCard() {
         <div className="stack">
           <button className="btn block" onClick={() => lib.current?.click()}><Icon name="image" size={18} />Choose a photo</button>
           <button className="btn block" onClick={() => cam.current?.click()}><Icon name="camera" size={18} />Take a selfie</button>
-          {avatarUrl && <button className="btn block danger" onClick={async () => { await removeAvatar(); setMenu(false); toast('Profile photo removed'); }}><Icon name="trash" size={18} />Remove photo</button>}
+          {avatarUrl && <button className="btn block danger" onClick={async () => { if (!(await askConfirm({ title: 'Remove your profile photo?', body: 'Your photo will be removed and your initials will show instead.', confirmLabel: 'Remove photo', cancelLabel: 'Keep photo', icon: 'trash' }))) return; await removeAvatar(); setMenu(false); toast('Profile photo removed'); }}><Icon name="trash" size={18} />Remove photo</button>}
           <p className="muted small">Only you see it. It stays on this device{user ? ' and in your private account storage' : ''}.</p>
         </div>
       </Sheet>

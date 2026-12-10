@@ -2,6 +2,7 @@
 // Take time off, Delete account (30 days to reopen), Community Guidelines, How reporting works and the moderator
 // queue (/moderation — moderators only; the database checks profiles.is_moderator on every call).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, useNavigate } from 'react-router-dom';
 import { Page, Card, Banner, Empty } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -183,7 +184,7 @@ function DemoTools() {
         <button className="btn sm" disabled={busy} onClick={() => run(() => sf.backend!.simulateDecision!({ kind: 'restrict_messaging', guideline: 'respect', days: 7, note: 'Demo: pretend some messages broke the respect rule.' }), 'Simulated: messaging restricted for 7 days')} data-testid="sim-restrict">Simulate a 7-day messaging restriction</button>
         <button className="btn sm" disabled={busy} onClick={() => sf.previewLogin()} data-testid="sim-login">Preview logging back in</button>
         <button className="btn sm" onClick={() => nav('/moderation')} data-testid="sim-queue">Open the demo moderation queue</button>
-        <button className="btn sm ghost" disabled={busy} onClick={() => { if (confirm('Reset the safety demo? Simulated decisions, appeals, reports and account changes on this device are cleared.')) run(() => sf.backend!.resetDemo!(), 'Safety demo reset'); }}>Reset safety demo</button>
+        <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await askConfirm({ title: 'Reset the safety demo?', body: 'Simulated decisions, appeals, reports and account changes on this device are cleared.', confirmLabel: 'Reset demo', tone: 'caution', icon: 'refresh' })) run(() => sf.backend!.resetDemo!(), 'Safety demo reset'); }}>Reset safety demo</button>
       </div>
     </Card>
   );
@@ -488,7 +489,7 @@ function ReportItem({ r, onAct }: { r: QueueReport; onAct: (a: { store: 'social'
           <button className="btn sm ghost" onClick={() => onAct({ ...base, action: 'dismiss' }, 'Dismissed')} data-testid="mod-dismiss">Dismiss</button>
           {content && <button className="btn sm" onClick={() => onAct({ ...base, action: 'remove_content' }, 'Content removed')} data-testid="mod-remove">Remove content</button>}
           <button className="btn sm" onClick={() => onAct({ ...base, action: 'restrict_messaging', days }, `Messaging restricted for ${days} days`)} data-testid="mod-restrict">Restrict messaging</button>
-          <button className="btn sm danger" onClick={() => { if (confirm(`Suspend this account for ${days} days?`)) onAct({ ...base, action: 'suspend', days }, `Suspended for ${days} days`); }} data-testid="mod-suspend">Suspend {days} d</button>
+          <button className="btn sm danger" onClick={async () => { if (await askConfirm({ title: `Suspend this account for ${days} days?`, body: 'A temporary suspension will be applied to the account.', confirmLabel: `Suspend ${days} days`, icon: 'ban' })) onAct({ ...base, action: 'suspend', days }, `Suspended for ${days} days`); }} data-testid="mod-suspend">Suspend {days} d</button>
         </div>
       </div>
     </Card>

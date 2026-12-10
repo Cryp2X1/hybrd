@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { useNow } from '../lib/useNow';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStore, uid } from '../lib/store';
@@ -258,7 +259,7 @@ export default function Fasting() {
           <div className={`fast-dot ${metTarget(l) ? 'met' : ''}`}>{metTarget(l) ? <Icon name="check" size={14} /> : null}</div>
           <div className="fr-main"><div className="fr-name">{l.kind === 'lowcal' ? `Low-calorie day · ${protocolById(l.protocol)?.tag || ''}` : `${fmtDur(l.end! - l.start)} of ${l.targetH} h`}</div>
             <div className="fr-sub">{l.kind === 'lowcal' ? prettyDay(l.date) : `${prettyDay(dayOf(l.start))} ${hm(l.start)} → ${dayOf(l.end!) !== dayOf(l.start) ? prettyDay(dayOf(l.end!)) + ' ' : ''}${hm(l.end!)}`}</div></div>
-          <button className="icon-btn" aria-label="Delete entry" onClick={() => { remove('fasts', l.id); toast('Entry deleted'); }}><Icon name="trash" size={16} /></button>
+          <button className="icon-btn" aria-label="Delete entry" onClick={async () => { if (!(await askConfirm({ title: 'Delete this fast?', body: 'It will be removed from your fasting history.', confirmLabel: 'Delete entry', cancelLabel: 'Keep it', permanent: true, icon: 'trash' }))) return; remove('fasts', l.id); toast('Entry deleted'); }}><Icon name="trash" size={16} /></button>
         </div>)}
       </Card>
     </div>;

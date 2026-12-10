@@ -1,6 +1,7 @@
 // Friends & Stories UI pieces shared by the Social pages: avatars with SAMPLE badges, the demo banner and the
 // connect / sign-in / age gates, post cards, workout cards, the stories ring + viewer, share and report sheets.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
 import { Card, Sheet } from './ui';
@@ -238,12 +239,12 @@ export function PostCard({ post, onChange, onRemoved, detail }: { post: PostView
         <div className="s-menu">
           {p.mine ? <>
             <button onClick={() => { setMenu(false); setEditing(true); }}><Icon name="edit" />Edit post</button>
-            <button className="bad" onClick={() => { if (confirm('Delete this post? This can’t be undone.')) run(() => backend!.deletePost(p.id), 'Post deleted', true); else setMenu(false); }}><Icon name="trash" />Delete post</button>
+            <button className="bad" onClick={async () => { if (await askConfirm({ title: 'Delete this post?', body: 'It will be removed from HYBRD for everyone who can see it.', confirmLabel: 'Delete post', cancelLabel: 'Keep post', permanent: true, icon: 'trash' })) run(() => backend!.deletePost(p.id), 'Post deleted', true); else setMenu(false); }}><Icon name="trash" />Delete post</button>
           </> : <>
             <button onClick={() => run(() => backend!.hidePost(p.id), 'Post hidden from your feed', true)}><Icon name="eyeoff" />Hide this post</button>
             <button onClick={() => { setMenu(false); setReport({ type: 'post', id: p.id, who: p.author, preview: p.text.slice(0, 140) || undefined }); }} data-testid="report-post"><Icon name="flag" />Report post</button>
             {p.media.length > 0 && <button onClick={() => { setMenu(false); setReport({ type: 'media', id: p.id, who: p.author }); }} data-testid="report-media"><Icon name="image" />Report photo or video</button>}
-            <button className="bad" onClick={() => { if (confirm(`Block @${p.author.username}? You won’t see each other anywhere on HYBRD, and you’ll stop being friends.`)) run(() => backend!.act({ type: 'block', other: p.author.id }), `Blocked @${p.author.username}`, true); else setMenu(false); }}><Icon name="ban" />Block @{p.author.username}</button>
+            <button className="bad" onClick={async () => { if (await askConfirm({ title: `Block @${p.author.username}?`, body: 'You won’t see each other anywhere on HYBRD, and you’ll stop being friends.', confirmLabel: 'Block', icon: 'ban' })) run(() => backend!.act({ type: 'block', other: p.author.id }), `Blocked @${p.author.username}`, true); else setMenu(false); }}><Icon name="ban" />Block @{p.author.username}</button>
           </>}
         </div>
       </Sheet>
@@ -347,7 +348,7 @@ export function StoryViewer({ stories, startAuthor, onClose, onDeleted }: { stor
         <SAvatar p={s.author} size={34} />
         <Who p={s.author} sub={<>{timeAgo(s.createdAt)} · {storyTimeLeft(s)} {audIcon(s.audience)}</>} to={false} />
         <span className="spacer" />
-        {mine ? <button className="icon-btn" aria-label="Delete story" onClick={async (e) => { e.stopPropagation(); if (!confirm('Delete this story?')) return; try { await backend!.deleteStory(s.id); toast('Story deleted'); onDeleted(); onClose(); } catch (er) { toast(friendlyError(er)); } }}><Icon name="trash" /></button>
+        {mine ? <button className="icon-btn" aria-label="Delete story" onClick={async (e) => { e.stopPropagation(); if (!(await askConfirm({ title: 'Delete this story?', body: 'It will be removed for everyone who can see it.', confirmLabel: 'Delete story', cancelLabel: 'Keep story', permanent: true, icon: 'trash' }))) return; try { await backend!.deleteStory(s.id); toast('Story deleted'); onDeleted(); onClose(); } catch (er) { toast(friendlyError(er)); } }}><Icon name="trash" /></button>
           : <button className="icon-btn" aria-label="Report story" onClick={(e) => { e.stopPropagation(); setReport(true); }}><Icon name="flag" /></button>}
         <button className="icon-btn" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }}><Icon name="x" /></button>
       </div>
@@ -372,7 +373,7 @@ export function RelButton({ p, rel, onDone }: { p: PublicProfile; rel: string; o
     try { const r = await backend.act(a); toast(r === 'accepted' ? `You and ${p.displayName} are now friends` : ok); await refresh(); onDone?.(); } catch (e) { toast(friendlyError(e)); } finally { setBusy(false); }
   };
   if (rel === 'self') return <Link className="btn sm" to="/social/setup">Edit profile</Link>;
-  if (rel === 'friends') return <button className="btn sm" disabled={busy} onClick={() => { if (confirm(`Unfriend ${p.displayName}? They won’t be notified.`)) go({ type: 'unfriend', other: p.id }, 'Unfriended'); }} data-testid="rel-friends"><Icon name="usercheck" size={16} />Friends</button>;
+  if (rel === 'friends') return <button className="btn sm" disabled={busy} onClick={async () => { if (await askConfirm({ title: `Unfriend ${p.displayName}?`, body: 'They won’t be notified.', confirmLabel: 'Unfriend', tone: 'caution', icon: 'minus' })) go({ type: 'unfriend', other: p.id }, 'Unfriended'); }} data-testid="rel-friends"><Icon name="usercheck" size={16} />Friends</button>;
   if (rel === 'outgoing') return <button className="btn sm" disabled={busy} onClick={() => go({ type: 'cancel', to: p.id }, 'Request cancelled')} data-testid="rel-cancel">Requested · Cancel</button>;
   if (rel === 'incoming') return <span className="row"><button className="btn sm y" disabled={busy} onClick={() => go({ type: 'accept', from: p.id }, 'Friend added')}>Accept</button><button className="btn sm ghost" disabled={busy} onClick={() => go({ type: 'decline', from: p.id }, 'Request declined')}>Decline</button></span>;
   if (rel === 'blocked') return <button className="btn sm" disabled={busy} onClick={() => go({ type: 'unblock', other: p.id }, 'Unblocked')}>Unblock</button>;

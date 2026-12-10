@@ -1,6 +1,7 @@
 // /mind — Mind & Recovery hub. Tabs: Today (check-in → readiness), Breathe, Skills (programs + HYBRD Pulse), Recover, Journal, Trends, Evidence.
 // Logic lives in src/lib/mind.ts (tested by tools/test-mind.ts); content + sources in src/data/mindContent.ts.
 import { useMemo, useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStore, uid } from '../lib/store';
 import { prettyDay, todayKey } from '../lib/calc';
@@ -142,7 +143,7 @@ export default function Mind() {
   const HistoryList = (n: number) => <ul className="mn-hist" data-testid="pulse-history">{screens.slice(0, n).map((s) => { const o = screenOutcome(s, minor); const pr = pulseScore(s.pulse); return <li key={s.id}>
     <span>{prettyDay(s.date)}</span>{pr ? <span className="mono">Pulse {pr.score}</span> : isLegacyScreen(s) ? <span className="muted">Older format (retired)</span> : null}
     <span className={`mn-lvl ${o.level}`}>{o.title}</span>{s.localOnly && <Icon name="lock" size={12} />}
-    <button className="icon-btn" aria-label="Delete check-in" onClick={() => remove('screens', s.id)}><Icon name="trash" size={14} /></button></li>; })}</ul>;
+    <button className="icon-btn" aria-label="Delete check-in" onClick={async () => { if (await askConfirm({ title: 'Delete this check-in?', body: 'It will be removed from your history.', confirmLabel: 'Delete check-in', cancelLabel: 'Keep it', permanent: true, icon: 'trash' })) remove('screens', s.id); }}><Icon name="trash" size={14} /></button></li>; })}</ul>;
   const PulseCard = (onToday: boolean) => <Card>
     <div className="kicker">Weekly · ~1 minute · optional</div>
     <h3>HYBRD Pulse</h3>
@@ -317,7 +318,7 @@ export default function Mind() {
         <div className="mn-entries" data-testid="mind-journal-list">{journal.slice(0, 40).map((j) => <div key={j.id} className="mn-entry">
           <div className="mn-entry-h"><span className="kicker">{prettyDay(j.date)} · {J_KINDS.find((k) => k.v === j.kind)?.label}{j.program ? ` · ${PROGRAMS.find((p) => j.program!.startsWith(p.id))?.name || 'Program'}` : ''}</span>{j.localOnly && <Icon name="lock" size={12} />}
             <button className="icon-btn" aria-label="Edit entry" onClick={() => { setJEdit(j); setJKind(j.kind); setJText(j.text); }}><Icon name="edit" size={14} /></button>
-            <button className="icon-btn" aria-label="Delete entry" onClick={() => { remove('journal', j.id); toast('Entry deleted'); }}><Icon name="trash" size={14} /></button></div>
+            <button className="icon-btn" aria-label="Delete entry" onClick={async () => { if (!(await askConfirm({ title: 'Delete this journal entry?', body: 'What you wrote will be permanently removed.', confirmLabel: 'Delete entry', cancelLabel: 'Keep it', permanent: true, icon: 'trash' }))) return; remove('journal', j.id); toast('Entry deleted'); }}><Icon name="trash" size={14} /></button></div>
           {j.prompt && <div className="muted small">{j.prompt}</div>}
           <p>{j.text}</p>
         </div>)}</div>

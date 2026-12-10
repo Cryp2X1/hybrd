@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStore, uid } from '../lib/store';
 import { useNow } from '../lib/useNow';
@@ -254,7 +255,7 @@ export default function Sleep() {
             <div className={`fast-dot ${l.hours >= 7 ? 'met' : ''}`}>{l.hours >= 7 ? <Icon name="check" size={14} /> : null}</div>
             <div className="fr-main"><div className="fr-name">{l.hours} h · quality {l.quality}/5</div><div className="fr-sub">{prettyDay(l.date)}{l.caffeineLate ? ' · late caffeine' : ''}{l.alcohol ? ' · alcohol' : ''}{l.lateMeal ? ' · late meal' : ''}{l.snack ? ` · ${l.snack}` : ''}</div></div>
             <button className="icon-btn" aria-label="Edit night" onClick={() => setForm(l)}><Icon name="edit" size={16} /></button>
-            <button className="icon-btn" aria-label="Delete night" onClick={() => { remove('sleeps', l.id); toast('Night deleted'); }}><Icon name="trash" size={16} /></button>
+            <button className="icon-btn" aria-label="Delete night" onClick={async () => { if (!(await askConfirm({ title: 'Delete this night?', body: 'It will be removed from your sleep log and your sleep averages.', confirmLabel: 'Delete night', cancelLabel: 'Keep it', permanent: true, icon: 'trash' }))) return; remove('sleeps', l.id); toast('Night deleted'); }}><Icon name="trash" size={16} /></button>
           </div>)}
         </Card>
       </div>

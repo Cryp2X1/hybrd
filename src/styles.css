@@ -13,6 +13,8 @@
   --ovrgb: 255, 255, 255; --glass: rgba(10,10,10,.92); --scrim: rgba(0,0,0,.66); --shadow: rgba(0,0,0,.45);
   --tint-y-bg: #19170a; --tint-y-bd: #5a4a12;
   --bad-bg: #1a0f0f; --bad-bd: #4a1f1f;
+  --danger-fill: #dc2626; --danger-fill-hi: #ef4444; --danger-fg: #ffffff; --danger-soft: rgba(239,68,68,.14); --danger-line: rgba(239,68,68,.55);
+  --caution-t: #ffb86b; --caution-fill: #f59e0b; --caution-fill-hi: #fbbf24; --caution-fg: #1a1100; --caution-soft: rgba(245,158,11,.14); --caution-line: rgba(245,158,11,.55);
   --tint-ok-bg: #0c1a11; --tint-ok-bd: #1d4a2d;
   --tint-info-bg: #0d1a26; --tint-info-bd: #1f4566;
   --tint-warn-bg: #2a1a0a; --tint-warn-bd: #5a3a12;
@@ -29,6 +31,8 @@
   --ovrgb: 20, 20, 20; --glass: rgba(255,255,255,.92); --scrim: rgba(10,10,10,.45); --shadow: rgba(20,20,20,.16);
   --tint-y-bg: #fff8d1; --tint-y-bd: #ecd770;
   --bad-bg: #fef2f2; --bad-bd: #fbcaca;
+  --danger-fill: #dc2626; --danger-fill-hi: #b91c1c; --danger-fg: #ffffff; --danger-soft: rgba(220,38,38,.08); --danger-line: rgba(220,38,38,.5);
+  --caution-t: #9a4406; --caution-fill: #f59e0b; --caution-fill-hi: #d97706; --caution-fg: #1a1100; --caution-soft: rgba(217,119,6,.1); --caution-line: rgba(217,119,6,.5);
   --tint-ok-bg: #f0fdf4; --tint-ok-bd: #b7e8c8;
   --tint-info-bg: #eff6ff; --tint-info-bd: #bcd4f7;
   --tint-warn-bg: #fff4e5; --tint-warn-bd: #f7cf9a;
@@ -139,7 +143,10 @@ p { margin: 0 0 10px; }
 .btn.y { background: var(--y); color: #0a0a0a; border-color: var(--y); }
 .btn.y:hover { background: var(--y2); }
 .btn.ghost { background: transparent; }
-.btn.danger { color: var(--bad-t); border-color: var(--bad-bd); background: var(--bad-bg); }
+.btn.danger { background: transparent; color: var(--bad-t); border: 1.5px solid var(--danger-line); }
+.btn.danger:hover { background: var(--danger-soft); border-color: var(--danger-line); }
+.btn.danger:active { background: var(--danger-fill); border-color: var(--danger-fill); color: var(--danger-fg); }
+.btn.danger:disabled { opacity: .5; }
 .btn.sm { height: 38px; padding: 0 14px; border-radius: 11px; font-size: 13.5px; }
 .btn.block { width: 100%; }
 .btn.big { height: 60px; font-family: var(--head); font-weight: 400; font-size: 22px; letter-spacing: .04em; text-transform: uppercase; }

@@ -125,7 +125,7 @@ check('toggles persist to the profile', src('src/components/VoiceToggles.tsx').i
 check('settings search: countdown', searchSettings('countdown').items.some((i) => i.anchor === 'voice-countdown'));
 check('settings search: mile announcements', searchSettings('mile').items.some((i) => i.anchor === 'distance-announcements'));
 check('Help explains lock-screen limits', src('src/pages/Help.tsx').includes('id="voice-cues"') && src('src/pages/Help.tsx').includes('iOS pauses the page'));
-check('build tag', src('src/lib/version.ts').includes('2026.12.10-voicecues'));
+check('build tag (voicecues or a later build)', /APP_BUILD = '2026\.1[2-9]\.\d\d-[a-z]+'/.test(src('src/lib/version.ts')));
 
 console.log('\n' + (n - failed) + '/' + n + ' passed');
 if (failed) process.exit(1);

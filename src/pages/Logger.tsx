@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { askConfirm, compactFacts, countFact, durationFact } from '../lib/confirm';
 import { attachHr } from '../lib/hr';
 import { HrButton, HrLive } from '../components/HeartRate';
 import { MusicButton } from '../components/Music';
@@ -81,7 +82,16 @@ export default function Logger() {
     const t: Template = { id: uid(), updatedAt: Date.now(), name, type: d.type, exercises: d.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ reps: s.reps, weightKg: s.weightKg, timeSec: s.timeSec, distanceM: s.distanceM })) })) };
     upsert<Template>('templates', t); toast('Saved to My workouts');
   };
-  const discard = () => { if (confirm('Discard this workout?')) { localStorage.removeItem(KEY); nav('/train'); } };
+  const discard = async () => {
+    const logged = d.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done || s.reps || s.timeSec || s.distanceM || s.weightKg).length, 0);
+    const ok = await askConfirm({
+      title: 'Discard this workout?',
+      body: `“${d.title || 'Workout'}” won’t be saved to your history. Everything you logged in it is thrown away.`,
+      facts: compactFacts([countFact(d.exercises.length, 'exercise'), logged > 0 && `${logged} ${logged === 1 ? 'set' : 'sets'} logged`, durationFact(elapsed)]),
+      confirmLabel: 'Discard workout', cancelLabel: 'Keep training', permanent: true, icon: 'trash', testid: 'discard-confirm',
+    });
+    if (ok) { localStorage.removeItem(KEY); nav('/train'); }
+  };
   const list = EXERCISES.filter((e) => !pq || e.name.toLowerCase().includes(pq.toLowerCase()) || e.muscles.toLowerCase().includes(pq.toLowerCase()));
 
   return (
@@ -129,7 +139,7 @@ export default function Logger() {
       <div className="row wrap" style={{ marginBottom: 20 }}>
         <button className="btn y" onClick={save}>Finish & save</button>
         <button className="btn" onClick={saveTemplate}>Save as template</button>
-        <button className="btn danger" onClick={discard}>Discard</button>
+        <button className="btn danger" onClick={discard} data-testid="logger-discard"><Icon name="trash" size={18} />Discard</button>
       </div>
 
       <Sheet open={picker} onClose={() => setPicker(false)} title="Add exercise">

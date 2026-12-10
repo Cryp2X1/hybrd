@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStore, uid } from '../lib/store';
 import { addDays, fmtTime, prettyDay, todayKey } from '../lib/calc';
@@ -239,7 +240,7 @@ export default function Burn() {
       <Sheet open={!!edit} onClose={() => { setEdit(null); if (sp.get('add')) set({ add: null }); }} title={edit?.id ? 'Edit burned calories' : 'Add burned calories'}>
         {edit && <BurnForm key={edit.id || 'new'} init={edit} weightKg={profile.weightKg} today={today}
           onSave={(b) => { upsert<BurnEntry>('burns', b); setEdit(null); if (sp.get('add')) set({ add: null }); toast(edit.id ? 'Entry updated' : `Added ${b.kcal} kcal · ${b.label}`); }}
-          onDelete={edit.id ? () => { remove('burns', edit.id!); setEdit(null); toast('Entry deleted'); } : undefined} />}
+          onDelete={edit.id ? async () => { if (!(await askConfirm({ title: 'Delete this entry?', body: 'It will be removed from your calorie burn log.', confirmLabel: 'Delete entry', cancelLabel: 'Keep it', permanent: true, icon: 'trash' }))) return; remove('burns', edit.id!); setEdit(null); toast('Entry deleted'); } : undefined} />}
       </Sheet>
     </Page>
   );

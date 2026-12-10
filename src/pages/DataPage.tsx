@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { useStore } from '../lib/store';
 import { useSample } from '../lib/useSample';
 import { Page, Card, Banner } from '../components/ui';
@@ -46,7 +47,7 @@ export default function DataPage() {
       <Card>
         <h3 style={{ marginBottom: 8 }}>Delete everything</h3>
         <p className="muted small">Removes all logs, photos and your bio from this device{st.ns !== 'local' ? ' and your account' : ''}. Export first if you want a copy.{st.ns !== 'local' ? <> To close your account (with 30 days to change your mind), use <Link className="link" to="/safety/delete">Delete account</Link>.</> : null}</p>
-        <button className="btn danger" onClick={() => { if (confirm('Delete ALL your HYBRD data? This cannot be undone.')) { media.deletePhotos(media.items.map((i) => i.id)); media.removeAvatar(); st.wipe(); toast('All data deleted'); } }}>Delete all data</button>
+        <button className="btn danger" onClick={async () => { if (await askConfirm({ title: 'Delete ALL your HYBRD data?', body: 'Your workouts, food logs, plans, settings and gallery photos in HYBRD will be erased.', confirmLabel: 'Delete everything', cancelLabel: 'Keep my data', permanent: true, icon: 'trash', testid: 'wipe-confirm' })) { media.deletePhotos(media.items.map((i) => i.id)); media.removeAvatar(); st.wipe(); toast('All data deleted'); } }}><Icon name="trash" size={18} />Delete all data</button>
       </Card>
       <Banner>On iPhone, Safari may clear a website’s storage if you don’t open it for 7 days. Adding HYBRD to the Home Screen avoids that — and an account (when enabled) keeps a copy in the cloud.</Banner>
     </Page>

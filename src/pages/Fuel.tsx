@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ALL_RECIPES, RECIPES } from '../data/recipes';
 import { GUIDE } from '../data/guide';
@@ -69,7 +70,7 @@ export default function Fuel() {
             return (
               <Card key={m}>
                 <div className="card-head"><h3>{m}</h3><span className="mono muted">{Math.round(k)} kcal</span></div>
-                {items.map((f) => <div key={f.id} className="food-row"><div className="fr-main"><div className="fr-name">{f.name}</div><div className="fr-sub">{f.grams ? `${Math.round(f.grams)} g · ` : f.servings ? `${f.servings} serving · ` : ''}P {Math.round(f.protein)} · C {Math.round(f.carbs)} · F {Math.round(f.fat)}</div></div><span className="fr-k">{Math.round(f.kcal)}</span><button className="icon-btn" aria-label={`Remove ${f.name}`} onClick={() => remove('foods', f.id)}><Icon name="x" size={16} /></button></div>)}
+                {items.map((f) => <div key={f.id} className="food-row"><div className="fr-main"><div className="fr-name">{f.name}</div><div className="fr-sub">{f.grams ? `${Math.round(f.grams)} g · ` : f.servings ? `${f.servings} serving · ` : ''}P {Math.round(f.protein)} · C {Math.round(f.carbs)} · F {Math.round(f.fat)}</div></div><span className="fr-k">{Math.round(f.kcal)}</span><button className="icon-btn" aria-label={`Remove ${f.name}`} onClick={async () => { if (await askConfirm({ title: `Remove ${f.name}?`, body: 'It will be removed from your food log and today’s totals.', facts: [`${Math.round(f.kcal)} kcal`], confirmLabel: 'Remove food', cancelLabel: 'Keep it', icon: 'trash' })) remove('foods', f.id); }}><Icon name="x" size={16} /></button></div>)}
                 <Link className="btn sm" to={`/fuel/add?meal=${m}&date=${day}`} style={{ marginTop: items.length ? 10 : 0 }}><Icon name="plus" size={16} />Add to {m}</Link>
               </Card>
             );

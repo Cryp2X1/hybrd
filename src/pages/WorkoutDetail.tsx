@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
+import { askConfirm, compactFacts, durationFact } from '../lib/confirm';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ShareSheet } from '../components/ShareSheet';
 import { SaveActivityForm, type SaveFields } from '../components/SaveActivity';
@@ -73,7 +74,18 @@ export default function WorkoutDetail() {
   const splitLabel = (s: { label: string; distanceM?: number }) => (isSim ? s.label : `${fromRoute?.length ? distUnit(u) : storedUnit(s)} ${s.label}`);
   const maxSplit = Math.max(1, ...(splits || []).map((s) => s.sec));
   const slowStation = isSim && w.splits ? w.splits.filter((_, i) => i % 2 === 1).reduce((a, b) => (b.sec > a.sec ? b : a), w.splits[1]) : null;
-  const del = () => { if (confirm('Delete this workout?')) { if (w.shareId || (w.visibility && w.visibility !== 'only-me')) pub.unpublish(w).catch(() => {}); remove('workouts', w.id); if (route) remove('routes', route.id); nav('/train?tab=history', { replace: true }); } };
+  const del = async () => {
+    const shared = !!(w.shareId || (w.visibility && w.visibility !== 'only-me'));
+    const ok = await askConfirm({
+      title: 'Delete this activity?',
+      body: `“${w.title}” will be permanently removed from your history${route ? ', along with its saved GPS route' : ''}.${shared ? ' It will also stop being shared.' : ''}`,
+      facts: compactFacts([activityLabel(w), durationFact(w.durationSec), w.distanceM ? fmtDist(w.distanceM, u) : '', new Date(w.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })]),
+      confirmLabel: 'Delete activity', cancelLabel: 'Keep it', permanent: true, icon: 'trash', testid: 'delete-confirm',
+    });
+    if (!ok) return;
+    if (shared) pub.unpublish(w).catch(() => {});
+    remove('workouts', w.id); if (route) remove('routes', route.id); nav('/train?tab=history', { replace: true });
+  };
 
   return (
     <Page title={w.title} kicker={`${activityLabel(w)} · ${new Date(w.date).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`} back actions={<><button className="icon-btn" aria-label="Edit activity" onClick={() => setEditOpen(true)} data-testid="act-edit"><Icon name="edit" size={18} /></button><button className="icon-btn" aria-label="Delete" onClick={del}><Icon name="trash" size={18} /></button></>}>

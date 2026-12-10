@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { askConfirm, compactFacts, durationFact } from '../lib/confirm';
 import { setBackdropOff } from '../components/PageBackdrop';
 import { attachHr, hrForRange } from '../lib/hr';
 import { HrLive, HrPanel, HrButton } from '../components/HeartRate';
@@ -6,7 +7,7 @@ import { MusicButton } from '../components/Music';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useRecorder, elapsedMs, type RecType } from '../lib/recorder';
 import { useStore, uid } from '../lib/store';
-import { distUnit, elevUnit, estKcal, hrKcal, fmtPace, fmtTime, fromDist, isBikeType, paceSec, speedUnit, splitsFromTrack, splitUnitM, strideM, toDist, toElev, toSpeed, wattsKcal } from '../lib/calc';
+import { distUnit, elevUnit, estKcal, fmtDist, hrKcal, fmtPace, fmtTime, fromDist, isBikeType, paceSec, speedUnit, splitsFromTrack, splitUnitM, strideM, toDist, toElev, toSpeed, wattsKcal } from '../lib/calc';
 import { motionNeedsPermission, motionSupported, requestMotionPermission } from '../lib/pedometer';
 import { DistToggle } from '../components/UnitToggle';
 import { Page, Banner, Segmented, Card, HoldButton, Pill } from '../components/ui';
@@ -186,7 +187,7 @@ export default function Record() {
       </>}
           </>}
           onSave={save}
-          secondary={<div className="row wrap" style={{ justifyContent: 'center', marginTop: 10 }}><button className="btn ghost" onClick={() => { setFinishing(false); resume(); }}>Resume</button><button className="btn ghost danger" data-testid="sa-discard" onClick={() => { if (confirm('Discard this activity? It won’t be saved.')) { r.discard(); setFinishing(false); } }}>Discard</button></div>}
+          secondary={<div className="row wrap" style={{ justifyContent: 'center', marginTop: 10 }}><button className="btn ghost" onClick={() => { setFinishing(false); resume(); }}>Resume</button><button className="btn ghost danger" data-testid="sa-discard" onClick={async () => { if (await askConfirm({ title: 'Discard this activity?', body: 'This recording won’t be saved — the route, time and distance are thrown away.', facts: compactFacts([durationFact(el), s.distanceM > 0 && fmtDist(s.distanceM, u)]), confirmLabel: 'Discard activity', cancelLabel: 'Keep recording', permanent: true, icon: 'trash', testid: 'discard-confirm' })) { r.discard(); setFinishing(false); } }}><Icon name="trash" size={16} />Discard</button></div>}
         />
       </Page>
     );

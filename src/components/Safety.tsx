@@ -2,6 +2,7 @@
 // messages and calls), the confirmation with help resources, the "removed for violating guidelines" notice, appeals,
 // and the screen shown after logging back in (time off, scheduled deletion, suspension).
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
 import { Sheet } from './ui';
@@ -270,7 +271,7 @@ export function useRestricted() {
   const toggle = async (p: { id: string; username: string }, confirmFirst = true) => {
     if (!backend) { toast('Set up Messages first.'); return; }
     const on = !(ids || []).includes(p.id);
-    if (on && confirmFirst && !confirm(`Restrict @${p.username}?\n\n${RESTRICT_EXPLAIN}`)) return;
+    if (on && confirmFirst && !(await askConfirm({ title: `Restrict @${p.username}?`, body: RESTRICT_EXPLAIN, confirmLabel: 'Restrict', tone: 'caution', icon: 'eyeoff' }))) return;
     try {
       if (on) await backend.restrict(p.id); else await backend.unrestrict(p.id);
       await load(); await refresh();

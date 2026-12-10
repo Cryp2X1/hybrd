@@ -14,6 +14,7 @@ import { StoreProvider } from './lib/store';
 import { RecorderProvider } from './lib/recorder';
 import { MediaProvider } from './lib/gallery';
 import { ToastProvider } from './lib/toast';
+import { ConfirmProvider } from './components/ConfirmDialog';
 import { SocialProvider } from './lib/socialStore';
 import { SafetyProvider } from './lib/safetyStore';
 import { MessagesProvider } from './lib/messagesStore';
@@ -44,10 +45,12 @@ createRoot(document.getElementById('root')!).render(
               <MessagesProvider>
                 <RecorderProvider>
                   <ToastProvider>
+                    <ConfirmProvider>
                     <UpdateBanner />
                     <CallProvider>
                       <App />
                     </CallProvider>
+                    </ConfirmProvider>
                   </ToastProvider>
                 </RecorderProvider>
               </MessagesProvider>

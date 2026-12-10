@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore, uid } from '../lib/store';
 import { addDays, fromW, toW, todayKey, wUnit, wu } from '../lib/calc';
@@ -105,7 +106,7 @@ export default function WeightLoss() {
   const [swap, setSwap] = useState<{ wd: number; i: number } | null>(null);
   const [wIn, setWIn] = useState('');
   const [wDate, setWDate] = useState(today);
-  const [confirmDel, setConfirmDel] = useState(false);
+
   const logs = useMemo(() => data.body.filter((b) => !b.deleted).map((b) => ({ date: b.date, weightKg: b.weightKg })), [data.body]);
 
   const save = (p: WLPlan, patch: Partial<WLPlan>) => upsert<WLPlan>('wlplans', { ...p, ...patch });
@@ -133,7 +134,7 @@ export default function WeightLoss() {
   if (plan.targets.level === 'stop') {
     return <Page title="Weight-loss programs" kicker="Fuel" back="/fuel">
       <Card><p style={{ marginTop: 0 }}>Based on your health check, HYBRD doesn’t set a calorie-cutting target. A doctor or registered dietitian can help with a plan that’s right for you.</p>
-        <div className="row wrap"><Link className="btn" to="/fuel/weight-loss/setup">Edit answers</Link><button className="btn ghost" onClick={() => remove('wlplans', plan.id)}>Remove</button></div></Card>
+        <div className="row wrap"><Link className="btn" to="/fuel/weight-loss/setup">Edit answers</Link><button className="btn ghost" onClick={async () => { if (await askConfirm({ title: 'Remove your weight-loss plan?', body: 'Your current plan will be removed. You can set up a new one any time.', confirmLabel: 'Remove plan', cancelLabel: 'Keep plan', icon: 'trash' })) remove('wlplans', plan.id); }}><Icon name="trash" size={16} />Remove</button></div></Card>
     </Page>;
   }
 
@@ -218,7 +219,7 @@ export default function WeightLoss() {
         <div className="row wrap" style={{ gap: 8, marginTop: 10 }}>
           <Link className="btn sm" to="/fuel/weight-loss/setup">Edit answers</Link>
           <button className="btn sm" onClick={newWeek}>New week of meals</button>
-          {confirmDel ? <button className="btn sm danger" onClick={() => { remove('wlplans', plan.id); nav('/fuel'); }}>Tap again to delete</button> : <button className="btn sm ghost" onClick={() => setConfirmDel(true)}>Delete plan</button>}
+          <button className="btn sm danger" onClick={async () => { if (await askConfirm({ title: 'Delete this plan?', body: 'Your weight-loss plan will be deleted. You can set up a new one any time.', confirmLabel: 'Delete plan', cancelLabel: 'Keep plan', permanent: true, icon: 'trash' })) { remove('wlplans', plan.id); nav('/fuel'); } }}><Icon name="trash" size={16} />Delete plan</button>
         </div>
       </Card>
     </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { askConfirm, compactFacts, countFact } from '../lib/confirm';
 import { CoachCard } from '../components/CoachCard';
 import { ChallengesCard } from '../components/Challenges';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -107,7 +108,7 @@ export default function Train() {
             <div key={t.id} className="row" style={{ borderBottom: '1px solid var(--line)', padding: '10px 0' }}>
               <Link to={`/train/log?template=${t.id}`} className="row-main" style={{ flex: 1 }}><span className="row-title">{t.name}</span><span className="row-sub">{typeLabel(t.type)} · {t.exercises.length} exercises</span></Link>
               <Link className="btn sm y" to={`/train/log?template=${t.id}`}>Start</Link>
-              <button className="icon-btn" aria-label="Delete template" onClick={() => confirm(`Delete “${t.name}”?`) && remove('templates', t.id)}><Icon name="trash" size={18} /></button>
+              <button className="icon-btn" aria-label="Delete template" onClick={async () => { if (await askConfirm({ title: 'Delete this template?', body: `“${t.name}” will be removed from My workouts. Workouts you already logged with it stay in your history.`, facts: compactFacts([countFact(t.exercises.length, 'exercise')]), confirmLabel: 'Delete template', cancelLabel: 'Keep it', permanent: true, icon: 'trash' })) remove('templates', t.id); }}><Icon name="trash" size={18} /></button>
             </div>)) : <Empty title="No saved workouts yet" icon="layers"><Link className="link" to="/train/log">Open the workout builder →</Link></Empty>}
         </Card>
       </>}

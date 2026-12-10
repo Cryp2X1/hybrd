@@ -2,6 +2,7 @@
 // and privacy settings. Phone: one screen at a time (the open chat hides the app bars). Desktop (≥960px): two panes.
 // Messages are private to the people in a chat and protected by Row Level Security. They are NOT end-to-end encrypted.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Card, Empty, Sheet } from '../components/ui';
@@ -166,8 +167,8 @@ function ConvMenu({ c, onClose, onLeft }: { c: ConvView; onClose: () => void; on
           <button onClick={() => run(() => backend.setPrefs(c.id, { archived: !c.archived }), c.archived ? 'Moved to Chats' : 'Archived')}><Icon name="archive" size={18} />{c.archived ? 'Unarchive' : 'Archive'}</button>
           {c.unread > 0 && <button onClick={() => run(() => backend.markRead(c.id), 'Marked as read')}><Icon name="check" size={18} />Mark as read</button>}
         </>}
-        <button className="danger" onClick={() => { if (confirm('Delete this chat for you? Messages are removed from your inbox only; others in the chat keep their copy.')) run(() => backend.clearChat(c.id), 'Chat deleted'); }} data-testid="dm-delete-chat"><Icon name="trash" size={18} />Delete chat</button>
-        {c.kind === 'group' && <button className="danger" onClick={() => { if (confirm(`Leave “${c.title}”? You’ll stop getting its messages.`)) run(async () => { await backend.leaveGroup(c.id); onLeft?.(); }, 'You left the group'); }}><Icon name="back" size={18} />Leave group</button>}
+        <button className="danger" onClick={async () => { if (await askConfirm({ title: 'Delete this chat?', body: 'Messages are removed from your inbox only. Everyone else in the chat keeps their copy.', confirmLabel: 'Delete chat', permanent: true, icon: 'trash' })) run(() => backend.clearChat(c.id), 'Chat deleted'); }} data-testid="dm-delete-chat"><Icon name="trash" size={18} />Delete chat</button>
+        {c.kind === 'group' && <button className="danger" onClick={async () => { if (await askConfirm({ title: `Leave “${c.title}”?`, body: 'You’ll stop getting its messages.', confirmLabel: 'Leave group', tone: 'caution', icon: 'back' })) run(async () => { await backend.leaveGroup(c.id); onLeft?.(); }, 'You left the group'); }}><Icon name="back" size={18} />Leave group</button>}
       </div>
     </Sheet>
   );
@@ -475,7 +476,8 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
     if (cur.reqId) { try { await backend.markDownloaded(cur.reqId); await load(); } catch (e) { console.warn(e); } }
   };
   const unsend = async (m: MessageView) => {
-    if (!backend || !confirm('Unsend this message for everyone? People may have already seen it.')) return;
+    if (!backend) return;
+    if (!(await askConfirm({ title: 'Unsend this message?', body: 'It will be removed for everyone in the chat. People may have already seen it.', confirmLabel: 'Unsend', permanent: true, icon: 'trash' }))) return;
     try { await backend.unsend(m.id); await load(); refresh(); toast('Message unsent'); } catch (e) { toast(friendlyDmError(e)); }
   };
   const delForMe = async (m: MessageView) => {
@@ -492,10 +494,10 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
 
   // ---------- request actions ----------
   const accept = async () => { if (!backend || !cid) return; try { await backend.accept(cid); await refresh(); await load(); toast('Request accepted'); } catch (e) { toast(friendlyDmError(e)); } };
-  const decline = async () => { if (!backend || !cid) return; if (!confirm('Delete this request? They won’t be told.')) return; try { await backend.decline(cid); await refresh(); nav('/messages?folder=requests', { replace: true }); toast('Request deleted'); } catch (e) { toast(friendlyDmError(e)); } };
+  const decline = async () => { if (!backend || !cid) return; if (!(await askConfirm({ title: 'Delete this request?', body: 'They won’t be told.', confirmLabel: 'Delete request', icon: 'trash' }))) return; try { await backend.decline(cid); await refresh(); nav('/messages?folder=requests', { replace: true }); toast('Request deleted'); } catch (e) { toast(friendlyDmError(e)); } };
   const block = async () => {
     if (!backend || !otherP) return;
-    if (!confirm(`Block @${otherP.username}? They won’t be able to message you or see you anywhere on HYBRD. They won’t be told.`)) return;
+    if (!(await askConfirm({ title: `Block @${otherP.username}?`, body: 'They won’t be able to message you or see you anywhere on HYBRD. They won’t be told.', confirmLabel: 'Block', icon: 'ban' }))) return;
     try { await backend.block(otherP.id); await refresh(); toast(`@${otherP.username} blocked`); if (incoming) nav('/messages?folder=requests', { replace: true }); else await load(); } catch (e) { toast(friendlyDmError(e)); }
   };
 
@@ -694,7 +696,7 @@ function ChatInfo({ c, onClose, onReport, onBlock, onChanged }: { c: ConvView; o
                   <span className="dm-mem-n"><b>{m.userId === me?.id ? 'You' : m.profile.displayName}{m.profile.sample && <SampleTag />}</b><span className="muted small">@{m.profile.username}{m.role === 'admin' ? ' · Admin' : ''}</span></span>
                   {c.isAdmin && m.userId !== me?.id && <span className="row">
                     {m.role !== 'admin' && <button className="btn sm ghost" onClick={() => run(() => backend.setAdmin(c.id, m.userId), `${m.profile.displayName} is now an admin`)}>Make admin</button>}
-                    <button className="btn sm ghost danger" onClick={() => { if (confirm(`Remove ${m.profile.displayName} from the group?`)) run(() => backend.removeMember(c.id, m.userId), 'Removed'); }} aria-label={`Remove ${m.profile.displayName}`}>Remove</button>
+                    <button className="btn sm ghost danger" onClick={async () => { if (await askConfirm({ title: `Remove ${m.profile.displayName}?`, body: 'They will be removed from this group.', confirmLabel: 'Remove', icon: 'minus' })) run(() => backend.removeMember(c.id, m.userId), 'Removed'); }} aria-label={`Remove ${m.profile.displayName}`}>Remove</button>
                   </span>}
                 </li>
               ))}

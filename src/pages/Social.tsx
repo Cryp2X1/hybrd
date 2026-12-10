@@ -1,6 +1,7 @@
 // Friends & Stories pages: feed (+ stories ring), create post / story, post + comments, friends (list, requests, find,
 // invite, blocked), notifications, saved, public profiles, profile setup, community rules and the /invite landing.
 import { minAge } from '../lib/legal';
+import { askConfirm } from '../lib/confirm';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Page, Card, Empty, Sheet, Segmented } from '../components/ui';
@@ -292,7 +293,7 @@ function CommentItem({ c, post, meId, onReact, onReply, onDeleted, onReport }: {
           <ReactLabel type={c.myReaction} onPress={(anchor, pointerId) => setBar({ anchor, pointerId })} onTap={() => pick(c.myReaction ? null : 'like')} />
           <button type="button" onClick={() => onReply(c.author.username)}>Reply</button>
           <ReactionSummaryBtn summary={c.reactionSummary} onClick={() => setWho(true)} />
-          {canDeleteComment(c, post, meId) && <button onClick={async () => { if (!confirm('Delete this comment?')) return; try { await backend!.deleteComment(c.id); onDeleted(); toast('Comment deleted'); } catch (e) { toast(friendlyError(e)); } }}>Delete</button>}
+          {canDeleteComment(c, post, meId) && <button onClick={async () => { if (!(await askConfirm({ title: 'Delete this comment?', body: 'It will be removed from the post.', confirmLabel: 'Delete comment', cancelLabel: 'Keep it', permanent: true, icon: 'trash' }))) return; try { await backend!.deleteComment(c.id); onDeleted(); toast('Comment deleted'); } catch (e) { toast(friendlyError(e)); } }}>Delete</button>}
           {c.authorId !== meId && <button onClick={onReport}>Report</button>}
         </div>
       </div>
@@ -443,10 +444,10 @@ function FriendsInner() {
         {menu && <div className="s-menu">
           <Link to={`/social/profile?u=${encodeURIComponent(menu.username)}`}><Icon name="me" />View profile</Link>
           <Link to={`/messages/chat?to=${encodeURIComponent(menu.username)}`}><Icon name="chat" />Message</Link>
-          <button onClick={() => { if (confirm(`Unfriend ${menu.displayName}? They won’t be notified.`)) act({ type: 'unfriend', other: menu.id }, 'Unfriended'); }} data-testid="unfriend"><Icon name="minus" />Unfriend</button>
+          <button onClick={async () => { if (await askConfirm({ title: `Unfriend ${menu.displayName}?`, body: 'They won’t be notified.', confirmLabel: 'Unfriend', tone: 'caution', icon: 'minus' })) act({ type: 'unfriend', other: menu.id }, 'Unfriended'); }} data-testid="unfriend"><Icon name="minus" />Unfriend</button>
           <button onClick={() => { const m = menu; setMenu(null); restrict.toggle(m); }} data-testid="friend-restrict"><Icon name="eyeoff" />{restrict.isRestricted(menu.id) ? 'Unrestrict' : 'Restrict'}</button>
           <button onClick={() => { setReport(menu); setMenu(null); }}><Icon name="flag" />Report</button>
-          <button className="bad" onClick={() => { if (confirm(`Block @${menu.username}? You won’t see each other anywhere on HYBRD.`)) act({ type: 'block', other: menu.id }, `Blocked @${menu.username}`); }}><Icon name="ban" />Block</button>
+          <button className="bad" onClick={async () => { if (await askConfirm({ title: `Block @${menu.username}?`, body: 'You won’t see each other anywhere on HYBRD.', confirmLabel: 'Block', icon: 'ban' })) act({ type: 'block', other: menu.id }, `Blocked @${menu.username}`); }}><Icon name="ban" />Block</button>
         </div>}
       </Sheet>
       {report && <ReportSheet target={{ type: 'user', id: report.id, who: report }} onClose={() => setReport(null)} />}
@@ -557,7 +558,7 @@ function ProfileInner() {
           <button onClick={async () => { const u = `${appUrl()}social/profile?u=${encodeURIComponent(p.username)}`; try { await navigator.clipboard.writeText(u); toast('Profile link copied'); } catch { toast(u); } setMenu(false); }}><Icon name="link" />Copy profile link</button>
           {rel !== 'blocked' && rel !== 'blocked_by' && <button onClick={() => { setMenu(false); restrict.toggle(p); }} data-testid="profile-restrict"><Icon name="eyeoff" /><span>{restrict.isRestricted(p.id) ? `Unrestrict @${p.username}` : `Restrict @${p.username}`}<span className="muted small sf-menu-sub">{restrict.isRestricted(p.id) ? 'Their messages go back to your chats' : 'Softer than blocking: they aren’t told'}</span></span></button>}
           <button onClick={() => { setMenu(false); setReport(true); }} data-testid="report-user"><Icon name="flag" />Report @{p.username}</button>
-          {rel !== 'blocked' && <button className="bad" onClick={async () => { setMenu(false); if (!confirm(`Block @${p.username}? You won’t see each other anywhere on HYBRD.`)) return; try { await backend!.act({ type: 'block', other: p.id }); toast(`Blocked @${p.username}`); load(); } catch (e) { toast(friendlyError(e)); } }}><Icon name="ban" />Block</button>}
+          {rel !== 'blocked' && <button className="bad" onClick={async () => { setMenu(false); if (!(await askConfirm({ title: `Block @${p.username}?`, body: 'You won’t see each other anywhere on HYBRD.', confirmLabel: 'Block', icon: 'ban' }))) return; try { await backend!.act({ type: 'block', other: p.id }); toast(`Blocked @${p.username}`); load(); } catch (e) { toast(friendlyError(e)); } }}><Icon name="ban" />Block</button>}
         </div>
       </Sheet>
       {report && <ReportSheet target={{ type: 'user', id: p.id, who: p }} onClose={() => setReport(false)} onBlocked={load} />}
@@ -651,7 +652,7 @@ function SetupInner() {
         <button className="btn y block big" style={{ marginTop: 14 }} disabled={busy} onClick={save} data-testid="setup-save">{busy ? 'Saving…' : me ? 'Save profile' : 'Create profile'}</button>
       </Card>
       {me && <Card><h3>Leave Friends & Stories</h3><p className="muted small">Deletes your public profile, posts, stories, comments, likes and friends. Your private training data isn’t touched.</p>
-        <button className="btn danger" onClick={async () => { if (!confirm('Delete your public profile and everything you shared? This can’t be undone.')) return; try { await backend!.deleteProfile(); setMe(null); await refresh(); toast('Public profile deleted'); nav('/social'); } catch (e) { toast(friendlyError(e)); } }}>Delete public profile</button></Card>}
+        <button className="btn danger" onClick={async () => { if (!(await askConfirm({ title: 'Delete your public profile?', body: 'Your public profile and everything you shared will be removed.', confirmLabel: 'Delete public profile', cancelLabel: 'Keep my profile', permanent: true, icon: 'trash' }))) return; try { await backend!.deleteProfile(); setMe(null); await refresh(); toast('Public profile deleted'); nav('/social'); } catch (e) { toast(friendlyError(e)); } }}>Delete public profile</button></Card>}
     </div>
   );
 }

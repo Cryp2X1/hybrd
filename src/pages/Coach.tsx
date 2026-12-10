@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore, uid } from '../lib/store';
 import { fmtDist, fmtShort, fmtTime, todayKey } from '../lib/calc';
@@ -126,7 +127,7 @@ export default function Coach() {
   const [wSel, setWSel] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ w: number; wd: number } | null>(null);
-  const [confirmDel, setConfirmDel] = useState(false);
+
   const [foodDay, setFoodDay] = useState(weekdayOf(today));
   const [ci, setCi] = useState<{ feel: CheckIn['feel'] | null; done: number | null; energy: number; soreness: number; pain: Injury[]; sharp: boolean }>({ feel: null, done: null, energy: 3, soreness: 2, pain: [], sharp: false });
   const [justSaved, setJustSaved] = useState(false);
@@ -139,7 +140,7 @@ export default function Coach() {
       <div className="wl-safety" data-testid="coach-stopped">
         <div className="wl-safety-ic"><Icon name="heart" size={30} /></div>
         <Card><h3>Check with a doctor first</h3><p className="small">{explain(plan)[0].body}</p>
-          <div className="row wrap"><Link className="btn y" to="/coach/start">Update my answers</Link><button className="btn ghost" onClick={() => remove('coachplans', plan.id)}>Remove</button></div></Card>
+          <div className="row wrap"><Link className="btn y" to="/coach/start">Update my answers</Link><button className="btn ghost" onClick={async () => { if (await askConfirm({ title: 'Remove your coach plan?', body: 'Your current HYBRD Coach plan will be removed. You can build a new one any time.', confirmLabel: 'Remove plan', cancelLabel: 'Keep plan', icon: 'trash' })) remove('coachplans', plan.id); }}><Icon name="trash" size={16} />Remove</button></div></Card>
         <p className="muted small">{NOT_AI}</p>
       </div>
     </Page>
@@ -200,7 +201,7 @@ export default function Coach() {
           {can('coach.regenerate') && <button className="btn sm" onClick={doRegen} data-testid="coach-regen"><Icon name="refresh" size={14} /> Regenerate</button>}
           <Link className="btn sm" to="/coach/start">Change answers</Link>
           <button className="btn sm" onClick={() => setTab('why')}>Why this plan</button>
-          {confirmDel ? <button className="btn sm danger" onClick={() => { remove('coachplans', plan.id); nav('/coach'); }}>Tap again to delete</button> : <button className="btn sm ghost" onClick={() => setConfirmDel(true)}>Delete plan</button>}
+          <button className="btn sm danger" onClick={async () => { if (await askConfirm({ title: 'Delete this plan?', body: 'Your HYBRD Coach plan will be deleted. You can build a new one any time.', confirmLabel: 'Delete plan', cancelLabel: 'Keep plan', permanent: true, icon: 'trash' })) { remove('coachplans', plan.id); nav('/coach'); } }}><Icon name="trash" size={16} />Delete plan</button>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>Regenerate keeps your answers and history and picks a fresh mix of sessions.</p>
       </Card>

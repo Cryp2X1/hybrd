@@ -2,6 +2,7 @@
 // month with type + tag filters, full-screen viewer (swipe / arrows / keys; inline video with mute + loop), multi-select,
 // download (original or ZIP; individual files when too big to zip), delete, before/after compare (photos only).
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { askConfirm } from '../lib/confirm';
 import { useSearchParams } from 'react-router-dom';
 import { Page, Card, Sheet, Banner, Empty } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -224,7 +225,7 @@ export default function Gallery() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [view, setView] = useState<number | null>(null);
   const [cmp, setCmp] = useState<[GalleryItem, GalleryItem] | null>(null);
-  const [confirm, setConfirm] = useState<GalleryItem[] | null>(null);
+
   const [big, setBig] = useState<GalleryItem[] | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
@@ -280,14 +281,23 @@ export default function Gallery() {
       toast(its.length > 1 ? `Downloading ${countWords(r.saved - Math.min(v, r.saved), Math.min(v, r.saved))} (.zip)${r.missing ? ` · ${r.missing} not on this device` : ''}` : `Downloading ${kindWord(its[0])}`);
     } finally { setZipping(false); }
   };
-  const doDelete = async () => {
-    if (!confirm) return; const ids = confirm.map((i) => i.id);
-    const nV = confirm.filter(isVideo).length;
-    await deletePhotos(ids); setConfirm(null); setSel(new Set()); setSelecting(false);
+  const askDelete = async (its: GalleryItem[]) => {
+    if (!its.length) return;
+    const one = its.length === 1, w = one ? kindWord(its[0]) : 'files';
+    const nV0 = its.filter(isVideo).length;
+    const ok = await askConfirm({
+      title: `Delete ${one ? w : countWords(its.length - nV0, nV0)}?`,
+      body: `${one ? 'This ' + w : 'These files'} will be removed from this device${user ? ' and your account' : ''}. Download a copy first if you want to keep ${one ? 'it' : 'them'}.`,
+      confirmLabel: `Delete ${w}`, cancelLabel: 'Keep ' + (one ? 'it' : 'them'), permanent: true, icon: 'trash', testid: 'g-confirm-delete',
+    });
+    if (!ok) return;
+    const ids = its.map((i) => i.id);
+    const nV = nV0;
+    await deletePhotos(ids); setSel(new Set()); setSelecting(false);
     if (view !== null) { const left = list.length - ids.length; if (left <= 0) setView(null); else setView(Math.min(view, left - 1)); }
     toast(`Deleted ${countWords(ids.length - nV, nV)}`);
   };
-  const cNV = confirm?.filter(isVideo).length || 0, cNP = (confirm?.length || 0) - cNV;
+
   const qs = quotaState(est);
 
   // month groups
@@ -366,18 +376,14 @@ export default function Gallery() {
           <span className="spacer" />
           <button className="btn sm" disabled={!sel.size || zipping} onClick={() => doDownload(selected)} data-testid="g-dl-sel"><Icon name="download" size={16} /><span className="btn-l">{zipping ? 'Zipping…' : 'Download'}</span></button>
           <button className="btn sm" disabled={sel.size !== 2 || selPhotos.length !== 2} onClick={() => setCmp([selPhotos[0], selPhotos[1]])} title={selected.some(isVideo) ? 'Compare works with two photos (not videos)' : 'Pick two photos'} data-testid="g-compare-btn"><Icon name="compare" size={16} /><span className="btn-l">Compare</span></button>
-          <button className="btn sm danger" disabled={!sel.size} onClick={() => setConfirm(selected)} aria-label="Delete selected"><Icon name="trash" size={16} /></button>
+          <button className="btn sm danger" disabled={!sel.size} onClick={() => askDelete(selected)} aria-label="Delete selected"><Icon name="trash" size={16} /></button>
         </div>
       )}
 
-      {view !== null && <Viewer list={list} index={view} onIndex={setView} onClose={() => setView(null)} onDelete={(it) => setConfirm([it])} />}
+      {view !== null && <Viewer list={list} index={view} onIndex={setView} onClose={() => setView(null)} onDelete={(it) => askDelete([it])} />}
       {cmp && <Compare pair={cmp} onClose={() => setCmp(null)} />}
       <BigDownload its={big} onClose={() => setBig(null)} />
       <UploadSheet drafts={drafts} setDrafts={setDrafts} errors={errors} busy={busy} est={est} onClose={closeUpload} onSave={save} />
-      <Sheet open={!!confirm} onClose={() => setConfirm(null)} title={`Delete ${confirm?.length === 1 ? kindWord(confirm[0]) : countWords(cNP, cNV)}?`}>
-        <p>{confirm?.length === 1 ? `This ${kindWord(confirm[0])}` : 'These files'} will be removed from this device{user ? ' and your account' : ''}. This can’t be undone — download a copy first if you want to keep {confirm?.length === 1 ? 'it' : 'them'}.</p>
-        <div className="row"><button className="btn ghost" onClick={() => setConfirm(null)}>Cancel</button><button className="btn danger" style={{ flex: 1 }} onClick={doDelete} data-testid="g-confirm-delete">Delete</button></div>
-      </Sheet>
     </Page>
   );
 }
