@@ -98,7 +98,7 @@ check('player logs to mindsessions with kind meditate', /upsert<MindSession>\('m
 check('player: wake lock, reduced motion, aria-live cue, pause/resume/end', /acquireWakeLock/.test(player) && /prefers-reduced-motion: reduce/.test(player) && /aria-live="polite"/.test(player) && /meditate-pause/.test(player) && /meditate-resume/.test(player) && /meditate-end/.test(player));
 check('iOS: audio + first utterance unlocked inside the Start tap', /const start = \(\) => \{\s*stopSpeaking\(\); unlockMeditationAudio\(voice\)/.test(player) && /first cue starts right inside the tap/.test(player));
 check('bell is synthesized (no audio files)', /createOscillator/.test(audio) && !/\.mp3|\.wav|\.ogg|new Audio\(/.test(audio));
-check('speech cancels before speaking (no pile-up)', /speakGuidance\(text, \{ queue: true/.test(audio) && /cancelVoice\(\);\s*runGuide/.test(read('src/lib/voiceCues.ts')));
+check('speech cancels before speaking (no pile-up)', /speakGuidance\(text, \{ queue: true/.test(audio) && /afterCancel\(\(\) => runGuide/.test(read('src/lib/voiceCues.ts')));
 check('player CSS: safe areas + reduced motion', /var\(--sat\)/.test(css) && /var\(--sab\)/.test(css) && /prefers-reduced-motion: reduce/.test(css));
 check('settings search finds meditation', searchSettings('meditation').items.some((r) => /Meditation/.test(r.label)) && ITEMS.some((i) => i.anchor === 'meditation') && read('src/pages/Settings.tsx').includes('id="meditation"'));
 check('Help has a meditation section', read('src/pages/Help.tsx').includes('id="meditation"'));

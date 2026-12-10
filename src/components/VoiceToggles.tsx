@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 import { useStore } from '../lib/store';
 import { unlockAudio } from '../lib/cues';
 import { setVoicePrefs, speakNow, voicePrefsOf, type VoicePrefs } from '../lib/voiceCues';
-import { currentVoice, deviceVoices, fallbackNote, onVoicesChanged, previewLine, resolveVoice, setVoiceChoice, voiceChoiceOf, voiceSupported, voicesFor, type Gender, type VoiceChoice } from '../lib/voices';
+import { clearBadVoices, currentVoice, describeVoice, deviceVoices, diagInfo, diagLine, fallbackNote, onVoicesChanged, previewLine, resolveVoice, setVoiceChoice, badVoiceSet, voiceChoiceOf, voiceSupported, voicesFor, type Gender, type VoiceChoice } from '../lib/voices';
 
 type Which = keyof VoicePrefs;
 const COPY: Record<Which, { title: string; sub: string; on: string }> = {
@@ -51,7 +51,7 @@ export function useVoiceChoice() {
   useEffect(() => onVoicesChanged(() => bump((n) => n + 1)), []); // the voice list loads asynchronously in Chrome
   const choice = voiceChoiceOf(profile);
   const list = deviceVoices();
-  const resolved = resolveVoice(list, choice);
+  const resolved = resolveVoice(list, choice, badVoiceSet());
   const preview = () => { unlockAudio(); speakNow(previewLine(currentVoice()), { rate: 0.95, pitch: 0.97 }); };
   const choose = (gender: Gender, name?: string, say = true) => {
     unlockAudio(); // inside the tap: unlocks speech on iOS
@@ -62,7 +62,7 @@ export function useVoiceChoice() {
     setProfile({ voiceCues: vc });
     if (say) speakNow(previewLine(currentVoice()), { rate: 0.95, pitch: 0.97 });
   };
-  return { choice, list, resolved, choose, preview, supported: voiceSupported(), note: fallbackNote(resolved, choice) };
+  return { choice, list, resolved, choose, preview, supported: voiceSupported(), note: fallbackNote(resolved, choice), diag: diagInfo() };
 }
 
 const MORE_VOICES = () => {
@@ -98,6 +98,9 @@ export function VoicePicker({ compact, testid }: { compact?: boolean; testid?: s
         {named.map((x) => <button key={x.voice.name + x.voice.lang} type="button" className={'chip ' + (sel === x.voice.name ? 'on' : '')} aria-pressed={sel === x.voice.name} data-testid={tid + '-name'} onClick={() => v.choose(v.choice.gender, x.voice.name)}>{x.label}</button>)}
       </div>}
       <p className="muted small vp-now" data-testid={tid + '-now'}>Speaking now: <b>{v.resolved.label}</b></p>
+      {!compact && <p className="muted small vp-diag" data-testid={tid + '-diag'}>{diagLine({ total: v.diag.total, english: v.diag.english, using: describeVoice(v.resolved) })}</p>}
+      {v.diag.lastResult && (!compact || v.diag.fellBack || v.diag.lastError) && <p className={'small ' + (v.diag.fellBack || v.diag.lastError ? 'vp-note' : 'muted vp-last')} role={v.diag.fellBack || v.diag.lastError ? 'status' : undefined} data-testid={tid + '-result'}>{v.diag.lastResult}</p>}
+      {!compact && v.diag.badCount > 0 && <button type="button" className="link vp-reset" style={{ justifySelf: 'start' }} data-testid={tid + '-reset'} onClick={clearBadVoices}>Reset voice checks ({v.diag.badCount} skipped on this device)</button>}
       {v.note && <p className="vp-note small" role="note" data-testid={tid + '-note'}>{v.note}</p>}
       {!compact && <p className="muted small" style={{ margin: '6px 0 0' }}>{MORE_VOICES()}</p>}
     </div>

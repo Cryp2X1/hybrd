@@ -20,22 +20,28 @@ const ANDROID = [V('Google US English', 'en-US', false), V('Google UK English Fe
 const ONLY_FEMALE = [V('Samantha'), V('Karen', 'en-AU'), V('Zira')];
 const WORDS = { ten: 10, nine: 9, eight: 8, seven: 7, six: 6, five: 5, four: 4, three: 3, two: 2, one: 1 };
 
-async function openPage(viewport, theme, voices, ua) {
+async function openPage(viewport, theme, voices, ua, behave = {}) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
   if (ua) await page.setUserAgent(ua);
   await page.setViewport(viewport);
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('dialog', (d) => d.accept());
-  await page.evaluateOnNewDocument((t, vs) => {
+  await page.evaluateOnNewDocument((t, vs, behave) => {
+    window.__vs = vs; window.__behave = behave;
     if (t) localStorage.setItem('hybrd:theme', t);
     window.__said = []; window.__cancels = 0; window.__t0 = Date.now();
-    class Utt { constructor(text) { this.text = text; this.rate = 1; this.pitch = 1; this.volume = 1; this.voice = null; this.lang = ''; this.onend = null; this.onerror = null; } }
+    class Utt { constructor(text) { this.text = text; this.rate = 1; this.pitch = 1; this.volume = 1; this._v = null; this.lang = ''; this.onstart = null; this.onend = null; this.onerror = null; }
+      get voice() { return this._v; } set voice(v) { if (v && !window.__vs.includes(v)) throw new TypeError('not a SpeechSynthesisVoice from getVoices()'); this._v = v; } }
     Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utt, configurable: true });
     const listeners = []; let loaded = vs.length === 0 ? true : false; let cur = null, timer = 0; const queue = [];
     const playNext = () => {
       if (cur || !queue.length) return; cur = queue.shift();
       const u = cur; const ms = Math.max(15, (u.text.length / (15 * (u.rate || 1))) * 1000 / 8);
+      const beh = (u.voice && window.__behave[u.voice.name]) || 'ok';
+      if (u.text.trim() && beh === 'silent') { cur = null; playNext(); return; } // accepted, never starts
+      if (u.text.trim() && beh === 'error') { timer = setTimeout(() => { cur = null; try { u.onerror && u.onerror({ error: 'synthesis-failed' }); } catch {} playNext(); }, 5); return; }
+      if (u.text.trim()) setTimeout(() => { if (cur === u) { try { u.onstart && u.onstart({}); } catch {} } }, 3);
       timer = setTimeout(() => { cur = null; try { u.onend && u.onend({}); } catch {} playNext(); }, (u.text.trim() ? ms : 5));
     };
     const stub = {
@@ -58,7 +64,7 @@ async function openPage(viewport, theme, voices, ua) {
     Object.defineProperty(navigator, 'geolocation', { value: geo, configurable: true });
     window.__emit = (lat, lng, acc) => { window.__lat = lat; const p = mk(lat, lng, acc); cbs.forEach((cb) => cb(p)); };
     window.__route = async (steps, stepM, dtMs) => { let lat = window.__lat || 40.7; for (let i = 0; i < steps; i++) { window.__skew += dtMs; lat += stepM / 111195; window.__emit(lat, -74, 5); await new Promise((r) => setTimeout(r, 3)); } };
-  }, theme || null, voices);
+  }, theme || null, voices, behave);
   await page.goto(BASE, { waitUntil: 'networkidle0' });
   const clickText = async (t) => { await page.evaluate((t) => { const el = [...document.querySelectorAll('button, a')].find((e) => e.textContent.trim().includes(t)); el?.click(); }, t); await sleep(450); };
   await page.evaluate(() => ['agree-terms', 'consent-location', 'consent-health'].forEach((t) => { const el = document.querySelector('[data-testid="' + t + '"]'); if (el && !el.checked) el.click(); }));
@@ -135,7 +141,7 @@ const MALE_IOS = /^(Daniel|Aaron|Evan|Arthur)/;
   // ---- pause: speech stops; picker appears; switch to Male while paused (preview in the new voice)
   const c0 = await h.cancels();
   await h.click('meditate-pause', 300);
-  expect((await h.cancels()) > c0, 'Pause cancels speech');
+  await sleep(150); expect(!(await page.evaluate(() => speechSynthesis.speaking)), 'Pause stops speech (engine idle; cancel is only sent when something is speaking)');
   const n0 = await h.saidLen(); await sleep(2500);
   expect((await h.saidLen()) === n0, 'silent while paused');
   expect(!!(await h.tid('med-paused-voice')), 'voice picker shown while paused');
@@ -164,7 +170,7 @@ const MALE_IOS = /^(Daniel|Aaron|Evan|Arthur)/;
   await h.click('meditate-pause', 300);
   const c1 = await h.cancels();
   await h.click('meditate-end', 600);
-  expect((await h.cancels()) > c1, 'End session stops speech');
+  await sleep(150); expect(!(await page.evaluate(() => speechSynthesis.speaking)), 'End session stops speech');
   await sleep(1500);
   const afterEnd = await h.saidLen();
   await sleep(2500);
@@ -245,6 +251,34 @@ const MALE_IOS = /^(Daniel|Aaron|Evan|Arthur)/;
   const c2 = await h.cancels();
   await h.go('/train', 600);
   expect((await h.cancels()) > c2, 'leaving the lesson stops the audio');
+  await page.browserContext().close();
+}
+
+// ===================================================== Mac Chrome: on-device voices first, diagnostics, silent-voice fallback
+const MAC = [V('Alex'), V('Daniel', 'en-GB'), V('Fred'), V('Karen', 'en-AU'), V('Rishi', 'en-IN'), V('Samantha'), V('Albert'), V('Zarvox'), V('Thomas', 'fr-FR'), V('Google US English', 'en-US', false), V('Google UK English Female', 'en-GB', false), V('Google UK English Male', 'en-GB', false)];
+{
+  const page = await openPage({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, 'dark', MAC, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36', { Alex: 'silent' });
+  const h = helpers(page, 'mac-');
+  await h.go('/settings/notifications', 1200);
+  expect(/Samantha/.test(await h.text('set-voice-picker-now')), 'Mac: Female → Samantha (on-device), not the online Google voice');
+  expect(/Using: Samantha \(en-US, on this device\) · 12 voices \(\d+ English\)/.test(await h.text('set-voice-picker-diag')), 'diagnostics line: ' + (await h.text('set-voice-picker-diag')));
+  await h.said(); await h.click('set-voice-picker-male', 300);
+  await sleep(2600); // Alex is silent on this fake Mac → watchdog (1.5 s) → next male voice
+  let said = await h.said();
+  console.log('  mac male attempts:', said.map((x) => x.voice + '/' + x.lang).join(' | '));
+  expect(said.length >= 2 && said[0].voice === 'Alex' && said[1].voice === 'Daniel' && said[1].lang === 'en-GB', 'silent Alex → falls back to Daniel with lang en-GB');
+  expect(said.every((x) => x.voice !== 'Samantha' && !/Google/.test(x.voice || '')), 'never the female or an online voice for Male');
+  const res = await h.text('set-voice-picker-result');
+  expect(/Couldn’t play Alex/.test(res) && /Daniel/.test(res), 'result line says what happened: ' + res);
+  expect(!!(await h.tid('set-voice-picker-reset')), 'Reset voice checks link appears');
+  await h.scrollTo('#voice-choice');
+  await h.shot('settings-voice-fallback');
+  await h.said(); await h.click('set-voice-picker-preview', 700);
+  said = await h.said();
+  expect(said.length === 1 && said[0].voice === 'Daniel', 'next Preview goes straight to Daniel (Alex is skipped now)');
+  await h.click('set-voice-picker-female', 700);
+  said = await h.said();
+  expect(said.length >= 1 && said[0].voice === 'Samantha' && said[0].lang === 'en-US', 'Female → Samantha again');
   await page.browserContext().close();
 }
 

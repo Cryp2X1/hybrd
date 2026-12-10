@@ -64,9 +64,9 @@ export function qualityOf(v: VoiceLike): number {
   if (/natural|neural|online/i.test(n)) q += 40;
   if (/enhanced/i.test(n)) q += 30;
   if (/siri/i.test(n)) q += 30;
-  if (/google/i.test(n)) q += 20;
+  // Remote Google voices (Chrome) are fallbacks: on-device voices are more reliable and start instantly.
   if (/compact/i.test(n)) q -= 5;
-  if (v.localService) q += 4;
+  if (v.localService) q += 12;
   if (/^en[-_]us$/i.test(v.lang || '')) q += 6; else if (/^en[-_](gb|au|ie|ca|in|za)$/i.test(v.lang || '')) q += 2;
   const b = baseName(v.name);
   const pf = PREFER_F.indexOf(b), pm = PREFER_M.indexOf(b);
@@ -117,24 +117,36 @@ export interface Resolved {
   gender: Gender | 'unknown';
 }
 const LAST_RESORT_PITCH: Record<Gender, number> = { female: 1.18, male: 0.8 };
-/** Pick the voice for a choice from a voice list. Never throws; an empty list gives { voice: null }. */
-export function resolveVoice(list: readonly VoiceLike[], choice: VoiceChoice = DEFAULT_CHOICE): Resolved {
+/** "en_US" (Android) → "en-US": engines match the language tag exactly. */
+export const normLang = (l: string | undefined) => (l || 'en-US').replace(/_/g, '-');
+/**
+ * Every voice worth trying for a choice, best first: the named voice, then all voices of that gender, then (only as a
+ * last resort, with a pitch tweak) unidentified voices and the other gender. bad = voices that failed on this device.
+ */
+export function candidatesFor(list: readonly VoiceLike[], choice: VoiceChoice = DEFAULT_CHOICE, bad: ReadonlySet<string> = new Set()): Resolved[] {
   let ranked = rankVoices(list);
   if (!ranked.length) ranked = rankVoices(list, true); // a device with only novelty voices still beats the browser default
-  const g = choice.gender === 'male' ? 'male' : 'female';
-  if (!ranked.length) return { voice: null, pitch: 1, fallback: 'no-voices', label: 'Device default', gender: 'unknown' };
-  if (choice.name) {
-    const named = ranked.find((x) => x.voice.name === choice.name && (x.gender === g || x.gender === 'unknown'));
-    if (named) return { voice: named.voice, pitch: 1, fallback: 'none', label: named.label, gender: named.gender };
-  }
-  const exact = ranked.find((x) => x.gender === g);
-  if (exact) return { voice: exact.voice, pitch: 1, fallback: 'none', label: exact.label, gender: g };
-  // This device has no voice of that gender. Prefer an unidentified voice (it might be right), else the best of the other gender.
-  const unk = ranked.find((x) => x.gender === 'unknown');
-  if (unk) return { voice: unk.voice, pitch: LAST_RESORT_PITCH[g], fallback: 'unknown-gender', label: unk.label, gender: 'unknown' };
-  const other = ranked[0];
-  return { voice: other.voice, pitch: LAST_RESORT_PITCH[g], fallback: 'no-gender', label: other.label, gender: other.gender };
+  ranked = ranked.filter((x) => !bad.has(x.voice.name));
+  const g: Gender = choice.gender === 'male' ? 'male' : 'female';
+  const out: Resolved[] = [];
+  const push = (x: VoiceInfo, pitch: number, fallback: FallbackWhy) => { if (!out.some((o) => o.voice === x.voice)) out.push({ voice: x.voice, pitch, fallback, label: x.label, gender: x.gender }); };
+  if (choice.name) { const named = ranked.find((x) => x.voice.name === choice.name && (x.gender === g || x.gender === 'unknown')); if (named) push(named, 1, 'none'); }
+  const same = ranked.filter((x) => x.gender === g);
+  same.forEach((x) => push(x, 1, 'none'));
+  // This device has no (working) voice of that gender. Prefer an unidentified voice (it might be right), else the other gender.
+  ranked.filter((x) => x.gender === 'unknown').forEach((x) => push(x, LAST_RESORT_PITCH[g], 'unknown-gender'));
+  ranked.filter((x) => x.gender !== g && x.gender !== 'unknown').forEach((x) => push(x, LAST_RESORT_PITCH[g], 'no-gender'));
+  return out;
 }
+/** Pick the voice for a choice from a voice list. Never throws; an empty list gives { voice: null }. */
+export function resolveVoice(list: readonly VoiceLike[], choice: VoiceChoice = DEFAULT_CHOICE, bad: ReadonlySet<string> = new Set()): Resolved {
+  return candidatesFor(list, choice, bad)[0] || { voice: null, pitch: 1, fallback: 'no-voices', label: 'Device default', gender: 'unknown' };
+}
+/** "Daniel (en-GB, on this device)" / "Google UK English Male (en-GB, online)". */
+export const describeVoice = (r: Resolved) => r.voice ? r.label + ' (' + normLang(r.voice.lang) + ', ' + (r.voice.localService === false ? 'online' : 'on this device') + ')' : 'browser default voice';
+export interface DiagInfo { total: number; english: number; using: string; lastResult: string; lastError: string; fellBack: boolean; badCount: number }
+/** The one-line readout shown under the Voice card. */
+export const diagLine = (d: Pick<DiagInfo, 'total' | 'english' | 'using'>) => 'Using: ' + d.using + ' · ' + d.total + ' voice' + (d.total === 1 ? '' : 's') + ' (' + d.english + ' English)';
 
 /** One line for the UI when the choice can't be honoured exactly. Empty when everything is fine. */
 export function fallbackNote(r: Resolved, choice: VoiceChoice): string {
@@ -151,36 +163,51 @@ export const previewLine = (r: Resolved) => 'Hi, I’m ' + (/^Google|voice|^Devi
 // ---------------------------------------------------------------- browser glue
 export const voiceSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 let choice: VoiceChoice = { ...DEFAULT_CHOICE };
-let cached: { sig: string; r: Resolved } | null = null;
 const listeners = new Set<() => void>();
 export const getVoiceChoice = () => choice;
 export function setVoiceChoice(c: VoiceChoice | null | undefined) {
   const next: VoiceChoice = { gender: c?.gender === 'male' ? 'male' : 'female', ...(c?.name ? { name: c.name } : {}) };
   if (next.gender === choice.gender && next.name === choice.name) return;
-  choice = next; cached = null; listeners.forEach((f) => f());
+  choice = next; notify();
 }
+const notify = () => listeners.forEach((f) => { try { f(); } catch { /* ignore */ } });
 /** Stored on the profile (profile.voiceCues.gender / voiceName). */
 export const voiceChoiceOf = (p: { voiceCues?: { gender?: Gender; voiceName?: string } } | null | undefined): VoiceChoice =>
   ({ gender: p?.voiceCues?.gender === 'male' ? 'male' : 'female', ...(p?.voiceCues?.voiceName ? { name: p.voiceCues.voiceName } : {}) });
 
+/** The browser's CURRENT voice list (never cached: the objects must come from getVoices() at speak time). */
 export function deviceVoices(): VoiceLike[] {
   try { return voiceSupported() ? Array.from(speechSynthesis.getVoices()) : []; } catch { return []; }
 }
-/** The voice that will speak right now (cached until the choice or the device's voice list changes). */
-export function currentVoice(c: VoiceChoice = choice): Resolved {
-  const list = deviceVoices();
-  const sig = list.length + '|' + c.gender + '|' + (c.name || '') + '|' + (list[0]?.name || '');
-  if (c === choice && cached && cached.sig === sig) return cached.r;
-  const r = resolveVoice(list, c);
-  if (c === choice) cached = { sig, r };
-  return r;
+
+// Voices that failed on this device (error, or no sound started) are skipped next time. Kept 3 days in localStorage.
+const BAD_KEY = 'hybrd:badvoices', BAD_TTL = 3 * 24 * 3600 * 1000;
+let bad = new Map<string, number>(); let badLoaded = false;
+function loadBad() {
+  if (badLoaded) return; badLoaded = true;
+  try { const o = JSON.parse(localStorage.getItem(BAD_KEY) || '{}') as Record<string, number>; const now = Date.now(); for (const k of Object.keys(o)) if (now - o[k] < BAD_TTL) bad.set(k, o[k]); } catch { /* ignore */ }
 }
-/** Put the chosen voice (and the last-resort pitch) on an utterance. */
-export function applyVoice(u: SpeechSynthesisUtterance, basePitch = 1) {
-  const r = currentVoice();
-  if (r.voice) { try { u.voice = r.voice as SpeechSynthesisVoice; } catch { /* ignore */ } u.lang = r.voice.lang || 'en-US'; } else u.lang = 'en-US';
-  u.pitch = Math.max(0.1, Math.min(2, basePitch * r.pitch));
-  return r;
+export function badVoiceSet(): ReadonlySet<string> { loadBad(); return new Set(bad.keys()); }
+export function markBadVoices(names: string[]) {
+  loadBad(); const now = Date.now(); let ch = false;
+  for (const n of names) if (n && n !== 'default' && !bad.has(n)) { bad.set(n, now); ch = true; }
+  if (ch) { try { localStorage.setItem(BAD_KEY, JSON.stringify(Object.fromEntries(bad))); } catch { /* ignore */ } notify(); }
+}
+export function clearBadVoices() { loadBad(); bad = new Map(); try { localStorage.removeItem(BAD_KEY); } catch { /* ignore */ } notify(); }
+
+/** The voice that will speak right now. */
+export function currentVoice(c: VoiceChoice = choice): Resolved { return resolveVoice(deviceVoices(), c, badVoiceSet()); }
+
+// Diagnostics: what the last spoken line actually did (so Jose can tell us what his device does).
+export interface SpeechResult { requested: string; used: string; fellBack: boolean; error: string }
+let lastResult: SpeechResult = { requested: '', used: '', fellBack: false, error: '' };
+export const getSpeechResult = () => lastResult;
+export function setSpeechResult(r: SpeechResult) { lastResult = r; notify(); }
+export function diagInfo(): DiagInfo {
+  const list = deviceVoices(); const r = currentVoice();
+  const res = lastResult;
+  const lastText = !res.used && !res.error ? '' : res.error && !res.used ? 'Could not play any voice (' + res.error + '). Try reloading HYBRD or restarting your browser.' : res.fellBack ? 'Couldn’t play ' + res.requested + (res.error ? ' (' + res.error + ')' : ' (no sound started)') + ', so ' + res.used + ' spoke instead.' : 'Last spoken: ' + res.used + '.';
+  return { total: list.length, english: list.filter(isEnglish).length, using: describeVoice(r), lastResult: lastText, lastError: res.error, fellBack: res.fellBack, badCount: bad.size };
 }
 /** Re-render hook support: fires when the voice list loads (it is asynchronous in Chrome) or the choice changes. */
 export function onVoicesChanged(fn: () => void): () => void {
@@ -189,4 +216,3 @@ export function onVoicesChanged(fn: () => void): () => void {
   if (voiceSupported()) { try { speechSynthesis.addEventListener?.('voiceschanged', fn); off = () => speechSynthesis.removeEventListener?.('voiceschanged', fn); } catch { /* ignore */ } }
   return () => { listeners.delete(fn); off(); };
 }
-if (voiceSupported()) { try { speechSynthesis.addEventListener?.('voiceschanged', () => { cached = null; }); } catch { /* ignore */ } }

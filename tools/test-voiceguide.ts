@@ -119,11 +119,11 @@ check('lessons: every lesson can be read aloud (title, summary, blocks)', LESSON
 
 // ---------- wiring: ONE voice for everything
 const vc = src('src/lib/voiceCues.ts'), ma = src('src/lib/meditateAudio.ts'), sess = src('src/pages/MeditateSession.tsx'), tg = src('src/components/VoiceToggles.tsx'), settings = src('src/pages/Settings.tsx');
-check('every speechSynthesis.speak goes through applyVoice (one voice setting for all)', (vc.match(/new SpeechSynthesisUtterance\((?!' ')/g) || []).length === (vc.match(/applyVoice\(u/g) || []).length && (vc.match(/applyVoice\(u/g) || []).length >= 2);
+check('only speakUtterance creates real utterances (one voice setting for all); the only other speak() is the silent unlock', (vc.match(/new SpeechSynthesisUtterance\((?!' ')/g) || []).length === 1 && (vc.match(/speechSynthesis\.speak\(/g) || []).length === 2);
 check('no other file creates utterances with its own voice (meditateAudio only primes silently)', !/\.voice = /.test(ma) && !/pickVoice\(\)/.test(ma) && !/new SpeechSynthesisUtterance\((?!' ')/.test(ma));
 check('no other source file touches speechSynthesis.speak', (() => { const files = ['src/lib/cues.ts', 'src/pages/Timers.tsx', 'src/pages/Record.tsx', 'src/pages/MeditateSession.tsx', 'src/pages/MeditateLesson.tsx']; return files.every((f) => !/speechSynthesis\.speak/.test(src(f))); })());
 check('countdown + distance + interval cues use speakNow (shared voice)', /speakNow\(countWord/.test(vc) && /say\(text/.test(src('src/lib/cues.ts')) && /speakNow\(text/.test(src('src/lib/cues.ts')));
-check('last-resort pitch is applied to every utterance', /u\.pitch = /.test(src('src/lib/voices.ts')) && /applyVoice\(u, o\.pitch \?\? 1\)/.test(vc) && /applyVoice\(u, item\.o\.pitch \?\? 0\.95\)/.test(vc));
+check('last-resort pitch is applied to every utterance', /\(o\.pitch \?\? 1\) \* \(c\?\.pitch \?\? 1\)/.test(vc) && /pitch: item\.o\.pitch \?\? 0\.95/.test(vc));
 check('App syncs the saved choice every render (before any timer renders)', /setVoiceChoice\(voiceChoiceOf\(profile\)\)/.test(src('src/App.tsx')));
 check('profile stores gender + voiceName in voiceCues', /gender\?: 'female' \| 'male'/.test(src('src/lib/types.ts')) && /voiceName\?: string/.test(src('src/lib/types.ts')) && /vc\.voiceName = name/.test(tg) && /setProfile\(\{ voiceCues: vc \}\)/.test(tg));
 
@@ -139,7 +139,7 @@ check('Lesson: Listen button, stops when you leave', /data-testid="lesson-listen
 check('picker: radiogroup semantics, Preview, named voices, fallback note, device help', ['role="radiogroup"', 'role="radio"', "-preview'", "-note'", 'Best available', 'Accessibility › Spoken Content'].every((x) => tg.includes(x)));
 check('settings search: voice / female / male / preview', ['voice', 'female', 'male', 'woman', 'preview'].every((q) => searchSettings(q).items.some((i) => i.anchor === 'voice-choice')), ['voice', 'female', 'male', 'woman', 'preview'].map((q) => searchSettings(q).items.map((i) => i.anchor)));
 check('Help: one voice for everything + honest iPhone / Android caveats', /id="voice-choice"/.test(src('src/pages/Help.tsx')) && /Web apps can’t tell if a voice is female or male/.test(src('src/pages/Help.tsx')) && /Android/.test(src('src/pages/Help.tsx')) && /on by default/.test(src('src/pages/Help.tsx')));
-check('build tag', /2026\.12\.10-voiceguide/.test(src('src/lib/version.ts')));
+check('build tag (voiceguide or a later build)', /APP_BUILD = '2026\.1[2-9]\.\d\d-[a-z]+'/.test(src('src/lib/version.ts')));
 
 console.log('\n' + (n - failed) + '/' + n + ' passed');
 if (failed) process.exit(1);

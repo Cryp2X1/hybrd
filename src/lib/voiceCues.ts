@@ -8,7 +8,7 @@
 //    usually stops speech in the background. HYBRD keeps the screen awake (Wake Lock) while a timer or recording runs.
 import { useEffect, useRef } from 'react';
 import type { Profile } from './types';
-import { applyVoice, currentVoice } from './voices';
+import { badVoiceSet, candidatesFor, currentVoice, deviceVoices, getVoiceChoice, markBadVoices, normLang, setSpeechResult } from './voices';
 
 // ---------------------------------------------------------------- prefs
 export interface VoicePrefs { countdown: boolean; distance: boolean; calm: boolean }
@@ -31,24 +31,112 @@ let ducker: ((ms: number) => void) | null = null;
 /** cues.ts forwards its Spotify ducker here so voice cues lower Spotify too. */
 export function setVoiceDucker(fn: ((ms: number) => void) | null) { ducker = fn; }
 
+// ---- the one place that talks to speechSynthesis.speak (apart from the silent unlock in primeVoice)
+//  - the voice object comes from the CURRENT getVoices() list at speak time, with utterance.lang = that voice's lang (en_US → en-US);
+//  - we only cancel() when something of ours is really speaking, and then wait a beat before speak() (Chrome can drop a speak()
+//    issued in the same tick as cancel()); when idle we speak synchronously, which iOS needs inside a tap;
+//  - a stuck "paused" engine is resumed first; every utterance is kept referenced until it ends (Chrome can garbage-collect it);
+//  - watchdog: a voice that errors, or never starts, is skipped: the next voice of the same gender is tried (max 3), then the
+//    browser default. Voices that failed are remembered (voices.markBadVoices) and the outcome is shown under Settings › Voice.
+export const START_WATCHDOG_MS = 1500;   // on-device voice: no 'start' by now (and the engine idle) = failed
+export const START_WATCHDOG_REMOTE_MS = 2500; // online voices (Google) need longer
+export const START_HARD_MS = 4000;       // engine claims to be speaking but never started
+export const MAX_VOICE_TRIES = 3;
+export const CANCEL_GAP_MS = 60;
+const FATAL_ERRORS = new Set(['synthesis-failed', 'synthesis-unavailable', 'language-unavailable', 'voice-unavailable', 'audio-busy', 'audio-hardware', 'invalid-argument']);
+const live = new Set<SpeechSynthesisUtterance>();
+let gen = 0, startEventsSeen = false;
+export interface SpeakOpts { rate?: number; pitch?: number; volume?: number }
+interface SpeakCb { onend?: () => void }
+const clamp = (x: number, lo: number, hi: number, d: number) => (Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d);
+
+/** Speak one utterance with the watchdog + fallback chain. cb.onend fires exactly once (unless cancelled meanwhile). */
+function speakUtterance(text: string, o: SpeakOpts, cb: SpeakCb = {}) {
+  const myGen = gen;
+  const tries = candidatesFor(deviceVoices(), getVoiceChoice(), badVoiceSet()).slice(0, MAX_VOICE_TRIES);
+  const failedNames: string[] = []; let lastErr = '';
+  let attempt = 0, finished = false;
+  const finish = () => { if (finished) return; finished = true; if (myGen === gen) cb.onend?.(); };
+  const run = () => {
+    if (myGen !== gen || finished) return;
+    const c = attempt < tries.length ? tries[attempt] : undefined; // beyond the list: the browser's default voice
+    let u: SpeechSynthesisUtterance;
+    try { u = new SpeechSynthesisUtterance(text); } catch { finish(); return; }
+    if (c?.voice) { try { u.voice = c.voice as SpeechSynthesisVoice; } catch { /* ignore */ } u.lang = normLang(c.voice.lang); } else u.lang = 'en-US';
+    u.rate = clamp(o.rate ?? 1, 0.1, 3, 1); u.volume = clamp(o.volume ?? 1, 0, 1, 1);
+    u.pitch = clamp((o.pitch ?? 1) * (c?.pitch ?? 1), 0.1, 2, 1);
+    live.add(u);
+    let started = false, done = false, wd = 0, endT = 0;
+    const clear = () => { clearTimeout(wd); clearTimeout(endT); live.delete(u); };
+    const failed = (why: string) => {
+      if (done) return; done = true; clear();
+      if (myGen !== gen) return;
+      lastErr = why; failedNames.push(c?.voice?.name || 'default');
+      if (attempt >= tries.length || why === 'not-allowed') { // nothing left to try
+        setSpeechResult({ requested: tries[0]?.label || 'browser default voice', used: '', fellBack: false, error: why });
+        finish(); return;
+      }
+      attempt++;
+      try { speechSynthesis.cancel(); } catch { /* ignore */ }
+      window.setTimeout(run, CANCEL_GAP_MS + 20);
+    };
+    u.onstart = () => {
+      started = true; startEventsSeen = true; clearTimeout(wd);
+      const fell = failedNames.length > 0;
+      if (fell) markBadVoices(failedNames); // evidence: those failed and another voice worked
+      setSpeechResult({ requested: tries[0]?.label || 'browser default voice', used: c?.label || 'browser default voice', fellBack: fell, error: fell ? lastErr : '' });
+      endT = window.setTimeout(() => { if (!done) { done = true; clear(); finish(); } }, estimateSpeechMs(text, u.rate) * 1.6 + 2500); // engines that never fire 'end'
+    };
+    u.onend = () => { if (done) return; done = true; clear(); finish(); };
+    u.onerror = (e: SpeechSynthesisErrorEvent) => {
+      const err = (e && e.error) || 'error';
+      if (err === 'canceled' || err === 'interrupted') { if (!done) { done = true; clear(); finish(); } return; }
+      if (err === 'not-allowed') { setSpeechResult({ requested: tries[0]?.label || 'browser default voice', used: '', fellBack: false, error: 'not-allowed: tap a button in HYBRD first' }); done = true; clear(); finish(); return; }
+      failed(FATAL_ERRORS.has(err) ? err : 'error ' + err);
+    };
+    try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch { /* ignore */ }
+    try { speechSynthesis.speak(u); } catch { failed('speak() threw'); return; }
+    if (!text.trim()) return;
+    const t0 = performance.now();
+    const check = () => {
+      if (done || started || myGen !== gen) return;
+      const speaking = (() => { try { return speechSynthesis.speaking; } catch { return false; } })();
+      const waited = performance.now() - t0;
+      if (!speaking || (waited >= START_HARD_MS && startEventsSeen)) { failed('no sound started'); return; }
+      if (waited >= START_HARD_MS && !startEventsSeen) return; // this engine never reports 'start': trust it
+      wd = window.setTimeout(check, 400);
+    };
+    wd = window.setTimeout(check, c?.voice?.localService === false ? START_WATCHDOG_REMOTE_MS : START_WATCHDOG_MS);
+  };
+  run();
+}
+
+/** True while HYBRD itself is speaking (single utterance or guided chain). Not true for the silent unlock utterance. */
+export function isSpeaking() { return guideActive || live.size > 0; }
+/** Stops everything: a single utterance, the guided-speech chain and anything queued behind it. */
+export function cancelVoice() { const busy = isSpeaking(); stopGuide(); live.clear(); try { if (speechOk() && (busy || speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch { /* ignore */ } }
+/** Ends the guided-speech chain and its queue without touching the speech engine (so a just-primed iOS unlock survives). */
+function stopGuide() { gen++; guideTok++; guideActive = false; guideQueue.length = 0; for (const t of guideTimers) clearTimeout(t); guideTimers = []; }
+/** Run fn now when nothing of ours is speaking (iOS: stays inside the tap); otherwise cancel, wait a beat, then run. */
+function afterCancel(fn: () => void) {
+  if (!isSpeaking()) { stopGuide(); fn(); return; }
+  cancelVoice(); const g = gen;
+  window.setTimeout(() => { if (g === gen) fn(); }, CANCEL_GAP_MS);
+}
+
 /** Speak now, replacing whatever is still being spoken (cues never pile up or lag behind the clock). */
-export function speakNow(text: string, o: { rate?: number; pitch?: number; volume?: number } = {}) {
+export function speakNow(text: string, o: SpeakOpts = {}) {
   if (!speechOk() || !text) return;
   try {
-    cancelVoice();
     ducker?.(700 + text.length * 70);
-    const u = new SpeechSynthesisUtterance(text);
-    applyVoice(u, o.pitch ?? 1);
-    u.rate = o.rate ?? 1.1; u.volume = o.volume ?? 1;
-    speechSynthesis.speak(u);
+    afterCancel(() => speakUtterance(text, { rate: o.rate ?? 1.1, pitch: o.pitch ?? 1, volume: o.volume ?? 1 }));
   } catch { /* ignore */ }
 }
-/** Stops everything: a single utterance, the guided-speech chain and anything queued behind it. */
-export function cancelVoice() { stopGuide(); try { if (speechOk()) speechSynthesis.cancel(); } catch { /* ignore */ } }
-/** Ends the guided-speech chain and its queue without touching the speech engine (so a just-primed iOS unlock survives). */
-function stopGuide() { guideTok++; guideActive = false; guideQueue.length = 0; for (const t of guideTimers) clearTimeout(t); guideTimers = []; }
-/** True while HYBRD is speaking (single utterance or guided chain). */
-export function isSpeaking() { try { return guideActive || (speechOk() && (speechSynthesis.speaking || speechSynthesis.pending)); } catch { return guideActive; } }
+/** Call inside a tap (Start / Resume): iOS only allows speech that a gesture unlocked. */
+export function primeVoice() {
+  if (!speechOk()) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { /* ignore */ }
+}
 
 // ---------------------------------------------------------------- calm guided speech (meditation cues, lesson "Listen")
 /**
@@ -119,13 +207,8 @@ function runGuide(item: GuideItem) {
     let adv = false;
     const next = () => { if (adv || tok !== guideTok) return; adv = true; later(() => step(i + 1), c.gap); };
     try {
-      const u = new SpeechSynthesisUtterance(c.text);
-      applyVoice(u, item.o.pitch ?? 0.95);
-      u.rate = rate; u.volume = item.o.volume ?? 1;
-      u.onend = next; u.onerror = next;
       if (i === 0) ducker?.(estimateSpeechMs(item.paras.join(' '), rate) + 1500);
-      speechSynthesis.speak(u);
-      later(next, estimateSpeechMs(c.text, rate) * 1.4 + 2500); // some engines never fire 'end'
+      speakUtterance(c.text, { rate, pitch: item.o.pitch ?? 0.95, volume: item.o.volume ?? 1 }, { onend: next }); // onend fires once, even after a voice fallback or an engine that never says 'end'
     } catch { next(); }
   };
   step(0);
@@ -141,16 +224,11 @@ export function speakGuidance(text: string | string[], o: GuideOpts = {}) {
   const item: GuideItem = { paras, o, at: performance.now() };
   try {
     if (o.queue && guideActive) { guideQueue.push(item); while (guideQueue.length > 2) guideQueue.shift(); return; }
-    if (o.delayMs && o.delayMs > 0) { stopGuide(); guideActive = true; const tok = guideTok; later(() => { if (tok === guideTok) runGuide(item); }, o.delayMs); }
-    else { cancelVoice(); runGuide(item); }
+    if (o.delayMs && o.delayMs > 0) { if (isSpeaking()) cancelVoice(); else stopGuide(); guideActive = true; const tok = guideTok; later(() => { if (tok === guideTok) runGuide(item); }, o.delayMs); }
+    else afterCancel(() => runGuide(item));
   } catch { /* ignore */ }
 }
 
-/** Call inside a tap (Start / Resume): iOS only allows speech that a gesture unlocked. */
-export function primeVoice() {
-  if (!speechOk()) return;
-  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { /* ignore */ }
-}
 
 // ---------------------------------------------------------------- countdown (pure)
 export const COUNT_FROM = 10;
