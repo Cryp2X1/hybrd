@@ -2581,3 +2581,6 @@ body.in-call { overflow: hidden; }
 /* Cards: a touch see-through (no blur: blurring many cards over a playing video costs frames on phones). */
 .shell.has-pagebg .main .card:not(.hero) { background: color-mix(in srgb, var(--card) 92%, transparent); }
 @media (prefers-reduced-motion: reduce) { .page-bg-video { display: none; } }
+
+/* voice countdown / distance quick switch */
+.voice-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13px; }

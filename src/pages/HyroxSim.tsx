@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { attachHr } from '../lib/hr';
 import { HYROX_DIVISIONS, HYROX_STATIONS } from '../data/programs';
 import { usePersisted, useTick } from '../lib/timer';
+import { cancelVoice, useVoiceCountdown } from '../lib/voiceCues';
 import { Card, HoldButton, Pill } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { fmtTime, fmtOfficial, localizeOfficial, officialWork, wu } from '../lib/calc';
@@ -21,7 +22,7 @@ export default function HyroxSim() {
   const toast = useToast();
   const nav = useNavigate();
   const running = !!s.startedAt && !s.pausedAt && s.marks.length < 16;
-  useTick(running, 200);
+  useTick(running, 100);
   useEffect(() => (running ? acquireWakeLock() : undefined), [running]);
   const el = s.startedAt ? (s.pausedAt ?? Date.now()) - s.startedAt - s.acc : 0;
   const idx = s.marks.length;
@@ -36,6 +37,8 @@ export default function HyroxSim() {
     if (lastCum) return (lastCum[i] / lastCum[15]) * T;
     return ((i + 1) / 16) * T;
   };
+  // Count-up race clock with an optional target finish: count the last 10 s to the target, then "Target time".
+  useVoiceCountdown({ key: s.startedAt && s.targetMin && !done ? `target:${s.startedAt}:${s.targetMin}` : '', remainMs: s.targetMin * 60000 - el, running, endPhrase: 'Target time' });
   const div = HYROX_DIVISIONS[profile.hyroxDivision || 'men-open'];
   const loadFor = (name: string) => localizeOfficial(name === 'Sled Push' ? div.sledPush : name === 'Sled Pull' ? div.sledPull : name === 'Farmers Carry' ? div.farmers : name === 'Sandbag Lunges' ? div.lunges : name === 'Wall Balls' ? div.wallBall : '', profile.units, wu(profile));
   const subOf = (g: (typeof SIM_SEGMENTS)[number]) => (g.run ? fmtOfficial(1000, profile.units) : officialWork(g.sub, g.distanceM, profile.units));
@@ -49,7 +52,7 @@ export default function HyroxSim() {
     if (n) { cue('go'); say(n.label); } else { cue('done'); say('Finished!'); }
   };
   const undo = () => setS((p) => ({ ...p, marks: p.marks.slice(0, -1) }));
-  const pause = () => setS((p) => ({ ...p, pausedAt: Date.now() }));
+  const pause = () => { cancelVoice(); setS((p) => ({ ...p, pausedAt: Date.now() })); };
   const resume = () => { unlockAudio(); setS((p) => ({ ...p, acc: p.acc + (p.pausedAt ? Date.now() - p.pausedAt : 0), pausedAt: null })); };
   const save = () => {
     const splits = s.marks.map((m, i) => ({ label: SIM_SEGMENTS[i].label, sec: Math.round((m - (s.marks[i - 1] || 0)) / 1000) }));

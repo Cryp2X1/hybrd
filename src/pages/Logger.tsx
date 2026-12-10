@@ -11,7 +11,8 @@ import { estKcal, fmtTime, fromW, toW, wUnit, WORKOUT_TYPES, wu, toShort, fromSh
 import type { ExerciseEntry, SetEntry, Template, Workout, WorkoutType } from '../lib/types';
 import { Page, Card, Sheet, Banner } from '../components/ui';
 import { Icon } from '../components/Icon';
-import { useTick } from '../lib/timer';
+import { endCue, useTick } from '../lib/timer';
+import { cancelVoice, useVoiceCountdown } from '../lib/voiceCues';
 import { cue, unlockAudio } from '../lib/cues';
 import { useToast } from '../lib/toast';
 
@@ -53,11 +54,12 @@ export default function Logger() {
   }, []);
   const [d, setD] = useState<Draft>(initial);
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(d)); }, [d]);
-  useTick(true, 500);
+  useTick(true, d.restEndsAt && d.restEndsAt - Date.now() < 12000 ? 100 : 500); // 10 Hz near the end so the voice count stays on the second
   const elapsed = (Date.now() - d.startedAt) / 1000;
   const restLeft = d.restEndsAt ? Math.max(0, Math.ceil((d.restEndsAt - Date.now()) / 1000)) : 0;
   const [restCued, setRestCued] = useState(0);
-  useEffect(() => { if (d.restEndsAt && restLeft === 0 && restCued !== d.restEndsAt) { cue('go'); setRestCued(d.restEndsAt); } }, [restLeft, d.restEndsAt, restCued]);
+  useVoiceCountdown({ key: restLeft > 0 && d.restEndsAt ? `rest:${d.restEndsAt}` : '', remainMs: d.restEndsAt ? d.restEndsAt - Date.now() : 0, running: restLeft > 0 });
+  useEffect(() => { if (d.restEndsAt && restLeft === 0 && restCued !== d.restEndsAt) { if (Date.now() - d.restEndsAt < 3000) { cue('go'); endCue('work'); } setRestCued(d.restEndsAt); } }, [restLeft, d.restEndsAt, restCued]);
 
   const setEx = (i: number, fn: (e: ExerciseEntry) => ExerciseEntry) => setD((x) => ({ ...x, exercises: x.exercises.map((e, k) => (k === i ? fn(e) : e)) }));
   const setSet = (i: number, j: number, patch: Partial<SetEntry>) => setEx(i, (e) => ({ ...e, sets: e.sets.map((s, k) => (k === j ? { ...s, ...patch } : s)) }));
@@ -85,7 +87,7 @@ export default function Logger() {
   return (
     <Page title={d.title || 'Workout'} kicker={`Live · ${fmtTime(elapsed)}`} back="/train" actions={<><HrButton /><MusicButton /><button className="btn sm y" onClick={save}><Icon name="check" size={18} />Finish</button></>}>
       <HrLive />
-      {restLeft > 0 && <Banner tone="yellow"><b>Rest {fmtTime(restLeft)}</b> — next set when it hits zero. <button className="link" style={{ color: '#0a0a0a', textDecoration: 'underline' }} onClick={() => setD((x) => ({ ...x, restEndsAt: undefined }))}>Skip</button></Banner>}
+      {restLeft > 0 && <Banner tone="yellow"><b>Rest {fmtTime(restLeft)}</b> — next set when it hits zero. <button className="link" style={{ color: '#0a0a0a', textDecoration: 'underline' }} onClick={() => { cancelVoice(); setD((x) => ({ ...x, restEndsAt: undefined })); }}>Skip</button></Banner>}
       <Card>
         <label className="field"><span>Title</span><input value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} /></label>
         <div className="field"><span>Type</span><div className="chips">{WORKOUT_TYPES.filter((t) => t.v !== 'rest').map((t) => <button key={t.v} className={`chip ${d.type === t.v ? 'on' : ''}`} onClick={() => setD({ ...d, type: t.v })}>{t.label}</button>)}</div></div>

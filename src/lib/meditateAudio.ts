@@ -1,5 +1,7 @@
 // Train › Meditation audio: a synthesized singing-bowl bell (Web Audio, no recordings) and optional voice guidance
 // (Web Speech API). iOS Safari only allows both after a tap, so the player calls unlockMeditationAudio() in Start.
+import { pickVoice, speechOk } from './voiceCues';
+export { speechOk };
 let ctx: AudioContext | null = null;
 
 function ac(): AudioContext | null {
@@ -41,17 +43,6 @@ export function bell(strikes = 1, volume = 0.22) {
   }
 }
 
-export const speechOk = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
-let voicePick: SpeechSynthesisVoice | null | undefined;
-function pickVoice(): SpeechSynthesisVoice | null {
-  if (voicePick !== undefined && voicePick) return voicePick;
-  try {
-    const vs = speechSynthesis.getVoices().filter((v) => /^en(-|_|$)/i.test(v.lang));
-    const pref = [/samantha/i, /ava/i, /allison/i, /google us english/i, /serena/i, /karen/i, /moira/i, /daniel/i];
-    voicePick = pref.map((r) => vs.find((v) => r.test(v.name))).find(Boolean) || vs.find((v) => v.localService) || vs[0] || null;
-  } catch { voicePick = null; }
-  return voicePick;
-}
 /** Speak a cue calmly. Cancels anything still being spoken so cues never pile up after a pause or a slow device. */
 export function speak(text: string) {
   if (!speechOk()) return;

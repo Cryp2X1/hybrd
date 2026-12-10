@@ -6,6 +6,7 @@ import { useAuth } from './lib/auth';
 import { useRecorder } from './lib/recorder';
 import PageBackdrop, { sectionFor, useBackdropOff } from './components/PageBackdrop';
 import { setCuePrefs } from './lib/cues';
+import { setVoicePrefs, voicePrefsOf } from './lib/voiceCues';
 import { newSeed } from './lib/privacy';
 import Home from './pages/Home';
 import { Avatar } from './components/Avatar';
@@ -127,6 +128,7 @@ export function App() {
     else if (hasStoredPref()) setProfile({ theme: readStoredPref() });
   }, [ready, profile.theme, themePref, auth.configured, auth.user]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCuePrefs(profile.sound !== false, !!profile.voice); }, [profile.sound, profile.voice]);
+  setVoicePrefs(voicePrefsOf(profile)); // synchronous so the first timer render already sees the toggles
   // Auth email landings: /?next=reset-password | account
   useEffect(() => {
     const q = new URLSearchParams(loc.search);

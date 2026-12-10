@@ -103,7 +103,7 @@ check('player CSS: safe areas + reduced motion', /var\(--sat\)/.test(css) && /va
 check('settings search finds meditation', searchSettings('meditation').items.some((r) => /Meditation/.test(r.label)) && ITEMS.some((i) => i.anchor === 'meditation') && read('src/pages/Settings.tsx').includes('id="meditation"'));
 check('Help has a meditation section', read('src/pages/Help.tsx').includes('id="meditation"'));
 check('crisis strip on hub, session and lesson', ['src/components/MeditateHub.tsx', 'src/pages/MeditateSession.tsx', 'src/pages/MeditateLesson.tsx'].every((f) => read(f).includes('<CrisisCard compact />')));
-check('build stamp', /APP_BUILD = '2026\.12\.10-meditate'/.test(read('src/lib/version.ts')));
+check('build stamp (2026.12.10-meditate or a later build)', /APP_BUILD = '2026\.1[2-9]\.\d\d-[a-z]+'/.test(read('src/lib/version.ts')));
 
 console.log(failed ? '\n' + failed + ' FAILED of ' + n : '\nALL PASSED (' + n + ')');
 process.exit(failed ? 1 : 0);

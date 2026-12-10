@@ -1,6 +1,7 @@
 // /mind/breathe/:id and /mind/routine/:id — guided breathing pacer and timed recovery routines.
 // Respects prefers-reduced-motion (no scaling animation; a progress bar + text instead). Optional soft tone (Web Audio) and vibration.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { cancelVoice, getVoicePrefs, primeVoice, speakNow, useVoiceCountdown } from '../lib/voiceCues';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore, uid } from '../lib/store';
 import { todayKey } from '../lib/calc';
@@ -98,6 +99,8 @@ function Breathe() {
   const cue = useCue(sound, vibe);
   const at = tl.length ? phaseAt(tl, t) : null;
   const lastKey = useRef(''), saved = useRef(false);
+  // Optional gentle count over the last 10 s (Settings › Sounds & voice cues › Meditation & breathwork countdown, off by default)
+  useVoiceCountdown({ key: phase === 'run' || phase === 'paused' ? 'breathe-end' : '', remainMs: (total - t) * 1000, running: phase === 'run', kind: 'calm' });
   const key = at ? `${at.seg}:${at.idx}:${Math.round((t - (at.phase.sec - at.left)) * 4)}` : '';
 
   const finish = (secs: number) => {
@@ -112,7 +115,7 @@ function Breathe() {
     if (key !== lastKey.current) { lastKey.current = key; cue(at.phase.kind); }
   });
   if (!p) return <Page title="Breathing" back="/mind?tab=breathe"><p>Pattern not found.</p></Page>;
-  const start = () => { saved.current = false; lastKey.current = ''; reset(); setPhase('run'); };
+  const start = () => { primeVoice(); saved.current = false; lastKey.current = ''; reset(); setPhase('run'); };
   const stop = () => { if (t >= 60) { finish(t); toast(`${Math.round(t / 60)} min logged`); } nav(back); };
   const phases = tl[0]?.phases || [];
 
@@ -148,7 +151,7 @@ function Breathe() {
         {reduced && <div className="mn-bar" aria-hidden="true"><i style={{ width: `${Math.round(at.progress * 100)}%` }} /></div>}
         <div className="mn-run-meta"><span>{mmss(total - t)} left</span>{tl.length > 1 && <span>Part {at.seg + 1} of {tl.length}</span>}</div>
         <div className="row" style={{ justifyContent: 'center', gap: 10 }}>
-          <button className="btn" onClick={() => setPhase(phase === 'run' ? 'paused' : 'run')} aria-label={phase === 'run' ? 'Pause' : 'Resume'}><Icon name={phase === 'run' ? 'pause' : 'play'} size={18} />{phase === 'run' ? 'Pause' : 'Resume'}</button>
+          <button className="btn" onClick={() => { if (phase === 'run') cancelVoice(); else primeVoice(); setPhase(phase === 'run' ? 'paused' : 'run'); }} aria-label={phase === 'run' ? 'Pause' : 'Resume'}><Icon name={phase === 'run' ? 'pause' : 'play'} size={18} />{phase === 'run' ? 'Pause' : 'Resume'}</button>
           <button className="btn ghost" onClick={stop}><Icon name="stop" size={18} />End</button>
         </div>
       </Card>}
@@ -182,15 +185,17 @@ function Routine() {
   if (idx < 0) idx = 0;
   const inMove = steps[idx] ? t - starts[idx] < steps[idx].sec : false;
   const left = steps[idx] ? (inMove ? steps[idx].sec - (t - starts[idx]) : starts[idx + 1] - t) : 0;
+  // Timed holds: 10…1 on the last ten seconds of every move (and the short get-ready between moves)
+  useVoiceCountdown({ key: phase === 'run' || phase === 'paused' ? `${idx}:${inMove ? 'move' : 'next'}` : '', remainMs: left * 1000, running: phase === 'run' });
   const finish = (secs: number) => { if (saved.current || !r) return; saved.current = true; const m = Math.round(secs / 60); if (m >= 1) upsert<MindSession>('mindsessions', { id: uid(), date: todayKey(), kind: 'routine', ref: r.id, minutes: m }); };
   useEffect(() => {
     if (phase !== 'run') return;
-    if (t >= total) { setPhase('done'); cue('done'); finish(total); return; }
+    if (t >= total) { setPhase('done'); cue('done'); if (getVoicePrefs().countdown) speakNow('Time'); finish(total); return; }
     const k = inMove ? idx : idx + 0.5;
-    if (k !== lastIdx.current) { lastIdx.current = k; cue('move'); }
+    if (k !== lastIdx.current) { if (lastIdx.current >= 0 && k === lastIdx.current + 0.5 && getVoicePrefs().countdown) speakNow('Next'); lastIdx.current = k; cue('move'); }
   });
   if (!r) return <Page title="Routine" back="/mind?tab=recover"><p>Routine not found.</p></Page>;
-  const start = () => { saved.current = false; lastIdx.current = -1; reset(); setPhase('run'); };
+  const start = () => { primeVoice(); saved.current = false; lastIdx.current = -1; reset(); setPhase('run'); };
   const cur = steps[idx], next = steps[idx + 1];
   const pct = cur ? (inMove ? (t - starts[idx]) / cur.sec : 1) : 0;
 
@@ -214,9 +219,9 @@ function Routine() {
         <div className="mn-bar" aria-hidden="true"><i style={{ width: `${Math.round(pct * 100)}%` }} /></div>
         <div className="mn-run-meta"><span>{mmss(total - t)} left</span>{inMove && next && <span>Next: {next.name}</span>}</div>
         <div className="row wrap" style={{ justifyContent: 'center', gap: 8 }}>
-          <button className="btn" aria-label="Previous move" disabled={idx === 0} onClick={() => jump(starts[Math.max(0, idx - (inMove ? 1 : 0))])}><Icon name="prev" size={16} /></button>
-          <button className="btn" onClick={() => setPhase(phase === 'run' ? 'paused' : 'run')}><Icon name={phase === 'run' ? 'pause' : 'play'} size={18} />{phase === 'run' ? 'Pause' : 'Resume'}</button>
-          <button className="btn" aria-label="Next move" onClick={() => jump(idx + 1 < steps.length ? starts[idx + 1] : total)}><Icon name="next" size={16} /></button>
+          <button className="btn" aria-label="Previous move" disabled={idx === 0} onClick={() => { cancelVoice(); jump(starts[Math.max(0, idx - (inMove ? 1 : 0))]); }}><Icon name="prev" size={16} /></button>
+          <button className="btn" onClick={() => { if (phase === 'run') cancelVoice(); else primeVoice(); setPhase(phase === 'run' ? 'paused' : 'run'); }}><Icon name={phase === 'run' ? 'pause' : 'play'} size={18} />{phase === 'run' ? 'Pause' : 'Resume'}</button>
+          <button className="btn" aria-label="Next move" onClick={() => { cancelVoice(); jump(idx + 1 < steps.length ? starts[idx + 1] : total); }}><Icon name="next" size={16} /></button>
           <button className="btn ghost" onClick={() => { if (t >= 60) { finish(t); toast(`${Math.round(t / 60)} min logged`); } nav(back); }}><Icon name="stop" size={16} />End</button>
         </div>
       </Card>}

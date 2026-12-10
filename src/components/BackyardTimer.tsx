@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, HoldButton, NumberStepper, Banner } from './ui';
 import { Icon } from './Icon';
-import { usePersisted, useTick } from '../lib/timer';
+import { endCue, usePersisted, useTick } from '../lib/timer';
+import { useVoiceCountdown } from '../lib/voiceCues';
 import { acquireWakeLock, cue, say, unlockAudio, vibrate } from '../lib/cues';
 import { fmtTime } from '../lib/calc';
 import { useStore, uid } from '../lib/store';
@@ -28,7 +29,8 @@ export function BackyardTimer({ goal: goal0 = 12, lap: lap0 = 50 }: { goal?: num
   const nav = useNavigate();
   const now = Date.now();
   const running = !!t.start && !t.stopped;
-  useTick(running, 250);
+  const nearBell = running && t.start ? (Date.now() < t.start ? t.start - Date.now() : byuStatus(t, Date.now()).bellInMs) < 12_000 : false;
+  useTick(running, nearBell ? 100 : 250);
   useEffect(() => (running ? acquireWakeLock() : undefined), [running]);
   const pending = !!t.start && now < t.start;
   const s = byuStatus(t, now);
@@ -39,8 +41,10 @@ export function BackyardTimer({ goal: goal0 = 12, lap: lap0 = 50 }: { goal?: num
     const key = `${s.yard}:${s.warn}`;
     if (s.warn && key !== last.current) { last.current = key; cue(s.warn === 1 ? 'warn' : 'tick'); vibrate(s.warn === 1 ? [200, 100, 200] : 120); if (s.warn === 1) say('One minute'); else say(`${s.warn} minutes`); }
     const bellKey = `bell:${s.yard}`;
-    if (now - s.yardStart < 1500 && last.current !== bellKey) { last.current = bellKey; cue('go'); vibrate([300, 100, 300]); say(`Yard ${s.yard}. Go`); setRoutine({}); }
+    if (now - s.yardStart < 1500 && last.current !== bellKey) { last.current = bellKey; cue('go'); vibrate([300, 100, 300]); endCue('work', `Yard ${s.yard}. Go`); setRoutine({}); }
   });
+  // Voice countdown to the next bell (and to a scheduled start): 10…1, then "Go" (or "Yard N. Go" with Voice cues on)
+  useVoiceCountdown({ key: !running ? '' : pending ? 'start' : `bell:${s.yard}`, remainMs: pending && t.start ? t.start - now : s.bellInMs, running });
   const begin = () => {
     unlockAudio();
     let st = Date.now();

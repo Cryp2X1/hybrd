@@ -19,6 +19,7 @@ import { ExpertNote } from '../components/Expert';
 import { Link } from 'react-router-dom';
 import { BackyardTimer } from '../components/BackyardTimer';
 import { activeUltra, planOf, sessionAt, unitText } from '../lib/ultra';
+import { VoiceChip } from '../components/VoiceToggles';
 
 type T = 'stopwatch' | 'countdown' | 'interval' | 'tabata' | 'emom' | 'amrap' | 'hyrox' | 'plan' | 'ultra' | 'backyard';
 
@@ -145,6 +146,7 @@ export default function Timers() {
   return (
     <Page title="Timers" kicker="Chronometer · Intervals · HYROX" wide actions={<><HrButton /><MusicButton /></>}>
       <Segmented value={t} onChange={(v) => setSp({ t: v })} options={[...(t === 'plan' && sess?.plan ? [{ v: 'plan' as T, label: 'Session' }] : []), ...(t === 'ultra' && ultraSess ? [{ v: 'ultra' as T, label: 'Ultra session' }] : []), { v: 'stopwatch', label: 'Stopwatch' }, { v: 'countdown', label: 'Countdown' }, { v: 'interval', label: 'Intervals' }, { v: 'tabata', label: 'Tabata' }, { v: 'emom', label: 'EMOM' }, { v: 'amrap', label: 'AMRAP' }, { v: 'hyrox', label: 'HYROX Sim' }, { v: 'backyard', label: 'Backyard' }]} />
+      {t !== 'stopwatch' && <div className="chips voice-row" style={{ margin: '4px 0 10px' }}><VoiceChip which="countdown" label="Voice countdown" testid="timer-voice-chip" /></div>}
       {isIOS() && !isStandalone() && <Banner tone="warn">iPhone: sounds work after you tap Start; there’s no vibration on iOS. Add HYBRD to your Home Screen to keep the screen awake (iOS 18.4+).</Banner>}
       <HrLive />
       <div className="desk-grid">
@@ -178,7 +180,7 @@ export default function Timers() {
           </Card>}
           <Card>
             <h3 style={{ marginBottom: 8 }}>Cues</h3>
-            <p className="muted small" style={{ margin: 0 }}>5-second get-ready, beeps on the last 3 seconds, a high tone for work, a low tone for rest, vibration on Android, optional voice (Me › Settings). The timer runs on timestamps, so it stays correct if you lock the phone, switch apps or even reload — the clock keeps counting, though sounds can’t play while the screen is off.</p>
+            <p className="muted small" style={{ margin: 0 }}>5-second get-ready, beeps on the last 3 seconds, a high tone for work, a low tone for rest, vibration on Android. Voice countdown says “10, 9 … 1” at the end of every phase, then “Go”, “Rest” or “Time” (switch above or in Settings › Sounds & voice cues). The timer runs on timestamps, so it stays correct if you lock the phone, switch apps or even reload — the clock keeps counting, though sounds can’t play while the screen is off.</p>
           </Card>
         </div>
       </div>

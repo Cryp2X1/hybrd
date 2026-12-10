@@ -15,6 +15,7 @@ import { isIOS, isStandalone, onWakeLock, unlockAudio, wakeLockSupported } from 
 import type { BikeKind, GpsRoute, Workout } from '../lib/types';
 import { useToast } from '../lib/toast';
 import RecordMapScreen from './RecordMapScreen';
+import { VoiceToggle } from '../components/VoiceToggles';
 import { SaveActivityForm, type SaveFields } from '../components/SaveActivity';
 import { useMedia } from '../lib/gallery';
 import { useActivityPublisher } from '../lib/useShare';
@@ -196,6 +197,7 @@ export default function Record() {
     const mapMore = (
       <div data-testid="rm-more">
         <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}><b>Distance units</b><DistToggle /></div>
+        <VoiceToggle which="distance" testid="rm-voice-distance" />
         {s.status === 'idle' && <button className="toggle" style={{ width: '100%' }} onClick={toggleAutoPause}><span><b>Auto-pause</b><div className="muted small">Pauses when you stop for ~10 s (lights, traffic)</div></span><span className={`switch ${s.autoPause ? 'on' : ''}`} /></button>}
         {s.status === 'idle' && <button className="toggle" style={{ width: '100%' }} onClick={() => r.setup({ indoor: true })}><span><b>Indoor / treadmill</b><div className="muted small">Timer only, enter the distance at the end</div></span><span className="switch" /></button>}
         <div className="card" style={{ margin: '10px 0' }}><div className="card-head"><h3>Heart rate</h3><span className="muted small">Optional · Bluetooth</span></div><HrPanel /></div>
@@ -259,6 +261,7 @@ export default function Record() {
         <Card>
           <button className="toggle" style={{ width: '100%' }} onClick={() => r.setup({ indoor: !s.indoor })}><span><b>Indoor / treadmill</b><div className="muted small">Timer only, enter the distance at the end</div></span><span className={`switch ${s.indoor ? 'on' : ''}`} /></button>
           <button className="toggle" style={{ width: '100%' }} onClick={toggleAutoPause}><span><b>Auto-pause</b><div className="muted small">Pauses when you stop for ~10 s (lights, traffic)</div></span><span className={`switch ${s.autoPause ? 'on' : ''}`} /></button>
+          {!s.indoor && <VoiceToggle which="distance" testid="rec-voice-distance" />}
         </Card>
       )}
       <Card><div className="card-head"><h3>Heart rate</h3><span className="muted small">Optional · Bluetooth</span></div><HrPanel /></Card>

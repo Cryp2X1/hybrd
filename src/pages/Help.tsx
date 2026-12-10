@@ -55,6 +55,17 @@ export default function Help() {
         </ul>
       </Card>
       <Card>
+        <h3 style={{ marginBottom: 8 }} id="voice-cues">Voice countdown and distance announcements</h3>
+        <ul className="cues">
+          <li><b>Two switches</b> in Settings › Sounds &amp; voice cues (also on the Timers screen and in Record › More): <b>Voice countdown (last 10 sec)</b> and <b>Distance announcements (every mile/km)</b>. Both start on; turn either off any time.</li>
+          <li><b>Countdown:</b> the last ten seconds of every timer phase are counted aloud — “10, 9 … 1” in step with the clock on screen — then “Go”, “Rest” or “Time”. Phases shorter than ten seconds count only what’s left. Pausing stops the voice; resuming never repeats a number. It covers Countdown, Intervals, Tabata, EMOM, AMRAP, program and ultra session timers, the logger’s rest timer, Recover routines, the Backyard Ultra bell and a HYROX Sim target time. With <b>Voice cues</b> also on, you hear the phase name (for example “Minute 4”) instead of “Go”.</li>
+          <li><b>Meditation and breathwork</b> have their own <b>Gentle end countdown</b> (off by default): a slow, soft count before the closing bell, for people who like to know the end is near.</li>
+          <li><b>Distance:</b> on GPS runs, walks and rides HYBRD speaks each completed mile or kilometre (your mi | km setting), using the same filtered GPS distance you see on screen, so jitter can’t repeat or skip one. Runs and walks: “1 mile. Time 9 minutes 32 seconds. Last mile pace 9:32 per mile.” Rides: “… Average 15.2 miles per hour.” Indoor, treadmill and indoor-bike sessions have no live distance (you enter it at the end), so they stay quiet.</li>
+          <li><b>Lock screen — the honest part:</b> HYBRD is a web app. It keeps the screen awake while a timer or recording runs. If you lock an iPhone, iOS pauses the page: no GPS, no timers, no voice until you come back. Android usually stops voice in the background too. Keep HYBRD open on screen (an armband or bike mount helps); on iPhone add it to your Home Screen (iOS 18.4+) for the screen to stay on.</li>
+          <li><b>Music:</b> voice plays over your music. A web app can’t lower other apps’ volume; with Spotify connected and “Lower music during voice cues” on, HYBRD turns Spotify down while it speaks. On iPhone, sound starts after you tap Start, and Silent mode or a low volume can hide it.</li>
+        </ul>
+      </Card>
+      <Card>
         <h3 style={{ marginBottom: 8 }} id="meditation">Meditation — voice, bells and the screen</h3>
         <ul className="cues">
           <li><b>Where:</b> Train › <b>Meditate</b>. Guided sessions for Beginner (3–10 min), Intermediate (10–20 min) and Expert (20–45 min), a 7-day Start Here path and Learn to meditate lessons. Everything works offline.</li>

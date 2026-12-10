@@ -8,7 +8,7 @@ export const SECTIONS: SettingsSection[] = [
   { id: 'safety', title: 'Safety', icon: 'shield', sub: 'Account status, reports, who can message you, restricted and blocked', group: 'you' },
   { id: 'units', title: 'Units & display', icon: 'ruler', sub: 'mi / km, lb / kg, step length, heart-rate max, FTP', group: 'activity' },
   { id: 'recording', title: 'Recording', icon: 'record', sub: 'Auto-pause, map style, GPS tips', group: 'activity' },
-  { id: 'notifications', title: 'Sounds & voice cues', icon: 'volume', sub: 'Beeps, vibration, spoken splits, notifications', group: 'activity' },
+  { id: 'notifications', title: 'Sounds & voice cues', icon: 'volume', sub: 'Beeps, vibration, voice countdown, mile / km announcements', group: 'activity' },
   { id: 'goals', title: 'Goals & fuel', icon: 'target', sub: 'Step and calorie goals, macros, plans', group: 'activity' },
   { id: 'devices', title: 'Devices & integrations', icon: 'watch', sub: 'Heart-rate strap, watch files, Spotify', group: 'connections' },
   { id: 'messages', title: 'Messages & calls', icon: 'chat', sub: 'Who can message or call you, read receipts, Do not disturb', group: 'connections' },
@@ -68,7 +68,10 @@ export const ITEMS: SettingsItem[] = [
   { label: 'Keep the screen on (iPhone)', section: 'recording', keywords: 'wake lock screen lock gps iphone' },
   // sounds
   { label: 'Sounds & vibration', section: 'notifications', keywords: 'beeps haptics' },
-  { label: 'Voice cues', section: 'notifications', keywords: 'spoken splits audio coach' },
+  { label: 'Voice cues', section: 'notifications', keywords: 'spoken interval names audio coach' },
+  { label: 'Voice countdown (last 10 sec)', section: 'notifications', anchor: 'voice-countdown', keywords: 'countdown count down ten seconds 10 9 8 3 2 1 timer interval rest tabata emom amrap hold plank spoken voice audio' },
+  { label: 'Distance announcements (every mile/km)', section: 'notifications', anchor: 'distance-announcements', keywords: 'mile km kilometer split pace speed spoken voice announce gps run walk ride bike audio coach' },
+  { label: 'Meditation & breathwork end countdown', section: 'notifications', anchor: 'meditation', keywords: 'gentle countdown meditate breathe calm voice' },
   { label: 'Notifications', section: 'notifications', keywords: 'push alerts banners' },
   { label: 'Meditation voice guidance & bells', section: 'notifications', anchor: 'meditation', keywords: 'meditate meditation mindfulness speech spoken guide bell chime gong interval timer calm' },
   // goals

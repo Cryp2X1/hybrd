@@ -25,6 +25,8 @@ export interface Profile {
   strideCm?: number; // user-set step length; otherwise estimated from height
   sound?: boolean;
   voice?: boolean;
+  /** Voice countdown (last 10 s of every timer), distance announcements (every mi / km), calm = meditation & breathwork countdown. */
+  voiceCues?: { countdown?: boolean; distance?: boolean; calm?: boolean };
   hrMax?: number; // user-set max heart rate; otherwise Tanaka 208 − 0.7 × age
   /** Recent race or time trial used for Expert running paces (Daniels VDOT). */
   runRef?: { distM: number; sec: number; date?: string };

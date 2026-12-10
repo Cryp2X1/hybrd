@@ -17,6 +17,8 @@ import { useAuth } from '../lib/auth';
 import { useSocial } from '../lib/socialStore';
 import { useToast } from '../lib/toast';
 import { unlockAudio, cue } from '../lib/cues';
+import { VoiceToggle } from '../components/VoiceToggles';
+import { speakNow } from '../lib/voiceCues';
 import { ACTIVITY_LEVELS, fromW, toW, wUnit, wu, stepGoalOf, strideM, hrMaxOf } from '../lib/calc';
 import { burnGoalOf } from '../lib/burn';
 import { HYROX_DIVISIONS } from '../data/programs';
@@ -320,13 +322,25 @@ function SoundSettings() {
       <Card>
         <div className="card-head"><h3>Cues</h3><span className="muted small">Record, Timers, the workout logger</span></div>
         <Toggle on={p.sound !== false} onClick={() => { unlockAudio(); setProfile({ sound: !(p.sound ?? true) }); setTimeout(() => cue('go'), 50); }} title="Sounds & vibration" sub="Beeps for intervals and splits (vibration on Android only)" testid="set-sound" />
-        <Toggle on={!!p.voice} onClick={() => { unlockAudio(); setProfile({ voice: !p.voice }); }} title="Voice cues" sub="Speaks splits and interval names" testid="set-voice" />
+        <Toggle on={!!p.voice} onClick={() => { unlockAudio(); setProfile({ voice: !p.voice }); }} title="Voice cues" sub="Speaks interval and station names, auto-pause and backyard bells" testid="set-voice" />
         <button className="btn sm" onClick={() => { unlockAudio(); cue('go'); }}><Icon name="volume" size={16} />Test sound</button>
+      </Card>
+      <Card>
+        <div className="card-head" id="voice-countdown"><h3>Voice countdown &amp; distance</h3><span className="muted small">Each has its own switch</span></div>
+        <VoiceToggle which="countdown" testid="set-voice-countdown" />
+        <div id="distance-announcements"><VoiceToggle which="distance" testid="set-voice-distance" /></div>
+        <ul className="cues tight small" style={{ marginTop: 8 }}>
+          <li><b>Countdown</b> covers Countdown, Intervals, Tabata, EMOM, AMRAP, program and ultra session timers, the logger’s rest timer, Recover routines (timed holds), the Backyard bell and a HYROX Sim target time.</li>
+          <li><b>Distance</b> example: “1 mile. Time 9 minutes 32 seconds. Last mile pace 9:32 per mile.” Rides say average speed instead. Indoor and treadmill sessions have no live distance, so they stay quiet.</li>
+          <li>Uses your phone’s built-in voice — no recordings, nothing is sent anywhere. Keep HYBRD open on screen: phones pause web apps when the screen locks. <Link className="link" to="/settings/help#voice-cues">How it works</Link></li>
+        </ul>
+        <button className="btn sm" data-testid="voice-test" onClick={() => { unlockAudio(); speakNow('Three. Two. One. Go'); }}><Icon name="volume" size={16} />Test voice</button>
       </Card>
       <Card>
         <div className="card-head" id="meditation"><h3>Meditation</h3><span className="muted small">Train › Meditate</span></div>
         <Toggle on={!!p.meditate?.voice} onClick={() => setProfile({ meditate: { ...(p.meditate || {}), voice: !p.meditate?.voice } })} title="Voice guidance" sub="Reads meditation cues aloud with your device’s built-in voice" testid="set-med-voice" />
         <Toggle on={p.meditate?.bell !== false} onClick={() => setProfile({ meditate: { ...(p.meditate || {}), bell: p.meditate?.bell === false } })} title="Bells" sub="A soft synthesized bowl at the start, end and optional intervals" testid="set-med-bell" />
+        <VoiceToggle which="calm" testid="set-voice-calm" />
         <Link className="link" to="/train?tab=meditate">Open Meditation →</Link>
       </Card>
       <Card>
@@ -360,7 +374,7 @@ function RecordingSettings() {
       </Card>
       <Card>
         <div className="card-head"><h3>Phone tips</h3></div>
-        <ul className="cues"><li>HYBRD keeps the screen on while you record. iPhone stops web GPS when the screen locks — add HYBRD to your Home Screen (iOS 18.4+) and use an armband or bike mount.</li><li>Heart rate: connect a Bluetooth strap in <Link className="link" to="/settings/devices">Devices</Link>.</li><li>Voice cues and beeps: <Link className="link" to="/settings/notifications">Sounds & voice cues</Link>.</li></ul>
+        <ul className="cues"><li>HYBRD keeps the screen on while you record. iPhone stops web GPS when the screen locks — add HYBRD to your Home Screen (iOS 18.4+) and use an armband or bike mount.</li><li>Heart rate: connect a Bluetooth strap in <Link className="link" to="/settings/devices">Devices</Link>.</li><li>Voice cues, beeps and distance announcements (every mile / km): <Link className="link" to="/settings/notifications">Sounds & voice cues</Link>.</li></ul>
       </Card>
     </SPage>
   );

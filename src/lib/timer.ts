@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { acquireWakeLock, cue, say, unlockAudio } from './cues';
+import { acquireWakeLock, cue, say, unlockAudio, voiceCuesOn } from './cues';
+import { cancelVoice, getVoicePrefs, speakNow, useVoiceCountdown } from './voiceCues';
+
+/**
+ * The short spoken cue when a phase ends. With Voice cues on, the phase name is spoken (existing behaviour); with only
+ * the voice countdown on, a one-word cue follows "…3, 2, 1": Go (work starts), Rest (rest starts), Time (all done).
+ */
+export function endCue(next: 'work' | 'rest' | 'done', label?: string) {
+  if (voiceCuesOn()) { say(next === 'done' ? 'Done. Great work.' : next === 'rest' ? 'Rest' : label || 'Go'); return; }
+  if (getVoicePrefs().countdown) speakNow(next === 'done' ? 'Time' : next === 'rest' ? 'Rest' : 'Go', { rate: 1.1 });
+}
 
 /** Timestamps are the source of truth (survive reloads, background tabs and crashes). */
 export interface ClockState { startedAt: number; pausedAt: number | null; accPauseMs: number; running: boolean }
@@ -54,20 +64,23 @@ export function useSequence(key: string, phases: Phase[], opts: { countIn?: bool
     const l = last.current;
     const remS = Math.ceil(remain / 1000);
     if (l.key !== String(c.startedAt)) { last.current = { idx, sec: remS, key: String(c.startedAt) }; return; } // restored: no replay
-    if (done && l.idx !== -2) { cue('done'); say('Done. Great work.'); last.current = { ...l, idx: -2 }; return; }
+    if (done && l.idx !== -2) { cue('done'); endCue('done'); last.current = { ...l, idx: -2 }; return; }
     if (idx !== l.idx && !done) {
-      if (phase.kind === 'work') { cue('go'); say(phase.label); } else if (phase.kind === 'rest') { cue('rest'); say('Rest'); }
+      if (phase.kind === 'work') { cue('go'); endCue('work', phase.label); } else if (phase.kind === 'rest') { cue('rest'); endCue('rest'); }
       last.current = { ...l, idx, sec: remS }; return;
     }
     if (remS !== l.sec) { if (remS <= 3 && remS > 0 && c.running) cue('tick'); last.current = { ...l, sec: remS }; }
   });
 
+  // voice countdown: 10…1 on the last ten seconds of every phase, keyed per run + phase so pause/resume never repeats
+  useVoiceCountdown({ key: startedForThis && !done ? `${c.startedAt}:${idx}` : '', remainMs: remain, running: active });
+
   return {
     seq, phase, idx, ms, total, remain, done, active, started: !!startedForThis, running: c.running, rounds: c.rounds,
     start: () => { unlockAudio(); setC({ ...idle(), running: true, startedAt: Date.now(), sig, rounds: 0 }); },
-    pause: () => setC((p) => ({ ...p, running: false, pausedAt: Date.now() })),
+    pause: () => { cancelVoice(); setC((p) => ({ ...p, running: false, pausedAt: Date.now() })); },
     resume: () => { unlockAudio(); setC((p) => ({ ...p, running: true, accPauseMs: p.accPauseMs + (p.pausedAt ? Date.now() - p.pausedAt : 0), pausedAt: null })); },
-    reset: () => setC({ ...idle(), sig: '', rounds: 0 }),
+    reset: () => { cancelVoice(); setC({ ...idle(), sig: '', rounds: 0 }); },
     addRound: (n = 1) => { setC((p) => ({ ...p, rounds: Math.max(0, p.rounds + n) })); if (n > 0) cue('tick'); },
   };
 }

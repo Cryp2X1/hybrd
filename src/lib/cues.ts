@@ -1,11 +1,12 @@
 // Shared audio / vibration / voice / wake-lock helpers.
+import { getVoicePrefs, primeVoice, setVoiceDucker, speakNow, speechOk } from './voiceCues';
 let ctx: AudioContext | null = null;
 let soundOn = true, voiceOn = false;
+export const voiceCuesOn = () => voiceOn;
 export function setCuePrefs(sound: boolean, voice: boolean) { soundOn = sound; voiceOn = voice; }
 
 // Music ducking: Spotify (if connected) registers a handler that lowers its volume while a voice cue plays.
-let ducker: ((ms: number) => void) | null = null;
-export function setDucker(fn: ((ms: number) => void) | null) { ducker = fn; }
+export function setDucker(fn: ((ms: number) => void) | null) { setVoiceDucker(fn); } // voiceCues.speakNow ducks Spotify while it talks
 /**
  * Audio Session API (Safari 16.4+): mark HYBRD's beeps as "transient" (notification-like) so they play on top of
  * music from other apps instead of stopping it; the OS may also duck the music briefly. No-op elsewhere.
@@ -25,7 +26,8 @@ export function unlockAudio() {
     const o = ctx.createOscillator(), g = ctx.createGain();
     g.gain.value = 0.0001; o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.01);
   } catch { /* ignore */ }
-  try { if (voiceOn && 'speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch { /* ignore */ }
+  const vp = getVoicePrefs();
+  if (voiceOn || vp.countdown || vp.distance) primeVoice();
 }
 
 function tone(freq: number, dur: number, when = 0, vol = 0.25) {
@@ -48,8 +50,9 @@ export function cue(c: Cue) {
 }
 /** Vibration API: Android only (iOS Safari has none) — a bonus, never the only cue. */
 export function vibrate(p: number | number[]) { try { if (soundOn && 'vibrate' in navigator) navigator.vibrate(p); } catch { /* ignore */ } }
+/** General voice cues (Settings › Voice cues): phase names, auto-pause. Silent unless that toggle is on. */
 export function say(text: string) {
-  try { if (!voiceOn || !('speechSynthesis' in window)) return; speechSynthesis.cancel(); ducker?.(900 + text.length * 75); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; speechSynthesis.speak(u); } catch { /* ignore */ }
+  if (!voiceOn || !speechOk()) return; speakNow(text, { rate: 1.05 });
 }
 
 // ---------- Screen Wake Lock ----------

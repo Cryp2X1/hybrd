@@ -8,6 +8,7 @@ import { defaultMindQuiz, toolStatus, type MindSession } from '../lib/mind';
 import { sessionById, START_PATH, lessonById } from '../data/meditation';
 import { BREATH_CAUTION, MED_SAFETY_SHORT, PACERS, bellTimes, cueIndexAt, isMedLog, levelLabel, medPrefs, medStats, minutesFor, mmss, orbScale, pacerAt, resolveCues, type MedSession } from '../lib/meditate';
 import { bell, speak, speechOk, stopSpeaking, unlockMeditationAudio, vibrateSoft } from '../lib/meditateAudio';
+import { getVoicePrefs, primeVoice, useVoiceCountdown } from '../lib/voiceCues';
 import { Page, Card, Banner, Pill } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { SrcPills } from '../components/SrcPills';
@@ -105,15 +106,19 @@ function Session({ s }: { s: MedSession }) {
     }
   });
 
+  // Optional gentle end count (off by default: Settings › Sounds & voice cues › Meditation & breathwork countdown).
+  // Soft, slow voice; the closing bell is the end cue, so no extra word is spoken.
+  useVoiceCountdown({ key: phase === 'run' || phase === 'paused' ? 'med-end' : '', remainMs: (total - t) * 1000, running: phase === 'run', kind: 'calm' });
+
   const start = () => {
-    unlockMeditationAudio(voice);
+    unlockMeditationAudio(voice); if (!voice && getVoicePrefs().calm) primeVoice();
     saved.current = false; setLogged(0); lastCue.current = -2; bellIdx.current = 0; lastPacerKey.current = '';
     reset(); setPhase('run');
     if (bellOn) bell(1);
     if (voice && cues[0] && cues[0].t === 0) { lastCue.current = 0; speak(cues[0].say); } // first utterance inside the tap (iOS)
   };
   const pause = () => { setPhase('paused'); stopSpeaking(); };
-  const resume = () => { unlockMeditationAudio(voice); setPhase('run'); if (voice && cur) speak(cur.say); };
+  const resume = () => { unlockMeditationAudio(voice); if (!voice && getVoicePrefs().calm) primeVoice(); setPhase('run'); if (voice && cur) speak(cur.say); };
   const end = () => { stopSpeaking(); const m = log(t, true); if (m) toast(m + ' min logged'); nav(BACK); };
   const toggleVoice = () => { const v = !voice; setVoice(v); savePref({ voice: v }); if (v) { unlockMeditationAudio(true); if (phase === 'run' && cur) speak(cur.say); } else stopSpeaking(); };
   const toggleBell = () => { const b = !bellOn; setBellOn(b); savePref({ bell: b }); if (b) { unlockMeditationAudio(false); bell(1, 0.15); } };

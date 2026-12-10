@@ -2,6 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { BikeKind, RoutePoint, Split, WorkoutType } from './types';
 import { haversine, splitsFromTrack } from './calc';
 import { acquireWakeLock, cue, say } from './cues';
+import { distanceCrossing, getVoicePrefs, speakNow, splitPhrase } from './voiceCues';
+
+/** Spoken split for each completed mile / km, from the same filtered distance and splits the Record screen shows. */
+function announceSplit(x: RecState, n: number, splits: Split[]) {
+  cue('go');
+  if (!getVoicePrefs().distance) return;
+  const done = splits.slice(0, n);
+  const totalSec = done.length >= n ? done.reduce((a, sp) => a + sp.sec, 0) : elapsedMs(x) / 1000;
+  const lastSec = done.length >= n ? done[n - 1].sec : totalSec / Math.max(1, n);
+  speakNow(splitPhrase({ n, imperial: x.splitUnitM > 1500, bike: x.type === 'cycle' || x.type === 'indoor-cycle', totalSec, lastSec }), { rate: 1.05 });
+}
 import { Pedometer, type MotionStatus } from './pedometer';
 import { saveLastPos } from './location';
 
@@ -21,6 +32,8 @@ export interface RecState {
   elevGainM: number;
   splits: Split[];
   splitUnitM: number;
+  /** Whole miles / km already announced this session (never goes down, so GPS jitter can't repeat one). */
+  announced?: number;
   lastAcc: number | null;
   lastFixAt: number;
   gaps: { at: number; sec: number }[];
@@ -33,7 +46,7 @@ export interface RecState {
 const LS = 'hybrd:rec';
 const fresh = (type: RecType = 'run', splitUnitM = 1000, bikeKind: BikeKind = 'indoor'): RecState => ({
   status: 'idle', type, indoor: type === 'indoor-cycle', bikeKind, autoPause: type !== 'indoor-cycle', startedAt: 0, pausedAt: null, autoPaused: false, accPauseMs: 0,
-  segments: [], distanceM: 0, elevGainM: 0, splits: [], splitUnitM, lastAcc: null, lastFixAt: 0, gaps: [], error: '', dropped: 0, steps: 0, motion: 'unknown',
+  segments: [], distanceM: 0, elevGainM: 0, splits: [], splitUnitM, announced: 0, lastAcc: null, lastFixAt: 0, gaps: [], error: '', dropped: 0, steps: 0, motion: 'unknown',
 });
 // Tunables per activity
 const MAX_ACC = 35; // m — drop worse fixes
@@ -62,7 +75,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       if (j && j.status !== 'idle') {
         // Restored after reload/crash: GPS watch is gone, so come back paused and say so.
         const now = Date.now();
-        return { ...j, steps: j.steps || 0, bikeKind: j.bikeKind || 'indoor', indoor: j.type === 'indoor-cycle' ? true : j.indoor, motion: j.motion === 'denied' || j.motion === 'unsupported' ? j.motion : 'unknown', status: 'paused', pausedAt: j.pausedAt ?? (j.lastFixAt || now), autoPaused: false, restored: true };
+        return { ...j, steps: j.steps || 0, bikeKind: j.bikeKind || 'indoor', indoor: j.type === 'indoor-cycle' ? true : j.indoor, motion: j.motion === 'denied' || j.motion === 'unsupported' ? j.motion : 'unknown', status: 'paused', pausedAt: j.pausedAt ?? (j.lastFixAt || now), autoPaused: false, restored: true, announced: j.announced ?? Math.floor((j.distanceM + 0.01) / (j.splitUnitM || 1000)) };
       }
     } catch { /* ignore */ }
     return fresh();
@@ -141,13 +154,12 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
         else if (altitude - altRef.current > 3) { elev += altitude - altRef.current; altRef.current = altitude; }
         else if (altRef.current - altitude > 3) altRef.current = altitude;
       }
-      // auto splits per km / mi
-      if (Math.floor(dist / x.splitUnitM) > Math.floor(before / x.splitUnitM)) {
-        splits = splitsFromTrack(segs, x.splitUnitM);
-        const last = splits[splits.length - 1];
-        if (last) { cue('go'); say(`${x.splitUnitM > 1500 ? 'Mile' : 'Kilometer'} ${last.label}. ${Math.floor(last.sec / 60)} minutes ${last.sec % 60} seconds`); }
-      }
-      return { ...x, segments: segs, distanceM: dist, elevGainM: elev, splits, autoPaused, pausedAt, accPauseMs: acc, lastAcc: accuracy, lastFixAt: t };
+      // auto splits per km / mi + the spoken announcement (once per whole unit, from the filtered distance)
+      let announced = x.announced ?? Math.floor((before + 0.01) / x.splitUnitM);
+      if (Math.floor(dist / x.splitUnitM) > Math.floor(before / x.splitUnitM)) splits = splitsFromTrack(segs, x.splitUnitM);
+      const cross = distanceCrossing(announced, dist, x.splitUnitM);
+      if (cross.announce != null) { announced = cross.count; announceSplit({ ...x, accPauseMs: acc, pausedAt }, cross.announce, splits); }
+      return { ...x, segments: segs, distanceM: dist, elevGainM: elev, splits, announced, autoPaused, pausedAt, accPauseMs: acc, lastAcc: accuracy, lastFixAt: t };
     });
   }, [update]);
 
@@ -194,7 +206,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       n.autoPause = p.autoPause ?? true;
     }
     // Unit switched mid-session: rebuild splits for the new unit from the raw points (nothing is lost).
-    if (p.splitUnitM && p.splitUnitM !== x.splitUnitM && x.status !== 'idle') n.splits = splitsFromTrack(x.segments, p.splitUnitM);
+    if (p.splitUnitM && p.splitUnitM !== x.splitUnitM && x.status !== 'idle') { n.splits = splitsFromTrack(x.segments, p.splitUnitM); n.announced = Math.floor((x.distanceM + 0.01) / p.splitUnitM); } // no burst of announcements after mi ↔ km
     return n;
   }, true);
   const start = () => {
