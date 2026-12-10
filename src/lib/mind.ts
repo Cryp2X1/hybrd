@@ -536,8 +536,9 @@ export function scaleAt(phases: BreathPhase[], idx: number, p: number): number {
 export type JournalKind = 'gratitude' | 'win' | 'reflect' | 'free';
 export interface JournalEntry extends Rec { date: string; kind: JournalKind; text: string; prompt?: string; program?: string; localOnly?: boolean; sample?: boolean }
 export const JOURNAL_MAX = 4000;
-export type SessionKind = 'breathe' | 'program' | 'routine';
-export interface MindSession extends Rec { date: string; kind: SessionKind; ref: string; minutes: number; sample?: boolean }
+export type SessionKind = 'breathe' | 'program' | 'routine' | 'meditate';
+/** kind 'meditate' = Train > Meditation (ref = session id; secs, level, path 'start:N' and partial are optional extras; older rows don't have them). */
+export interface MindSession extends Rec { date: string; kind: SessionKind; ref: string; minutes: number; sample?: boolean; secs?: number; level?: import('./meditate').MedLevel; path?: string; partial?: boolean }
 export const validJournal = (j: Partial<JournalEntry>) => !!j.date && !!j.kind && typeof j.text === 'string' && j.text.trim().length > 0 && j.text.length <= JOURNAL_MAX;
 
 /** Consecutive days with a record, ending today (or yesterday if today isn’t logged yet). */

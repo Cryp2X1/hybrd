@@ -11,8 +11,10 @@ import { Icon } from '../components/Icon';
 import { activityLabel, fmtDist, fmtTime, isBikeType, isGpsType, typeLabel, WORKOUT_TYPES, todayKey } from '../lib/calc';
 import { PHASE_LABEL, activeUltra, currentWeekIdx, daysBetween, fmtByuWorkoutDist, isByuWorkout, planOf, resolveByuUnit } from '../lib/ultra';
 import { SourceBadge } from '../components/SourceBadge';
+import MeditateHub from '../components/MeditateHub';
+import { isMedLog, medStats } from '../lib/meditate';
 
-type Tab = 'programs' | 'library' | 'templates' | 'history';
+type Tab = 'programs' | 'meditate' | 'library' | 'templates' | 'history';
 export default function Train() {
   const [sp, setSp] = useSearchParams();
   const tab = (sp.get('tab') as Tab) || 'programs';
@@ -64,11 +66,12 @@ export default function Train() {
         </>;
   return (
     <Page title="Train" kicker="Programs · Library · Log" wide actions={<Link className="btn sm y" to="/train/log"><Icon name="plus" size={18} />Log</Link>}>
-      <Segmented value={tab} onChange={(v) => setSp({ tab: v })} options={[{ v: 'programs', label: 'Programs' }, { v: 'library', label: 'Exercises' }, { v: 'templates', label: 'My workouts' }, { v: 'history', label: 'History' }]} />
+      <Segmented value={tab} onChange={(v) => setSp({ tab: v })} options={[{ v: 'programs', label: 'Programs' }, { v: 'meditate', label: 'Meditate' }, { v: 'library', label: 'Exercises' }, { v: 'templates', label: 'My workouts' }, { v: 'history', label: 'History' }]} />
 
       {tab === 'programs' && <>
         <CoachCard where="train" />
         <ChallengesCard where="train" />
+        {!filtering && <MeditateCard />}
         <div data-testid="level-filter"><Segmented small value={level} onChange={(v) => goProgs({ level: v })} options={[{ v: 'all', label: 'All levels' }, ...LEVELS.map((l) => ({ v: l, label: l }))]} /></div>
         <div data-testid="discipline-filter"><Segmented small value={disc} onChange={(v) => goProgs({ discipline: v })} options={[{ v: 'all', label: 'All disciplines' }, ...DISCIPLINES.map((d) => ({ v: d, label: d }))]} /></div>
         <div className="search field"><Icon name="search" size={18} /><input data-testid="program-search" placeholder="Search programs, workouts, equipment" value={pq} onChange={(e) => setPq(e.target.value)} /></div>
@@ -87,6 +90,8 @@ export default function Train() {
         </>}
         {level !== 'all' && promos && <><div className="tier-head"><h2>More ways to train</h2></div>{promos}</>}
       </>}
+
+      {tab === 'meditate' && <MeditateHub />}
 
       {tab === 'library' && <>
         <div className="search field"><Icon name="search" size={18} /><input placeholder={`Search ${EXERCISES.length}+ exercises, muscles, equipment`} value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -108,6 +113,7 @@ export default function Train() {
       </>}
 
       {tab === 'history' && <>
+        <MeditateHistory />
         <Segmented small value={ftype} onChange={setFtype} options={[{ v: 'all', label: 'All' }, ...WORKOUT_TYPES.filter((w) => w.v !== 'rest').map((w) => ({ v: w.v as string, label: w.label }))]} />
         <Card>
           {hist.length ? hist.map((w) => <RowLink key={w.id} to={`/train/workout/${w.id}`} icon={isBikeType(w.type) ? 'bike' : isGpsType(w.type) ? 'record' : w.type === 'rest' ? 'sun' : 'train'} title={<>{w.title}<SourceBadge w={w} /></>} sub={`${new Date(w.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${activityLabel(w)}${w.kcal ? ` · ~${w.kcal} kcal est.` : ''}`} right={w.distanceM ? (isByuWorkout(w) ? fmtByuWorkoutDist(w.distanceM, resolveByuUnit(profile)) : fmtDist(w.distanceM, profile.units)) : w.durationSec ? fmtTime(w.durationSec) : ''} />)
@@ -129,6 +135,31 @@ function ProgramTile({ p }: { p: Program }) {
       <div className="meta"><Pill tone={expert ? 'expert' : undefined}>{p.level}</Pill><Pill>{p.weeks} wk</Pill><Pill>{p.perWeek}×/wk</Pill><Pill>{p.sessions.length} workouts</Pill></div>
     </Link>
   );
+}
+
+function MeditateCard() {
+  const { data } = useStore();
+  const st = medStats((data.mindsessions as unknown[]).filter(isMedLog), todayKey());
+  return <Link to="/train?tab=meditate" className="card hero click med-entry" style={{ display: 'block' }} data-testid="train-meditate-entry">
+    <div className="row"><div style={{ flex: 1 }}>
+      <div className="kicker">New · Mind training · Free</div>
+      <h2>Meditation</h2>
+      <p className="muted small" style={{ margin: '6px 0 0' }}>Guided sessions for Beginner, Intermediate and Expert, a 7-day Start Here path and Learn to meditate lessons. Focus, pre-race nerves and downshifting after training.</p>
+      <div className="meta" style={{ marginTop: 8 }}><Pill>3–45 min</Pill><Pill>Breathing guide</Pill>{st.total > 0 ? <Pill tone="yellow">{st.streak > 0 ? st.streak + '-day streak' : st.minutes + ' min logged'}</Pill> : <Pill>Voice + bells</Pill>}</div>
+    </div><Icon name="mind" size={36} className="y" /></div>
+  </Link>;
+}
+
+function MeditateHistory() {
+  const { data } = useStore();
+  const logs = (data.mindsessions as unknown[]).filter(isMedLog);
+  if (!logs.length) return null;
+  const st = medStats(logs, todayKey());
+  return <Link to="/train?tab=meditate&m=progress" className="card click" style={{ display: 'flex', alignItems: 'center', gap: 12 }} data-testid="history-meditate">
+    <Icon name="mind" size={24} className="y" />
+    <div style={{ flex: 1 }}><b>Meditation</b><div className="muted small">{st.total} session{st.total === 1 ? '' : 's'} · {st.minutes} min total · {st.weekMinutes} min this week{st.streak ? ' · ' + st.streak + '-day streak' : ''}</div></div>
+    <Icon name="chevron" size={18} />
+  </Link>;
 }
 
 function UltraCard({ id }: { id: string }) {

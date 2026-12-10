@@ -70,6 +70,7 @@ export const ITEMS: SettingsItem[] = [
   { label: 'Sounds & vibration', section: 'notifications', keywords: 'beeps haptics' },
   { label: 'Voice cues', section: 'notifications', keywords: 'spoken splits audio coach' },
   { label: 'Notifications', section: 'notifications', keywords: 'push alerts banners' },
+  { label: 'Meditation voice guidance & bells', section: 'notifications', anchor: 'meditation', keywords: 'meditate meditation mindfulness speech spoken guide bell chime gong interval timer calm' },
   // goals
   { label: 'Daily step goal', section: 'goals', keywords: 'steps 10000' },
   { label: 'Daily active-calorie goal', section: 'goals', keywords: 'burn kcal move' },

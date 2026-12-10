@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from './components/Icon';
 import { useStore } from './lib/store';
 import { useAuth } from './lib/auth';
@@ -46,6 +46,8 @@ const MindHelp = lazy(() => import('./pages/MindHelp'));
 const MindPlayer = lazy(() => import('./pages/MindPlayer'));
 const MindProgram = lazy(() => import('./pages/MindProgram'));
 const Ultra = lazy(() => import('./pages/Ultra'));
+const MeditateSession = lazy(() => import('./pages/MeditateSession'));
+const MeditateLesson = lazy(() => import('./pages/MeditateLesson'));
 const UltraSetup = lazy(() => import('./pages/UltraSetup'));
 const Progress = lazy(() => import('./pages/Progress'));
 const Burn = lazy(() => import('./pages/Burn'));
@@ -203,6 +205,9 @@ export function App() {
             <Route path="/fuel/weight-loss" element={<WeightLoss />} />
             <Route path="/fuel/weight-loss/setup" element={<WeightLossSetup />} />
             <Route path="/train/ultra" element={<Ultra />} />
+            <Route path="/train/meditate" element={<Navigate to="/train?tab=meditate" replace />} />
+            <Route path="/train/meditate/learn/:id" element={<MeditateLesson />} />
+            <Route path="/train/meditate/:id" element={<MeditateSession />} />
             <Route path="/train/ultra/setup" element={<UltraSetup />} />
             <Route path="/fuel/fasting" element={<Fasting />} />
             <Route path="/fuel/fasting/setup" element={<FastingSetup />} />

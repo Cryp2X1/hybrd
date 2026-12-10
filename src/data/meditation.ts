@@ -1,0 +1,490 @@
+// Train › Meditation content: guided sessions (Beginner → Expert), the 7-day Start Here path and the Learn lessons.
+// Written from the research in /workspace/hybrd-meditation-research/research.md. General wellness only.
+import type { MedSession, MedLevel } from '../lib/meditate';
+
+const s = (n: number) => ({ s: n }), e = (n: number) => ({ e: n }), f = (n: number) => ({ f: n });
+
+// Shared openings / closings (trauma-sensitive: eyes open is fine, you choose, you can stop).
+const SETTLE = (posture = 'Sit comfortably, upright but not stiff.') => [
+  { at: s(0), text: posture + ' Let your hands rest wherever they’re comfortable.' },
+  { at: s(10), text: 'Close your eyes, or keep them open with a soft gaze at the floor. Either is fine.' },
+];
+const CLOSE = [
+  { at: e(45), text: 'In a moment the session will end. Let go of any effort.' },
+  { at: e(20), text: 'Notice how you feel right now — no need to change it. Wiggle your fingers and toes, and open your eyes when you’re ready.', say: 'Notice how you feel right now. Wiggle your fingers and toes, and open your eyes when you’re ready.' },
+];
+
+export const SESSIONS: MedSession[] = [
+  // ======================================================== BEGINNER (3–10 min)
+  {
+    id: 'first-breath', level: 'beginner', name: 'First Breath', technique: 'Breath focus', minutes: 3, lengths: [3, 5],
+    summary: 'Your very first meditation. Three minutes of resting your attention on the breath — and gently coming back when it drifts.',
+    bestFor: 'Brand-new meditators · any time of day', posture: 'sit',
+    cues: [
+      ...SETTLE(),
+      { at: s(24), text: 'Take one slightly deeper breath in… and let it go. Then let the breath breathe itself.' },
+      { at: s(40), text: 'Find where you feel the breath most clearly: the nostrils, the chest, or the belly. Rest your attention there.' },
+      { at: s(70), text: 'Your mind will wander. That’s normal — it’s what minds do. When you notice it, that noticing is the win.' },
+      { at: f(0.55), text: 'If you’ve drifted, gently come back to the next breath. No scolding, just return.' },
+      { at: f(0.75), text: 'Feel the whole breath: the start of the in-breath, the turn, the long release out.' },
+      ...CLOSE,
+    ],
+    src: ['med-harvard', 'med-mayo', 'med-nccih-8'],
+  },
+  {
+    id: 'box-reset', level: 'beginner', name: 'Box Breath Reset', technique: 'Paced breathing', minutes: 4, lengths: [3, 4, 6],
+    summary: 'Follow the orb: in for 4, hold 4, out 4, hold 4. A simple, structured reset between work and training.',
+    bestFor: 'Before a workout · a quick reset at your desk', posture: 'sit',
+    pacer: [{ pacer: 'box', from: s(20), to: e(30) }],
+    cues: [
+      { at: s(0), text: 'Sit tall and relaxed. Breathe through your nose if that’s comfortable.' },
+      { at: s(10), text: 'In a moment, follow the orb: in for four, hold for four, out for four, hold for four.' },
+      { at: s(20), text: 'Begin. Keep it gentle — the holds should feel easy, never strained.' },
+      { at: f(0.45), text: 'If the holds feel uncomfortable, shorten them or just breathe in and out evenly.' },
+      { at: e(30), text: 'Let the pattern go. Breathe naturally and notice the effect.' },
+      { at: e(12), text: 'Open your eyes when you’re ready.' },
+    ],
+    note: 'Never in or near water or while driving. If holds aren’t advised for you, HYBRD uses even 5·5 breathing instead.',
+    src: ['mind-balban', 'mind-rottger', 'med-rlss'],
+  },
+  {
+    id: 'body-scan', level: 'beginner', name: 'Body Scan Reset', technique: 'Body scan', minutes: 7, lengths: [5, 7, 10],
+    summary: 'Move your attention slowly from your feet to the top of your head, noticing sensations without trying to fix them.',
+    bestFor: 'After training · when you feel tense or scattered', posture: 'sit-or-lie',
+    cues: [
+      { at: s(0), text: 'Sit or lie down comfortably. Look around for a moment and notice that you are safe right here.' },
+      { at: s(14), text: 'Close your eyes if you like. Feel the weight of your body supported by the floor, chair or bed.' },
+      { at: s(32), text: 'Bring your attention to your feet. Notice anything there: warmth, coolness, pressure, tingling — or nothing at all. All of it is fine.' },
+      { at: f(0.18), text: 'Move up to your calves and knees. Just notice. If there’s soreness from training, let your attention touch it lightly.' },
+      { at: f(0.3), text: 'Now your thighs and hips. Let them be heavy.' },
+      { at: f(0.42), text: 'Your belly and lower back. Feel the belly rise and fall with each breath.' },
+      { at: f(0.54), text: 'Your chest and upper back. Your shoulders — let them drop a little away from your ears.' },
+      { at: f(0.66), text: 'Down your arms to your hands and fingers. Notice any pulsing or warmth.' },
+      { at: f(0.76), text: 'Your neck, jaw and face. Unclench your jaw. Soften the space between your eyebrows.' },
+      { at: f(0.85), text: 'Now sense the whole body at once, breathing.' },
+      ...CLOSE,
+    ],
+    src: ['med-ggia-body', 'med-ucla', 'med-mbsr'],
+  },
+  {
+    id: 'counting', level: 'beginner', name: 'Counting Breaths', technique: 'Breath counting', minutes: 6, lengths: [5, 6, 8],
+    summary: 'Count each out-breath from one to ten, then start again. Lose count? Start at one — that’s the whole practice.',
+    bestFor: 'A busy, chatty mind · building focus', posture: 'sit',
+    cues: [
+      ...SETTLE(),
+      { at: s(26), text: 'Breathe naturally. On the next out-breath, silently count “one”. Next out-breath, “two”.' },
+      { at: s(48), text: 'Count up to ten, then begin again at one.' },
+      { at: s(90), text: 'If you lose count or find yourself at fourteen, smile and start again at one. Starting over is the training.' },
+      { at: f(0.55), text: 'Notice the little pause at the end of each out-breath before the next breath begins.' },
+      { at: f(0.75), text: 'Let the counting get lighter, like a whisper in the background.' },
+      ...CLOSE,
+    ],
+    src: ['med-harvard', 'med-killingsworth'],
+  },
+  {
+    id: 'kindness-5', level: 'beginner', name: 'Kindness for Five', technique: 'Loving-kindness (intro)', minutes: 5, lengths: [5, 8],
+    summary: 'Offer simple wishes of goodwill — to someone you love, to yourself, then outward. Warm, short and easy to start.',
+    bestFor: 'After a tough day · before a team session', posture: 'sit',
+    cues: [
+      ...SETTLE(),
+      { at: s(26), text: 'Bring to mind someone who makes you smile easily — a friend, a family member, a pet.' },
+      { at: s(44), text: 'Silently offer them: May you be safe. May you be healthy. May you be happy. May you live with ease.' },
+      { at: f(0.4), text: 'Now offer the same wishes to yourself. May I be safe. May I be healthy. May I be happy. May I live with ease.' },
+      { at: f(0.55), text: 'If it feels awkward, that’s common. Just let the words be there. You don’t have to force a feeling.' },
+      { at: f(0.7), text: 'Widen the circle: your teammates, your neighbors, everyone training today. May we all be safe, healthy, happy and at ease.' },
+      ...CLOSE,
+    ],
+    src: ['med-ggia-metta', 'med-ucla'],
+  },
+  {
+    id: 'downshift', level: 'beginner', name: 'Post-Workout Downshift', technique: 'Cyclic sighing + body', minutes: 5, lengths: [4, 5, 8],
+    summary: 'Two minutes of long, slow exhales, then a quiet check-in with your body. A calm bridge from training to the rest of your day.',
+    bestFor: 'Right after a hard session · before a shower or meal', posture: 'sit-or-lie',
+    pacer: [{ pacer: 'sigh', from: s(18), to: f(0.5) }],
+    cues: [
+      { at: s(0), text: 'Sit or lie down. Let your heart rate settle on its own — no rush.' },
+      { at: s(8), text: 'Follow the orb: in through the nose, a small extra sip in, then a long, slow breath out through the mouth.' },
+      { at: f(0.25), text: 'Let each breath out be longer than the breath in. Relaxed, not forced.' },
+      { at: f(0.5), text: 'Let the pattern go and breathe naturally. Notice your legs, your arms, your chest.' },
+      { at: f(0.66), text: 'Notice the work your body just did. You don’t have to judge the session — just notice how you feel.' },
+      { at: e(30), text: 'Take one last easy breath. Then carry this calm into your recovery.' },
+    ],
+    note: 'Breathe gently — stop and breathe normally if you feel lightheaded.',
+    src: ['mind-balban', 'med-ggia-body'],
+  },
+  {
+    id: 'anchor-10', level: 'beginner', name: 'Ten-Minute Anchor', technique: 'Breath + sound', minutes: 10, lengths: [8, 10],
+    summary: 'Your first ten-minute sit: breath as the anchor, with sounds and body sensations allowed in around it. Fewer instructions, more space.',
+    bestFor: 'Graduating from short sessions · morning routine', posture: 'sit',
+    cues: [
+      ...SETTLE(),
+      { at: s(28), text: 'Rest your attention on the breath wherever it’s clearest. This is your anchor.' },
+      { at: s(70), text: 'Let sounds come and go around you. You don’t need to block them out. Hear them, then return to the breath.' },
+      { at: f(0.3), text: 'Notice the body sitting: the contact with the seat, your hands, your feet.' },
+      { at: f(0.45), text: 'For the next stretch there will be fewer words. Each time you wander, come back to the breath.' },
+      { at: f(0.7), text: 'Gently check: where is your attention right now? Wherever it is, kindly bring it home.' },
+      ...CLOSE,
+    ],
+    bellEvery: 0,
+    src: ['med-ucla', 'med-basso', 'med-harvard'],
+  },
+
+  // ======================================================== INTERMEDIATE (10–20 min)
+  {
+    id: 'noting', level: 'intermediate', name: 'Noting Practice', technique: 'Noting / labeling', minutes: 12, lengths: [10, 12, 15],
+    summary: 'Give each experience a soft one-word label — “rising”, “falling”, “thinking”, “hearing” — then let it go. Builds clarity and stops you getting lost in thoughts.',
+    bestFor: 'Overthinking · learning to see thoughts as thoughts', posture: 'sit',
+    cues: [
+      ...SETTLE(),
+      { at: s(30), text: 'Feel the belly rise and fall. Softly note “rising” as it rises, “falling” as it falls.' },
+      { at: s(80), text: 'When something else pulls your attention, note it in one word: “thinking”, “hearing”, “itching”, “planning”. Then return to rising and falling.' },
+      { at: f(0.3), text: 'Keep the label quiet — about ninety percent awareness, ten percent label.' },
+      { at: f(0.45), text: 'Note one thing at a time: whatever is strongest right now.' },
+      { at: f(0.62), text: 'Feelings count too: “restless”, “bored”, “calm”. No experience is wrong. Label it and let it pass.' },
+      { at: f(0.8), text: 'If labeling starts to feel clunky, drop the words and simply know what’s happening.' },
+      ...CLOSE,
+    ],
+    repeat: { from: 300, untilEnd: 120, every: 150, texts: ['Rising… falling…', 'Lost in thought? Note “thinking”, and come back.'] },
+    src: ['med-mahasi', 'med-lutz'],
+  },
+  {
+    id: 'open-awareness', level: 'intermediate', name: 'Open Awareness', technique: 'Open monitoring', minutes: 15, lengths: [12, 15, 20],
+    summary: 'Start with the breath, then widen your attention to include everything — sounds, sensations, thoughts — without holding on to any of it.',
+    bestFor: 'Calm days · building non-reactive attention', posture: 'sit',
+    cues: [
+      ...SETTLE(),
+      { at: s(30), text: 'Spend a few minutes with the breath to steady the mind.' },
+      { at: f(0.25), text: 'Now widen your attention. Let sounds in. Let body sensations in. Let thoughts come and go.' },
+      { at: f(0.35), text: 'You’re not choosing any one thing. Just notice whatever shows up, and let it pass like weather.' },
+      { at: f(0.5), text: 'If you get caught in a story, recognise it, and relax back into wide awareness.' },
+      { at: f(0.7), text: 'Notice that awareness itself doesn’t get busy. Thoughts move through it.' },
+      ...CLOSE,
+    ],
+    repeat: { from: 420, untilEnd: 150, every: 210, texts: ['Wide and relaxed. Let everything come and go.'] },
+    src: ['med-lutz', 'med-ucla'],
+  },
+  {
+    id: 'metta', level: 'intermediate', name: 'Loving-Kindness', technique: 'Metta', minutes: 15, lengths: [12, 15, 20],
+    summary: 'The classic loving-kindness sequence: a loved one, yourself, a neutral person, someone difficult, then everyone.',
+    bestFor: 'Team sports · rivalry stress · being kinder to yourself after a bad session', posture: 'sit',
+    cues: [
+      ...SETTLE(),
+      { at: s(30), text: 'Feel the breath for a moment. Let the body settle.' },
+      { at: s(60), text: 'Bring to mind someone you care about. Offer: May you be safe. May you be healthy. May you be happy. May you live with ease.' },
+      { at: f(0.25), text: 'Now yourself. May I be safe. May I be healthy. May I be happy. May I live with ease.' },
+      { at: f(0.42), text: 'Someone neutral — a person you see but don’t know well. A barista, someone at the gym. Offer them the same wishes.' },
+      { at: f(0.58), text: 'If you’d like, someone mildly difficult. Not the hardest person — just a little friction. May you be safe, healthy, happy, at ease. Skip this if it doesn’t feel right today.' },
+      { at: f(0.74), text: 'Finally, everyone: all people, all creatures, everywhere. May we all be safe, healthy, happy, and live with ease.' },
+      ...CLOSE,
+    ],
+    src: ['med-ggia-metta', 'med-ucla'],
+  },
+  {
+    id: 'pre-race', level: 'intermediate', name: 'Pre-Race Focus', technique: 'Sighing + imagery + long exhale', minutes: 10, lengths: [6, 10],
+    summary: 'Settle the nerves with long exhales, rehearse your race in vivid detail, then switch on with a cue word. No breath holds before you compete.',
+    bestFor: 'Race morning · before a test, PR attempt or HYROX sim', posture: 'sit',
+    pacer: [{ pacer: 'sigh', from: s(15), to: f(0.25) }, { pacer: 'calm', from: f(0.78), to: e(25) }],
+    cues: [
+      { at: s(0), text: 'Sit tall. Nerves before a race are normal — they mean it matters. We’ll use them.' },
+      { at: s(8), text: 'Follow the orb: in through the nose, a small sip more, long slow breath out.' },
+      { at: f(0.25), text: 'Let the breath return to normal. Now picture the start: where you’ll stand, what you’ll hear, the feel of your shoes on the ground.' },
+      { at: f(0.37), text: 'See yourself start smooth and controlled. Feel your rhythm. Use all your senses — the air, the crowd, your breathing.' },
+      { at: f(0.5), text: 'Now the hard part. Picture the moment it hurts. See yourself staying relaxed: shoulders down, steady breath, one more step.' },
+      { at: f(0.63), text: 'Pick a short cue word for that moment: “smooth”, “strong”, “next”. Say it silently as you see yourself push through.' },
+      { at: f(0.72), text: 'See the finish. Feel how you’ll feel having given your best effort — whatever the clock says.' },
+      { at: f(0.78), text: 'Back to the breath: in for four, out for six. Calm and ready.' },
+      { at: e(25), text: 'Say your cue word once more. Open your eyes. You’re ready to go.' },
+    ],
+    note: 'Ends on long exhales rather than breath holds — in one study, a long-exhale pattern supported task performance better than box breathing.',
+    src: ['mind-balban', 'mind-rottger', 'mind-simonsmeier', 'med-athletes2024'],
+  },
+  {
+    id: 'walking', level: 'intermediate', name: 'Walking Meditation', technique: 'Walking', minutes: 10, lengths: [10, 15, 20],
+    summary: 'Slow, deliberate walking on a short path: lifting, moving, placing. Great when sitting feels restless or sleepy. Works for wheelchair users too.',
+    bestFor: 'Restless energy · rest days · when you feel sleepy sitting', posture: 'walk',
+    cues: [
+      { at: s(0), text: 'Find a quiet path of ten to fifteen steps — indoors or outside, somewhere safe and away from traffic.' },
+      { at: s(14), text: 'Stand still for a moment. Feel your feet on the ground and the weight of your body.' },
+      { at: s(32), text: 'Begin walking slowly. Notice each step: lifting the foot, moving it forward, placing it down.' },
+      { at: s(70), text: 'At the end of the path, pause. Take a breath. Turn slowly, and walk back.' },
+      { at: f(0.3), text: 'Keep your gaze soft and a few steps ahead. Hands can rest at your sides, in front, or behind you.' },
+      { at: f(0.5), text: 'When the mind wanders, stop for a moment, feel your feet, and start again.' },
+      { at: f(0.7), text: 'Try matching the breath to the steps if that feels natural — or simply let both happen.' },
+      { at: e(30), text: 'Come to a stop. Stand still and feel the whole body. Notice how you feel compared with when you began.' },
+    ],
+    note: 'Keep your eyes open. Never practice walking meditation near traffic, on stairs or anywhere a stumble would be unsafe.',
+    src: ['med-ggia-walk', 'med-mayo'],
+  },
+  {
+    id: 'word-anchor', level: 'intermediate', name: 'Word Anchor', technique: 'Mantra', minutes: 12, lengths: [10, 12, 15],
+    summary: 'Repeat a calm word or short phrase in rhythm with your breath. A steady, simple anchor when the breath alone isn’t enough.',
+    bestFor: 'Anxious, racing thoughts · travel days', posture: 'sit',
+    cues: [
+      ...SETTLE(),
+      { at: s(28), text: 'Choose a word or short phrase that feels calming to you: “calm”, “here”, “let go”, “one”. Keep it simple.' },
+      { at: s(52), text: 'Silently repeat it as you breathe out. Let it be soft, not forced.' },
+      { at: f(0.3), text: 'When thoughts arrive, that’s fine. Gently return to your word.' },
+      { at: f(0.5), text: 'Let the word become quieter and quieter, like an echo.' },
+      { at: f(0.72), text: 'If the word fades completely and you’re simply resting, let it.' },
+      ...CLOSE,
+    ],
+    repeat: { from: 330, untilEnd: 120, every: 180, texts: ['Come back to your word.'] },
+    src: ['med-mayo'],
+  },
+  {
+    id: 'wind-down', level: 'intermediate', name: 'Wind-Down Body Scan', technique: 'Body scan for sleep', minutes: 15, lengths: [10, 15, 20],
+    summary: 'A slow evening body scan lying down, with longer pauses and a soft landing. If you drift off, that’s okay.',
+    bestFor: 'In bed · nights before a big session or race', posture: 'lie',
+    cues: [
+      { at: s(0), text: 'Lie down in bed or on the floor. Get as comfortable as you can. Dim the screen if you like.' },
+      { at: s(15), text: 'Close your eyes if you like, or keep them softly open. Let the day go for now — there’s nothing to do and nowhere to be.' },
+      { at: s(35), text: 'Take a few slow breaths, letting each breath out be a little longer than the breath in.' },
+      { at: f(0.12), text: 'Feel your feet. Let them be heavy and warm.' },
+      { at: f(0.22), text: 'Your lower legs, knees and thighs. Let them sink.' },
+      { at: f(0.34), text: 'Your hips, belly and lower back. Let the breath move the belly softly.' },
+      { at: f(0.46), text: 'Your chest, shoulders and upper back. Let the shoulders melt into the surface below you.' },
+      { at: f(0.58), text: 'Your arms, hands and fingers. Heavy and still.' },
+      { at: f(0.68), text: 'Your neck, jaw, cheeks, eyes and forehead. Soft.' },
+      { at: f(0.78), text: 'Feel the whole body resting. If you’re drifting toward sleep, let it happen.' },
+      { at: e(30), text: 'The session is ending. You can stay here and rest, or gently roll to your side.' },
+    ],
+    src: ['med-ucla', 'med-nccih-8', 'med-ggia-body'],
+  },
+
+  // ======================================================== EXPERT (20–45 min)
+  {
+    id: 'silent-sit', level: 'expert', name: 'Silent Sit', technique: 'Timer with bells', minutes: 20, lengths: [20, 30, 45],
+    summary: 'An opening bell, interval bells and a closing bell — and silence in between. Bring your own practice.',
+    bestFor: 'Experienced sitters · daily practice', posture: 'sit',
+    cues: [
+      { at: s(0), text: 'Settle into your posture. Silent practice begins at the bell.' },
+      { at: e(15), text: 'Closing bell.' },
+    ],
+    bellEvery: 5,
+    note: 'Interval bells every 5 minutes by default — change it before you start.',
+    src: ['med-mbsr', 'med-lutz'],
+  },
+  {
+    id: 'open-sky', level: 'expert', name: 'Open Sky', technique: 'Choiceless awareness', minutes: 25, lengths: [20, 25, 30, 45],
+    summary: 'Minimal guidance: rest as awareness itself and let everything — sound, sensation, thought, emotion — arise and pass on its own.',
+    bestFor: 'Deepening open-monitoring practice', posture: 'sit',
+    cues: [
+      { at: s(0), text: 'Take your seat. Let the body settle and the breath find its own rhythm.' },
+      { at: s(60), text: 'Let go of any anchor. Rest in open awareness, like a wide sky. Experiences pass through like clouds.' },
+      { at: f(0.5), text: 'If you’ve been carried away, simply notice — and rest back into openness.' },
+      { at: e(60), text: 'Gently begin to return. Feel the body sitting.' },
+      { at: e(15), text: 'Closing bell.' },
+    ],
+    bellEvery: 10,
+    src: ['med-lutz'],
+  },
+  {
+    id: 'long-scan', level: 'expert', name: 'Long Body Scan', technique: 'Extended body scan', minutes: 30, lengths: [25, 30, 45],
+    summary: 'A slow, detailed scan with long silences — in the spirit of the extended scans taught in MBSR.',
+    bestFor: 'Rest days · deep recovery sessions', posture: 'sit-or-lie',
+    cues: [
+      { at: s(0), text: 'Lie down or sit comfortably. Notice that you are safe here, and that you can move or stop at any time.' },
+      { at: s(40), text: 'Begin at the toes of the left foot. Explore every sensation there, as if for the first time.' },
+      { at: f(0.08), text: 'The rest of the left foot and ankle. Then slowly up the left leg.' },
+      { at: f(0.17), text: 'Now the toes of the right foot, the foot, ankle, and slowly up the right leg.' },
+      { at: f(0.28), text: 'The pelvis, hips and the base of the spine.' },
+      { at: f(0.38), text: 'The belly and lower back. Notice the breath moving here.' },
+      { at: f(0.48), text: 'The chest, the ribs, the upper back and shoulder blades.' },
+      { at: f(0.58), text: 'Both arms, from shoulders to fingertips.' },
+      { at: f(0.68), text: 'The neck and throat. The jaw, mouth and tongue.' },
+      { at: f(0.76), text: 'The nose, cheeks, eyes, forehead and the top of the head.' },
+      { at: f(0.84), text: 'Now the whole body as one field of sensation, breathing.' },
+      ...CLOSE,
+    ],
+    src: ['med-mbsr', 'med-ggia-body'],
+  },
+  {
+    id: 'deep-rest', level: 'expert', name: 'Deep Rest (NSDR-style)', technique: 'Yoga nidra–inspired', minutes: 20, lengths: [15, 20, 30],
+    summary: 'A lying-down practice of rotating attention, breath and stillness, inspired by yoga nidra and “non-sleep deep rest”. Stay aware — or drift. Both are fine.',
+    bestFor: 'Midday recovery · after poor sleep · hard training blocks', posture: 'lie',
+    pacer: [{ pacer: 'calm', from: s(60), to: s(180) }],
+    cues: [
+      { at: s(0), text: 'Lie on your back with a pillow under your knees if that helps. Arms by your sides. Let your eyes close.' },
+      { at: s(18), text: 'Set a simple intention for this rest — something like “I am at ease” — and let it go.' },
+      { at: s(50), text: 'For a couple of minutes, follow the orb or simply breathe in for four and out for six.' },
+      { at: s(180), text: 'Let the breath be natural. Now move your attention quickly, like a light touch: right thumb, index finger, middle finger, ring finger, little finger.' },
+      { at: f(0.25), text: 'Left thumb, fingers, palm, wrist, forearm, elbow, shoulder. Down the left side, to the toes.' },
+      { at: f(0.36), text: 'Feel the whole body heavy, as if sinking into the ground.' },
+      { at: f(0.46), text: 'Now feel the body light, as if floating just above the surface.' },
+      { at: f(0.56), text: 'Notice the space behind the closed eyes. Colors, darkness, shapes — just watch.' },
+      { at: f(0.7), text: 'Rest here in stillness. Nothing to do.' },
+      { at: e(90), text: 'Recall your intention from the start.' },
+      { at: e(45), text: 'Begin to deepen the breath. Feel the room around you.' },
+      { at: e(20), text: 'Stretch slowly, roll onto your side, and sit up when you’re ready.' },
+    ],
+    note: 'Lie somewhere safe and comfortable. If you’re short on sleep, it’s okay to fall asleep — set an alarm if you need to be somewhere.',
+    src: ['med-sharpe-nidra', 'med-kjaer'],
+  },
+  {
+    id: 'adv-noting', level: 'expert', name: 'Advanced Noting', technique: 'Noting (see, hear, feel)', minutes: 30, lengths: [20, 30, 45],
+    summary: 'Faster, finer noting across all senses: “see”, “hear”, “feel”, “image”, “talk”. Sparse guidance, then silent practice.',
+    bestFor: 'Experienced noting practitioners', posture: 'sit',
+    cues: [
+      { at: s(0), text: 'Take your seat. Begin with a few minutes of rising and falling.' },
+      { at: s(180), text: 'Widen to all senses. Note whatever is most noticeable: “hear”, “feel”, “see” — and inside: “image” for mental pictures, “talk” for mental chatter.' },
+      { at: s(260), text: 'Note about once every second or two. Keep it light and precise.' },
+      { at: f(0.5), text: 'If noting speeds up or gets tense, slow down. Clarity matters more than speed.' },
+      { at: e(60), text: 'Let the labels go. Rest in simple awareness.' },
+      { at: e(15), text: 'Closing bell.' },
+    ],
+    bellEvery: 10,
+    src: ['med-mahasi', 'med-lutz'],
+  },
+  {
+    id: 'race-week', level: 'expert', name: 'Race-Week Rehearsal', technique: 'Extended imagery', minutes: 20, lengths: [15, 20],
+    summary: 'A long, detailed mental rehearsal of your whole event — the morning, the start, each section, setbacks, and the finish — with calm breathing either side.',
+    bestFor: 'The week before a race, HYROX or big test', posture: 'sit',
+    pacer: [{ pacer: 'calm', from: s(20), to: s(140) }, { pacer: 'calm', from: e(110), to: e(20) }],
+    cues: [
+      { at: s(0), text: 'Sit tall. Begin with slow breathing: in for four, out for six.' },
+      { at: s(140), text: 'Let the breath go. Picture race morning: waking up, breakfast, your kit laid out. See it in detail.' },
+      { at: f(0.22), text: 'Travel to the venue. The warm-up. Feel your legs loosening, heart rate rising a little. Stay calm.' },
+      { at: f(0.32), text: 'The start line. Hear the countdown. Feel yourself start at your planned effort — not faster.' },
+      { at: f(0.42), text: 'Move through each section of your race. The transitions. The stations or the miles. See your pacing, your fueling, your form.' },
+      { at: f(0.54), text: 'Something goes wrong: a cramp, a slow station, a missed split. See yourself respond calmly. What do you do next?' },
+      { at: f(0.65), text: 'The final stretch. The hardest point. Your cue word. Relaxed shoulders, strong effort.' },
+      { at: f(0.75), text: 'The finish. Let yourself feel it fully.' },
+      { at: e(110), text: 'Return to slow breathing: in for four, out for six.' },
+      { at: e(20), text: 'Open your eyes. You’ve already run it once.' },
+    ],
+    src: ['mind-simonsmeier', 'mind-toth', 'mind-pettlep', 'med-athletes2024'],
+  },
+];
+
+export const sessionById = (id: string) => SESSIONS.find((x) => x.id === id);
+export const sessionsByLevel = (l: MedLevel) => SESSIONS.filter((x) => x.level === l);
+
+// ======================================================== Start here: 7 days
+export interface PathDay { day: number; session: string; minutes: number; lesson: string; title: string; tip: string }
+export const START_PATH: PathDay[] = [
+  { day: 1, session: 'first-breath', minutes: 3, lesson: 'what-is', title: 'Just three minutes', tip: 'Pick the same time and place for the week. Tie it to something you already do every day.' },
+  { day: 2, session: 'box-reset', minutes: 3, lesson: 'breathing', title: 'Breath with structure', tip: 'Holds should feel easy. If they don’t, shorten them.' },
+  { day: 3, session: 'body-scan', minutes: 5, lesson: 'posture', title: 'Meet your body', tip: 'Try sitting on a chair, a cushion and lying down. Use what lets you stay comfortable and alert.' },
+  { day: 4, session: 'counting', minutes: 5, lesson: 'wandering', title: 'The wandering mind', tip: 'Count how many times you came back — not how long you stayed. Every return is a rep.' },
+  { day: 5, session: 'kindness-5', minutes: 5, lesson: 'myths', title: 'A little warmth', tip: 'Awkward is normal. The wishes work like reps: the feeling can come later.' },
+  { day: 6, session: 'downshift', minutes: 5, lesson: 'athletes', title: 'Train, then downshift', tip: 'Do this one straight after a workout if you can.' },
+  { day: 7, session: 'anchor-10', minutes: 8, lesson: 'habit', title: 'Your first longer sit', tip: 'Choose what comes next: repeat the week, or move on to Intermediate.' },
+];
+
+// ======================================================== Learn to meditate
+export interface LessonBlock { h?: string; p?: string; list?: string[] }
+export interface Lesson { id: string; title: string; mins: number; summary: string; blocks: LessonBlock[]; tryIt?: string; src: string[] }
+export const LESSONS: Lesson[] = [
+  {
+    id: 'what-is', title: 'What meditation is (and isn’t)', mins: 3,
+    summary: 'Attention training you can do anywhere. Not emptying your mind.',
+    blocks: [
+      { p: 'Meditation is a family of practices for training attention and awareness. It goes back thousands of years, and many techniques began in Eastern traditions. Some styles keep your focus on one thing — the breath, a word, a sensation. Others, called mindfulness, are about noticing what’s happening right now without judging it.' },
+      { h: 'Two big families', list: ['Focused attention: you pick an anchor (like the breath) and return to it whenever you wander.', 'Open monitoring: you notice whatever arises — sounds, sensations, thoughts — without getting pulled into it.'] },
+      { h: 'What it isn’t', list: ['It isn’t emptying your mind. Thoughts will come; that’s expected.', 'It isn’t about feeling blissed out. Some sessions feel calm, some feel busy. Both count.', 'It isn’t a replacement for medical or mental-health care.'] },
+      { p: 'Think of it like training: a short session most days builds the skill of noticing where your attention is and bringing it back.' },
+    ],
+    tryIt: 'first-breath', src: ['med-nccih-8', 'med-lutz', 'med-mayo'],
+  },
+  {
+    id: 'athletes', title: 'Why athletes meditate', mins: 3,
+    summary: 'Focus, calmer nerves, better downshifting — what the research suggests, honestly.',
+    blocks: [
+      { p: 'Athletes use meditation and mindfulness to practise staying with the task, handle pre-competition nerves, and switch off after training.' },
+      { h: 'What studies suggest', list: ['A 2024 meta-analysis of 11 studies (582 athletes) found mindfulness training was linked with more mindfulness, more “flow”, better performance and less anxiety. The total number of athletes studied is still small, so read this as promising, not proven.', 'A large 2014 review of meditation programs (47 trials) found small-to-moderate improvements in anxiety and stress-related measures, and not enough evidence for many other outcomes.', 'Breathing with long, slow exhales improved mood more than mindfulness alone in a one-month study of 5-minute daily practice.'] },
+      { h: 'How HYBRD uses it', list: ['Before training or competing: Box Breath Reset, Pre-Race Focus.', 'After training: Post-Workout Downshift, body scans.', 'Evenings and rest days: Wind-Down Body Scan, Deep Rest.'] },
+      { p: 'Meditation won’t replace sleep, fuel or smart training — it sits alongside them.' },
+    ],
+    tryIt: 'downshift', src: ['med-athletes2024', 'mind-goyal', 'mind-balban', 'mind-buhlmayer'],
+  },
+  {
+    id: 'posture', title: 'How to sit (or lie, or walk)', mins: 2,
+    summary: 'Comfortable and alert beats “perfect”. Chairs are completely fine.',
+    blocks: [
+      { p: 'You can meditate sitting, lying down, standing or walking. Sitting tends to give the best mix of relaxed and awake, which is why most sessions start there.' },
+      { h: 'Options', list: ['Chair: feet flat on the floor, back upright (against the chair is fine), hands on your thighs.', 'Cushion: sit on the front edge so your knees are lower than your hips. Fold a blanket under your knees if they float.', 'Bench: kneel with the bench under your seat.', 'Lying down: great for body scans and wind-down — but easier to fall asleep.', 'Walking: slow steps on a short path when sitting feels restless.'] },
+      { h: 'Checklist', list: ['Spine upright but not stiff — like a stack of blocks balanced, not braced.', 'Shoulders soft, jaw unclenched.', 'Eyes closed or open with a soft downward gaze. Your choice, always.', 'Sore from training? Pick the position that doesn’t aggravate it. Shifting position mid-session is allowed.'] },
+    ],
+    tryIt: 'body-scan', src: ['med-harvard', 'med-mindful-posture'],
+  },
+  {
+    id: 'breathing', title: 'How to breathe', mins: 2,
+    summary: 'Usually: don’t control it, just notice it. Sometimes: pace it on purpose.',
+    blocks: [
+      { p: 'In most meditations you don’t need to breathe in any special way. Let the breath do its own thing and use it as something to notice — at the nostrils, the chest or the belly.' },
+      { h: 'Paced breathing (the orb)', list: ['Long exhale (in 4, out 6) and cyclic sighing (in, a small extra sip, long slow out) put the emphasis on breathing out.', 'Box breathing (4·4·4·4) adds short holds. Holds should always feel easy.', 'Relaxed belly breathing — using the diaphragm rather than the shoulders and neck — is a common building block.'] },
+      { h: 'Safety first', list: ['Never practise breath holds or breathing drills in or near water, or while driving. Breath-holding in water can cause blackout in any depth.', 'Skip holds if you’re pregnant or have a heart or lung condition, epilepsy or panic attacks. If you’ve told HYBRD Mind about these, the orb uses even breathing instead.', 'Stop and breathe normally if you feel dizzy, tingly or more anxious.'] },
+    ],
+    tryIt: 'box-reset', src: ['mind-balban', 'med-mayo', 'med-rlss'],
+  },
+  {
+    id: 'wandering', title: 'When your mind wanders', mins: 2,
+    summary: 'It will. Noticing and coming back is the actual exercise.',
+    blocks: [
+      { p: 'Minds wander constantly. In one well-known study using phone check-ins, people’s minds were off-task about 47% of their waking hours. So if you drift fifty times in five minutes, you’re normal.' },
+      { h: 'The rep', list: ['Notice you’ve wandered.', 'Optionally label it: “thinking”, “planning”, “remembering”.', 'Gently return to your anchor.'] },
+      { p: 'That return is the rep — like a single squat. No scolding needed. A kind, matter-of-fact return builds the habit faster than frustration does.' },
+    ],
+    tryIt: 'counting', src: ['med-killingsworth', 'med-harvard'],
+  },
+  {
+    id: 'how-long', title: 'How long, and when', mins: 2,
+    summary: 'Start with 2–3 minutes. Build slowly. Consistency beats length.',
+    blocks: [
+      { p: 'Don’t jump into long sessions. Start with two or three minutes and add time gradually as it feels easier.' },
+      { h: 'A simple progression', list: ['Weeks 1–2: 3–5 minutes most days (Beginner, or the 7-day Start Here path).', 'Weeks 3–6: 10–15 minutes (Intermediate).', 'Later: 20–45 minutes if you want to go deeper (Expert). The 8-week MBSR course asks for about 45–60 minutes of home practice a day — that’s the far end, not the starting line.'] },
+      { p: 'In one study, beginners who did a 13-minute guided meditation daily showed changes after 8 weeks that weren’t there at 4 weeks. Short and regular is a good bet.' },
+      { h: 'When', list: ['Morning: before your phone takes over.', 'After training: a natural moment to downshift.', 'Evening: as part of winding down.'] },
+    ],
+    tryIt: 'anchor-10', src: ['med-harvard', 'med-basso', 'med-mbsr'],
+  },
+  {
+    id: 'habit', title: 'Make it stick', mins: 2,
+    summary: 'Same cue, same place, tiny start. Missing a day doesn’t reset you.',
+    blocks: [
+      { p: 'Habits form at very different speeds. In the study behind the famous “66 days” figure, that was only the average — people took anywhere from 18 to 254 days. So don’t judge yourself by a deadline.' },
+      { h: 'What helps', list: ['A specific plan: “After I finish my workout, I’ll meditate for 5 minutes on the bench.” Clear when-and-where plans make follow-through more likely.', 'Keep it tiny at first. Three minutes you actually do beats twenty you skip.', 'Track it. HYBRD logs every session and shows your streak and weekly minutes.', 'Missed a day? Just do the next one. The Start Here path never resets.'] },
+    ],
+    tryIt: 'first-breath', src: ['med-lally', 'mind-gollwitzer', 'med-harvard'],
+  },
+  {
+    id: 'obstacles', title: 'Sleepy, restless, bored, sore', mins: 2,
+    summary: 'Normal obstacles, practical fixes.',
+    blocks: [
+      { h: 'Sleepy', list: ['First try making the sleepiness itself what you notice.', 'Open your eyes and look into the distance.', 'Sit more upright, or stand, or switch to Walking Meditation.', 'Meditate earlier, or after a few minutes of movement.'] },
+      { h: 'Restless', list: ['Try a shorter session, or counting breaths.', 'Walking meditation gives restless energy somewhere to go.', 'Labeling “restless” takes some of the charge out of it.'] },
+      { h: 'Bored or “not doing it right”', list: ['Being uncomfortable at first is common. It gets easier with repetition.', 'Be kind to yourself and try again tomorrow.', 'After each session, take a moment to check in with how you feel.'] },
+      { h: 'Sore from training', list: ['Change position — lying down or a chair is fine.', 'Gently notice sensations; you don’t have to stay in pain. Sharp pain or numbness is a reason to move and get it checked.'] },
+    ],
+    tryIt: 'walking', src: ['med-tejaniya', 'med-harvard'],
+  },
+  {
+    id: 'myths', title: 'Myths that stop people', mins: 2,
+    summary: '“I can’t stop thinking.” “It takes hours.” “It’s religious.”',
+    blocks: [
+      { list: ['“I can’t meditate, I can’t stop thinking.” — Nobody can. Noticing thoughts and returning is the practice.', '“It takes an hour a day.” — Starting with 2–3 minutes is recommended.', '“You have to sit cross-legged.” — Chairs, lying down and walking all work.', '“It’s a religion.” — Many techniques come from contemplative traditions, but secular versions like MBSR are taught worldwide.', '“It always feels relaxing.” — Not always. Some sessions are restless. And for a small number of people meditation can stir up difficult feelings — see Practice safely.', '“It replaces therapy or medicine.” — It doesn’t. It can sit alongside good care, not instead of it.'] },
+    ],
+    tryIt: 'kindness-5', src: ['med-harvard', 'med-mbsr', 'med-nccih-safety'],
+  },
+  {
+    id: 'styles', title: 'The styles, explained', mins: 3,
+    summary: 'Breath, body scan, noting, open awareness, loving-kindness, mantra, imagery, walking, deep rest.',
+    blocks: [
+      { list: ['Breath focus — rest attention on the breath; return when you wander. (First Breath, Ten-Minute Anchor)', 'Body scan — move attention through the body, noticing sensations. (Body Scan Reset, Long Body Scan)', 'Noting — softly label experiences: “rising”, “falling”, “thinking”. (Noting Practice, Advanced Noting)', 'Open awareness — let everything arise and pass without choosing one object. (Open Awareness, Open Sky)', 'Loving-kindness (metta) — offer wishes like “may you be safe, healthy, happy, at ease”. (Kindness for Five, Loving-Kindness)', 'Mantra — repeat a calming word or phrase. (Word Anchor)', 'Guided imagery — picture places or performances using all your senses. (Pre-Race Focus, Race-Week Rehearsal)', 'Paced breathing — follow a rhythm such as box breathing or long exhales. (Box Breath Reset, Downshift)', 'Walking — slow, attentive steps on a short path. (Walking Meditation)', 'Deep rest (yoga nidra / NSDR-style) — lying-down guided rest with rotating attention. Early research is small. (Deep Rest)'] },
+    ],
+    tryIt: 'anchor-10', src: ['med-mayo', 'med-lutz', 'med-mahasi', 'med-ggia-metta', 'med-ggia-walk', 'med-sharpe-nidra'],
+  },
+  {
+    id: 'safety', title: 'Practice safely', mins: 2,
+    summary: 'Usually low-risk — but not risk-free. You’re always in charge.',
+    blocks: [
+      { p: 'Meditation is usually considered low-risk, but some people do have unpleasant experiences — most often anxiety or low mood. A 2020 review of 83 studies found about 8% of participants reported a negative effect, a rate similar to psychological therapies.' },
+      { h: 'You’re in charge', list: ['Eyes open is always okay. So is moving, shifting position or stopping.', 'If focusing inward brings up distressing memories or feelings, switch your anchor to something outside — sounds, your feet on the floor, your hands — or open your eyes and stop.', 'If you have a history of trauma or a mental-health condition, consider practising with a qualified teacher or talking to your clinician first.', 'Don’t use meditation to put off seeing a health professional about a problem.'] },
+      { h: 'Breathing drills', list: ['Never in or near water, while driving, or anywhere fainting would be unsafe.', 'No breath holds if pregnant or with heart or lung conditions, epilepsy or panic attacks.', 'Stop if you feel dizzy, tingly or more anxious.'] },
+      { p: 'If you’re struggling or in crisis, call or text 988 (US), call 911 in an emergency, or find a helpline at findahelpline.com.' },
+    ],
+    src: ['med-nccih-safety', 'mind-farias', 'med-treleaven', 'med-mayo', 'med-rlss'],
+  },
+];
+export const lessonById = (id: string) => LESSONS.find((l) => l.id === id);
+export const MED_SOURCE_IDS = Array.from(new Set([...SESSIONS.flatMap((x) => x.src), ...LESSONS.flatMap((l) => l.src)]));

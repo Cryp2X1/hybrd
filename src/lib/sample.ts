@@ -163,6 +163,9 @@ export function buildSample(weightKg: number, center: [number, number]): Partial
   const mindsessions: MindSession[] = [
     ms(-12, 'breathe', 'sigh', 5, 1), ms(-11, 'breathe', 'resonance', 10, 2), ms(-10, 'program', 'discipline:1', 6, 3), ms(-8, 'program', 'discipline:2', 6, 4), ms(-6, 'program', 'discipline:3', 5, 5),
     ms(-6, 'routine', 'post-run', 9, 6), ms(-4, 'breathe', 'sigh', 5, 7), ms(-2, 'routine', 'post-run', 9, 8), ms(-2, 'breathe', 'resonance', 10, 9), ms(-1, 'routine', 'upper', 8, 10),
+    // Train > Meditation: Start Here days 1-3 + one extra sit
+    { ...ms(-4, 'meditate', 'first-breath', 3, 11), level: 'beginner', path: 'start:1', secs: 180 }, { ...ms(-3, 'meditate', 'box-reset', 3, 12), level: 'beginner', path: 'start:2', secs: 180 },
+    { ...ms(-2, 'meditate', 'body-scan', 5, 13), level: 'beginner', path: 'start:3', secs: 300 }, { ...ms(-1, 'meditate', 'downshift', 5, 14), level: 'beginner', secs: 300 },
   ];
   const screens: ScreenResult[] = [
     { id: `${SAMPLE_TAG}-scr-1`, updatedAt: Date.now(), sample: true, date: addDays(today, -17), v: 2, pulse: [2, 2, 3, 2, 3, 2], safety: 'no' },

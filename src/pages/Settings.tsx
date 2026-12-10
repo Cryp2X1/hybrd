@@ -324,6 +324,12 @@ function SoundSettings() {
         <button className="btn sm" onClick={() => { unlockAudio(); cue('go'); }}><Icon name="volume" size={16} />Test sound</button>
       </Card>
       <Card>
+        <div className="card-head" id="meditation"><h3>Meditation</h3><span className="muted small">Train › Meditate</span></div>
+        <Toggle on={!!p.meditate?.voice} onClick={() => setProfile({ meditate: { ...(p.meditate || {}), voice: !p.meditate?.voice } })} title="Voice guidance" sub="Reads meditation cues aloud with your device’s built-in voice" testid="set-med-voice" />
+        <Toggle on={p.meditate?.bell !== false} onClick={() => setProfile({ meditate: { ...(p.meditate || {}), bell: p.meditate?.bell === false } })} title="Bells" sub="A soft synthesized bowl at the start, end and optional intervals" testid="set-med-bell" />
+        <Link className="link" to="/train?tab=meditate">Open Meditation →</Link>
+      </Card>
+      <Card>
         <div className="card-head"><h3>Notifications</h3></div>
         <p className="muted small" style={{ marginTop: 0 }}>HYBRD shows friend requests, messages and calls inside the app while it’s open. There are no push notifications yet, so nothing reaches your lock screen. {perm === 'denied' ? 'Notifications are blocked for this site in your browser.' : ''}</p>
         <Link className="link" to="/settings/messages">Message & call settings →</Link>

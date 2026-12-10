@@ -36,6 +36,8 @@ export interface Profile {
   fasting?: import('./fasting').FastPlan;
   /** Fuel › Sleep: safety screen answers, evening-plan inputs and goal (synced with the profile). */
   sleep?: import('./sleep').SleepPlan;
+  /** Train > Meditation: voice guidance, bells, interval bell and the habit plan (synced with the profile). */
+  meditate?: import('./meditate').MeditatePrefs;
   /** Mind & Recovery: safety screen, goal, focus and the journal privacy choice (synced with the profile). */
   mind?: import('./mind').MindPlan;
   /** Profile photo: the 512 px image is in IndexedDB (`avatar:<ns>`); `v` changes on every new photo; `path` = private storage path when synced. */
