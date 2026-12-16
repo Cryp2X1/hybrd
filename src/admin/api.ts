@@ -9,9 +9,26 @@ import {
   type StaffRole, type UserDetail, type UserFilter, type UserRow,
 } from './core';
 import type { GuidelineId } from '../lib/safety';
+import { mapDraft, mapLockFail, mapStatus, mapUnlock, type Draft, type DraftResult, type LockFail, type LockStatus, type UnlockResult } from './codeCore';
+
+/** Owner-only Code section: the lock (its own username + password) and draft edits. The database checks every call. */
+export interface CodeBackend {
+  status(token?: string | null): Promise<LockStatus>;
+  /** First-time setup by an owner; also unlocks. */
+  setup(username: string, password: string): Promise<UnlockResult>;
+  unlock(username: string, password: string): Promise<UnlockResult>;
+  relock(token: string): Promise<void>;
+  change(token: string, username: string, password: string, newUsername: string, newPassword: string): Promise<{ ok: true } | LockFail>;
+  drafts(token: string): Promise<Draft[]>;
+  draft(token: string, id: string): Promise<Draft & { content: string }>;
+  /** Saves a draft revision (never the live site). Needs the lock username + password again. */
+  save(token: string, username: string, password: string, i: { path: string; content: string; baseSha: string | null; baseBuild: string | null; note?: string }): Promise<DraftResult>;
+  revert(token: string, username: string, password: string, id: string): Promise<DraftResult>;
+}
 
 export interface AdminBackend {
   readonly kind: 'demo' | 'live';
+  readonly code: CodeBackend;
   /** The staff member for the saved session, or null when signed out. Throws not_staff when the session isn't staff. */
   restore(): Promise<Me | null>;
   signIn(email: string, password: string, remember: boolean): Promise<Me>;
@@ -52,10 +69,39 @@ export const staffStorage = {
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const mapMe = (j: J): Me => ({ userId: j.user_id, role: j.role, email: j.email || '', person: j.person ? { id: j.person.id, name: j.person.name, username: j.person.username, verified: !!j.person.verified } : null });
 
+export class LiveCode implements CodeBackend {
+  private sb: SupabaseClient;
+  constructor(sb: SupabaseClient) { this.sb = sb; }
+  private async rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+    const { data, error } = await this.sb.rpc(fn, args);
+    if (error) throw new Error(error.message);
+    return data as T;
+  }
+  async status(token?: string | null) { return mapStatus(await this.rpc<J>('code_lock_status', { p_token: token || null })); }
+  async setup(username: string, password: string) { return mapUnlock(await this.rpc<J>('code_lock_setup', { p_username: username, p_password: password })); }
+  async unlock(username: string, password: string) { return mapUnlock(await this.rpc<J>('code_unlock', { p_username: username, p_password: password })); }
+  async relock(token: string) { await this.rpc('code_relock', { p_token: token }); }
+  async change(token: string, username: string, password: string, newUsername: string, newPassword: string): Promise<{ ok: true } | LockFail> {
+    const j = await this.rpc<J>('code_lock_change', { p_token: token, p_username: username, p_password: password, p_new_username: newUsername, p_new_password: newPassword });
+    return j?.ok ? { ok: true } : mapLockFail(j || {});
+  }
+  async drafts(token: string) { return ((await this.rpc<J[]>('code_drafts_list', { p_token: token })) || []).map(mapDraft); }
+  async draft(token: string, id: string) { return mapDraft(await this.rpc<J>('code_draft_get', { p_token: token, p_id: id })) as Draft & { content: string }; }
+  async save(token: string, username: string, password: string, i: { path: string; content: string; baseSha: string | null; baseBuild: string | null; note?: string }): Promise<DraftResult> {
+    const j = await this.rpc<J>('code_draft_save', { p_token: token, p_username: username, p_password: password, p_path: i.path, p_content: i.content, p_base_sha: i.baseSha, p_base_build: i.baseBuild, p_note: i.note || null });
+    return j?.ok ? { ok: true, draft: mapDraft(j.draft) } : mapLockFail(j || {});
+  }
+  async revert(token: string, username: string, password: string, id: string): Promise<DraftResult> {
+    const j = await this.rpc<J>('code_draft_revert', { p_token: token, p_username: username, p_password: password, p_id: id });
+    return j?.ok ? { ok: true, draft: mapDraft(j.draft) } : mapLockFail(j || {});
+  }
+}
+
 export class LiveAdmin implements AdminBackend {
   readonly kind = 'live' as const;
   private sb: SupabaseClient;
-  constructor(sb: SupabaseClient) { this.sb = sb; }
+  readonly code: CodeBackend;
+  constructor(sb: SupabaseClient) { this.sb = sb; this.code = new LiveCode(sb); }
   static async create(): Promise<LiveAdmin> {
     const cfg = getBackendConfig();
     const { createClient } = await import('@supabase/supabase-js');

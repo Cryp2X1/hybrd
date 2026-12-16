@@ -20,12 +20,14 @@ const Users = lazy(() => import('./users').then((m) => ({ default: m.UsersPage }
 const UserView = lazy(() => import('./users').then((m) => ({ default: m.UserPage })));
 const Log = lazy(() => import('./users').then((m) => ({ default: m.LogPage })));
 const Staff = lazy(() => import('./users').then((m) => ({ default: m.StaffPage })));
+const Code = lazy(() => import('./code').then((m) => ({ default: m.CodePage })));
 
 interface AdminCtx { backend: AdminBackend; me: Me; signOut(reason?: string): Promise<void>; bump(): void; version: number }
 const Ctx = createContext<AdminCtx>(null as unknown as AdminCtx);
 export const useAdmin = () => useContext(Ctx);
 
 const DEMO_KEY = 'hybrd:admin-demo:v1';
+const CODE_DEMO_KEY = 'hybrd:admin-code-demo:v1';
 const IDLE_MS = 30 * 60_000;
 // The demo is compiled in ONLY for preview builds (VITE_ADMIN_DEMO=1 npm run build). Production builds contain no demo
 // code or demo accounts at all, and even a preview build uses the demo only when no backend is configured.
@@ -46,6 +48,8 @@ async function makeBackend(): Promise<AdminBackend> {
     load: () => { try { const v = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); return v?.v === 1 ? (v as AdminDemoState) : null; } catch { return null; } },
     save: (s) => { try { localStorage.setItem(DEMO_KEY, JSON.stringify(s)); } catch { /* full */ } },
     deviceCases: () => readDemoCases(browserKV),
+    codeLoad: () => { try { const v = JSON.parse(localStorage.getItem(CODE_DEMO_KEY) || 'null'); return v?.v === 1 ? v : null; } catch { return null; } },
+    codeSave: (s) => { try { localStorage.setItem(CODE_DEMO_KEY, JSON.stringify(s)); } catch { /* full */ } },
     onDeviceDecision: async (d) => {
       const { makeSafetyDemo } = await import('../lib/safetyStore');
       await makeSafetyDemo().simulateDecision!({ kind: d.kind, guideline: d.guideline, note: d.note, days: d.days });
@@ -173,6 +177,7 @@ const NAV: { to: string; label: string; icon: string; end?: boolean; owner?: boo
   { to: '/users', label: 'Users', icon: 'users' },
   { to: '/log', label: 'Moderation log', icon: 'file' },
   { to: '/staff', label: 'Staff', icon: 'shield', owner: true },
+  { to: '/code', label: 'Code', icon: 'code', owner: true },
 ];
 
 function Shell() {
@@ -222,6 +227,7 @@ function Shell() {
               <Route path="/users/:id" element={<UserView />} />
               <Route path="/log" element={<Log />} />
               <Route path="/staff" element={can(me.role, 'staff') ? <Staff /> : <OwnerOnly />} />
+              <Route path="/code/*" element={can(me.role, 'code') ? <Code /> : <OwnerOnly />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

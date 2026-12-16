@@ -4,6 +4,7 @@
 import { GUIDELINES, type GuidelineId } from '../lib/safety';
 import type { DemoCase as SupportDemoCase } from '../lib/support';
 import type { AdminBackend } from './api';
+import { DemoCode, type CodeDemoState } from './codeDemo';
 import {
   can, canActOn, filterCases, liftable, userStatusFrom, validateEnforce, ENFORCE,
   type AppealRow, type CaseDetail, type CaseEvent, type CaseFilter, type CaseKind, type CaseRow, type CaseStatus, type CaseStore, type Dashboard, type Decision,
@@ -30,6 +31,8 @@ export interface AdminDemoDeps {
   deviceCases?: () => SupportDemoCase[];
   /** A decision on "You (this device)": mirrored into the app's safety demo so the warning / suspension screens can be tried. */
   onDeviceDecision?: (d: { kind: 'warn' | 'restrict_messaging' | 'suspend' | 'terminate'; guideline: GuidelineId; note: string; days?: number }) => Promise<void>;
+  /** Code section demo (lock + drafts) storage on this device. */
+  codeLoad?: () => CodeDemoState | null; codeSave?: (s: CodeDemoState) => void; codeIterations?: number;
 }
 const err = (code: string, msg: string) => new Error(code + ': ' + msg);
 let seq = 0;
@@ -90,7 +93,11 @@ export class DemoAdmin implements AdminBackend {
   private s: AdminDemoState;
   private deps: AdminDemoDeps;
   private now: () => number;
-  constructor(deps: AdminDemoDeps) { this.deps = deps; this.now = deps.now || Date.now; this.s = deps.load() || seedAdminDemo(this.now()); this.importDevice(); }
+  readonly code: DemoCode;
+  constructor(deps: AdminDemoDeps) {
+    this.deps = deps; this.now = deps.now || Date.now; this.s = deps.load() || seedAdminDemo(this.now()); this.importDevice();
+    this.code = new DemoCode({ who: () => this.me(), person: (id) => { const p = this.person(id); return p ? { id: p.id, name: p.name, username: p.username ?? null } : null; }, load: deps.codeLoad, save: deps.codeSave, now: () => this.now(), iterations: deps.codeIterations });
+  }
   private commit() { this.deps.save(this.s); }
   private importDevice() {
     for (const c of this.deps.deviceCases?.() || []) {
@@ -101,7 +108,7 @@ export class DemoAdmin implements AdminBackend {
     }
     this.commit();
   }
-  reset() { const session = this.s.session; this.s = seedAdminDemo(this.now()); this.s.session = session; this.commit(); }
+  reset() { const session = this.s.session; this.s = seedAdminDemo(this.now()); this.s.session = session; this.commit(); this.code.reset(); }
   private role(id: string | null | undefined): StaffRole | null { return this.s.staff.find((x) => x.userId === id)?.role || null; }
   private me(): { userId: string; role: StaffRole } {
     const id = this.s.session; const role = this.role(id);

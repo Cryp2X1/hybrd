@@ -405,6 +405,14 @@ Deletion page, at `/legal`, `/legal/terms`, `/legal/privacy`, `/legal/health-dat
 
 Tests: `tools/test-legal.ts`, `tools/sql/test-legal.sql` (in `test-social-sql.sh`), `tools/shoot-legal.mjs`.
 
+## 18. HYBRD Staff › Code: owner-only source browser + draft edits (v1.9) — `schema.sql` OWNER CODE SECTION
+Migration: `supabase/migrations/20261216150000_owner_code_section.sql` (also appended to `schema.sql`). Safe to re-run.
+- **What it is:** `/hybrd/admin/code` shows the app's source as built into that release (a JSON snapshot made at build time by `tools/source-bundle.mjs`; .env files, keys, `public/config.js`, demo logins and anything that looks like a secret are left out). Owners can edit files and **save drafts**. Drafts never change the live site.
+- **The Code lock:** a second username + password, chosen by an owner inside the console the first time (nothing is shipped in the app). Stored as a bcrypt hash (pgcrypto). Needed to open Code and again for every save, revert or lock change. 5 wrong tries in 15 min → 15-min lockout (10 from anyone → everyone; 15 in a day → 1 hour). Sessions end after 10 idle minutes, 60 minutes, on leaving Code, on reload.
+- **Forgot the lock password:** SQL editor → `select public.code_lock_reset();` then set a new one in the console (drafts are kept).
+- **Getting drafts live:** Code › Drafts › "Drafts (.json)" → `node tools/apply-code-drafts.mjs <file>` (dry run, flags conflicts) → `--write` → build, test, preview → owner approves → deploy → SQL editor: `select public.code_drafts_mark_deployed(array['<id>', …]::uuid[]);`
+- **Privacy note:** the GitHub repo is public, so the code itself isn't secret; the lock protects editing and the draft history. The snapshot is never precached by the service worker for app users.
+
 ## Local development
 ```bash
 npm install

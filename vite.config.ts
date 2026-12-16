@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+// HYBRD Staff › Code: build-time source snapshot (allowlisted files, secrets left out), fetched only by the owner-only Code section.
+import { hybrdSourcePlugin } from './tools/source-bundle.mjs';
 
 // GitHub Pages project sites live under /<repo>/. Override with VITE_BASE=/other-name/ when building.
 const base = process.env.VITE_BASE || '/hybrd/';
@@ -11,6 +13,7 @@ export default defineConfig({
   define: { __ADMIN_DEMO__: JSON.stringify(process.env.VITE_ADMIN_DEMO === '1') },
   plugins: [
     react(),
+    hybrdSourcePlugin({ root: process.cwd(), base }),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
@@ -40,7 +43,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         globPatterns: ['*.{html,js,css}', 'assets/**/*.{js,css,woff2}', 'icons/*.png', 'data/*.json', 'manifest.webmanifest'],
         // media/ (the sign-in background clip + poster) is loaded at runtime, never precached: it would bloat every install and update.
-        globIgnores: ['config.js', 'version.json', 'media/**'],
+        // code/ = the owner-only source snapshot and codeEditor = its editor (HYBRD Staff › Code): never precached for app users.
+        globIgnores: ['config.js', 'version.json', 'media/**', 'code/**', 'assets/codeEditor-*.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
         runtimeCaching: [

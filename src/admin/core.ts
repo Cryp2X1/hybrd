@@ -4,9 +4,10 @@
 import { GUIDELINES, type GuidelineId } from '../lib/safety';
 import { categoryLabel } from '../lib/support';
 import { REPORT_REASONS } from '../lib/safety';
+import { codeErrorText } from './codeCore';
 
 export type StaffRole = 'owner' | 'moderator';
-export type Perm = 'cases' | 'notes' | 'appeals' | 'warn' | 'restrict_messaging' | 'suspend' | 'lift' | 'remove_content' | 'terminate' | 'reinstate' | 'verify' | 'staff' | 'emails';
+export type Perm = 'cases' | 'notes' | 'appeals' | 'warn' | 'restrict_messaging' | 'suspend' | 'lift' | 'remove_content' | 'terminate' | 'reinstate' | 'verify' | 'staff' | 'emails' | 'code';
 const MODERATOR_PERMS: Perm[] = ['cases', 'notes', 'appeals', 'warn', 'restrict_messaging', 'suspend', 'lift', 'remove_content'];
 /** Owners can do everything; moderators handle cases, warnings, messaging restrictions, suspensions and lifting them. */
 export const can = (role: StaffRole | null | undefined, p: Perm) => role === 'owner' || (role === 'moderator' && MODERATOR_PERMS.includes(p));
@@ -184,6 +185,7 @@ export const mapStaff = (s: J): StaffMember => ({ userId: s.user_id, role: s.rol
 /** Server error codes → words staff can act on. */
 export function friendlyAdminError(e: unknown): string {
   const m = (e as { message?: string })?.message || String(e);
+  const code = codeErrorText(e); if (code) return code;
   if (/not_staff/.test(m)) return 'This account isn’t on the HYBRD staff list. Ask an owner to add you.';
   if (/owner_only/.test(m)) return m.replace(/^owner_only: /, '').replace(/^./, (c) => c.toUpperCase()) + '.';
   if (/mod_self/.test(m)) return 'You can’t take action on your own account.';
