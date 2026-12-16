@@ -1254,3 +1254,14 @@ Fixes:
 - Tests: tsc clean, npm run build clean. tools/test-admin.ts 87/87, test-social, test-messages, test-gallery and all other suites pass; only the 3 known failures (test-legal + test-safety theme tokens, test-share "/a opens without onboarding").
 - Previews (demo mode, local-mode copy of dist in /workspace/profile-verified-work/preview-dist; demo "me" marked verified in the browser's local demo data only): /workspace/hybrd-previews/profile-verified-{me,me-unverified,social-own,other-leo,other-maya-unverified}-{phone,phone-light,desktop}.png. Backup: /workspace/profile-verified-work/pre-profile-verified-backup.tgz.
 - Not deployed, not pushed, no live DB writes, no verified status changed.
+
+## Deploy: Build 2026.12.16-profilebadge (verified check on the Me profile header) — live 16 Dec 2026, ~3:44 AM ET
+- Jose approved ("Deploy live now", Dec 16, 3:39 AM ET). Change: src/components/Avatar.tsx shows <Verified p={socialMe} size={22} /> right after the name on the Me page profile header (see previous entry).
+- Build label APP_BUILD 2026.12.16-admin → 2026.12.16-profilebadge (src/lib/version.ts; version.json and Settings read it). tools/test-admin.ts build-label check relaxed to accept the admin build or a later dated build (same pattern as earlier build-tag checks).
+- Typecheck + production npm run build clean (no VITE_ADMIN_DEMO); no admin demo credentials or demo chunk in dist; beta gate on, live Supabase config unchanged. Tests: only the 3 known failures (test-legal + test-safety theme tokens, test-share "/a opens without onboarding").
+- Packages: /workspace/hybrd-releases/hybrd-dist-profilebadge.zip (308 files, identical to dist), /workspace/hybrd-releases/hybrd-source-profilebadge.tar.gz (excludes node_modules, dist, screenshots, .env except .env.example, tools/usda).
+- .git backed up to /workspace/hybrd-deploy/git-backup-before-profilebadge. Mirror script /workspace/profile-verified-work/mirror.py protects .git by first path component; .git verified present after both mirrors. The main mirror removed README.md (not in dist); it was restored from git before committing.
+- source 7edc602 → 53b423e, main 8e0f08d → 6c02da1, both "Build 2026.12.16-profilebadge: verified check next to the name on the Me profile header" (fast-forward, no force, no PR).
+- Pages run 49756155646: success (08:43:52 UTC = 3:43 AM ET).
+- Live: version.json = 2026.12.16-profilebadge; all 308 dist files byte-identical. Routes 200: /hybrd/, /me/, /admin/, /help/misconduct/, /help/report-problem/, /help/requests/, /settings/help/, /social/profile/, /train/, /record/, /settings/, /timers/, /train/log/, /train/meditate/, /legal/, /a/. /admin/users/ and /help/nonexistent/ return 404 with the SPA shell (expected). All 6 media/*.mp4: 200, Range 206. Live assets/index-BdtCMaqy.js contains the Me header h2 with the badge (size 22).
+- No database changes, no verified status changed. Remind Jose to refresh / Cmd+Shift+R.
