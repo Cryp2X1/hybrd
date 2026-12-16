@@ -199,3 +199,9 @@
   .code-draftbar button { flex: none; }
   .code-saved-a { grid-template-columns: 1fr; }
 }
+
+/* Password fields: the label text is a <label> (the eye button is no longer inside a <label>), and inputs keep the
+   normal 15px text instead of inheriting the 12px label style from the .adm-pw wrapper. */
+.code-gate-card .field > label > span, .code-sheet .field > label > span { display: block; font-size: 13px; font-weight: 600; color: var(--fg2); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 6px; }
+.code-gate-card .adm-pw input, .code-sheet .adm-pw input { font-size: 15px; letter-spacing: normal; text-transform: none; }
+.code-pw-shown { -webkit-text-security: none; }

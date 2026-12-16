@@ -76,11 +76,25 @@ export function CodePage() {
 // Lock screen: first-time setup, then unlock.
 function PwField({ label, value, onChange, auto, testid, autoFocus }: { label: string; value: string; onChange: (v: string) => void; auto: string; testid: string; autoFocus?: boolean }) {
   const [show, setShow] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  // Two separate inputs instead of switching one input's type between "password" and "text": iPhone Safari can keep a
+  // field masked after it has been a password field (its secure entry isn't dropped when the type changes), so the
+  // reveal swaps in a plain text input that was never a password field. Only one is mounted at a time.
+  const common = { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value), autoComplete: auto, spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', 'data-testid': testid } as const;
+  const toggle = () => {
+    const hadFocus = document.activeElement === ref.current;
+    const pos = hadFocus ? ref.current?.selectionStart ?? null : null;
+    setShow((s) => !s);
+    if (hadFocus) requestAnimationFrame(() => { const el = ref.current; if (!el) return; el.focus({ preventScroll: true }); if (pos !== null) { try { el.setSelectionRange(pos, pos); } catch { /* unsupported */ } } });
+  };
   return (
-    <label className="field"><span>{label}</span>
-      <span className="adm-pw"><input type={show ? 'text' : 'password'} autoComplete={auto} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testid} autoFocus={autoFocus} spellCheck={false} autoCapitalize="off" />
-        <button type="button" className="adm-pw-eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}><Icon name={show ? 'eyeoff' : 'eye'} size={18} /></button></span>
-    </label>
+    <div className="field"><label htmlFor={testid + '-input'}><span>{label}</span></label>
+      <span className="adm-pw">
+        {show
+          ? <input key="shown" ref={ref} id={testid + '-input'} type="text" className="code-pw-shown" {...common} />
+          : <input key="hidden" ref={ref} id={testid + '-input'} type="password" autoFocus={autoFocus} {...common} />}
+        <button type="button" className="adm-pw-eye" onClick={toggle} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} data-testid={testid + '-eye'}><Icon name={show ? 'eyeoff' : 'eye'} size={18} /></button></span>
+    </div>
   );
 }
 function UserField({ label = 'Lock username', value, onChange, testid, auto = 'username', autoFocus }: { label?: string; value: string; onChange: (v: string) => void; testid: string; auto?: string; autoFocus?: boolean }) {
