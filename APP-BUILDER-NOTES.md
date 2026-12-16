@@ -1303,3 +1303,14 @@ Fixes:
 - Checks: tsc -b clean; all tools/test-*.ts pass except the 3 known (test-legal + test-safety theme tokens, test-share "/a opens without onboarding"); test-admin 87/87; test-code 81/81; shoot-code 78 checks passed; shoot-admin all passed (preview build). New /workspace/code-section-work/pwfix/shoot.mjs: all passed on WebKit iPhone emulation and desktop Chrome for setup both fields, unlock, change-lock (3 password fields), save re-auth: show, typing while shown, hide again, submit/unlock/save work.
 - Screenshots (demo preview, fake password Fake-Preview-Pass-2026): /workspace/hybrd-previews/code-pw-show-{setup-code-pass,setup-code-pass2,setup-hidden-again,unlock,change-lock,save-reauth}-{phone,desktop}.png.
 - dist/ rebuilt as production (no demo), still labelled 2026.12.16-code. Not deployed, not pushed, live DB untouched; live code_lock still not set by Jose.
+
+## Deploy: Build 2026.12.16-pwfix (Code lock password eye fix for iPhone) — live 16 Dec 2026, ~5:40 AM ET
+- Jose approved "Deploy live now" (Dec 16, 5:36 AM ET). Only the Code password eye fix went out; the staff sign-in eye in src/admin/AdminApp.tsx was not changed.
+- Build: APP_BUILD 2026.12.16-code → 2026.12.16-pwfix. tsc -b clean; production npm run build (no VITE_ADMIN_DEMO) clean; dist 314 files; no demo staff logins in dist. Tests: only the 3 known failures (test-legal + test-safety theme tokens, test-share "/a opens without onboarding"); all others pass.
+- Source bundle dist/code/hybrd-source-59e702a4e7c3.json: 343 files + 22 assets, 9 hidden; contains the fix; no JWT/GitHub/private keys/demo logins (sb_secret hits are only the scanner regexes in tools).
+- Packages: /workspace/hybrd-releases/hybrd-dist-pwfix.zip (314 files), /workspace/hybrd-releases/hybrd-source-pwfix.tar.gz (excludes node_modules, dist, screenshots, .env except .env.example, tools/usda).
+- .git backed up to /workspace/hybrd-deploy/git-backup-before-pwfix. Mirrored with /workspace/profile-verified-work/mirror.py; .git present. README.md and .nojekyll kept on main.
+- Source dabe919 → f9987cd, main 341e5b7 → 8d96819 (fast-forward, no force, no PR). The source push also carried the earlier local-only notes (Code deploy entry + pwfix local note).
+- Pages run 49777264080: success (10:40:12 UTC = 5:40 AM ET).
+- Live: version.json = 2026.12.16-pwfix; 314/314 dist files byte-identical; /hybrd/ and /hybrd/admin/ 200; /hybrd/admin/code/ 404 with SPA shell (expected); source bundle 200 (build pwfix, 343 files); live assets/code-BoTsglOz.js contains the fix; all 6 media/*.mp4 200 and Range 206.
+- No database writes; Code lock not set or changed. Jose: refresh / Cmd+Shift+R, try the eye on the iPhone, then set the Code lock.
