@@ -36,6 +36,8 @@ export interface PublicProfile {
   friendCount: number;
   postCount: number;
   isMinor?: boolean;
+  /** Verified checkmark (granted by HYBRD staff; frozen for app users by the database). */
+  verified?: boolean;
   /** Demo / preview users only. Never set on real accounts. */
   sample?: boolean;
 }

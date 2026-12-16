@@ -45,12 +45,12 @@ const wc = (w: Partial<WorkoutCard> & Pick<WorkoutCard, 'type' | 'label' | 'titl
 export function seedDemo(now: number): DemoState {
   const P: PublicProfile[] = [
     sp('s1', 'sample.maya', 'Maya R.', 12, { publicBio: 'Trail runner. Training for a spring 50K.', showStats: true, stats: { workouts30d: 18, streak: 6, hybridScore: 71 } }),
-    sp('s2', 'sample.leo', 'Leo K.', 200, { publicBio: 'HYROX doubles. Wall balls are my nemesis.', showStats: true, stats: { workouts30d: 22, streak: 4, hybridScore: 78 } }),
+    sp('s2', 'sample.leo', 'Leo K.', 200, { publicBio: 'HYROX doubles. Wall balls are my nemesis.', verified: true, showStats: true, stats: { workouts30d: 22, streak: 4, hybridScore: 78 } }),
     sp('s3', 'sample.ana', 'Ana P.', 300, { publicBio: 'Indoor bike + calisthenics.' }),
     sp('s4', 'sample.priya', 'Priya N.', 150, { publicBio: 'New to running. Couch to 5K!' }),
     sp('s5', 'sample.sam', 'Sam T.', 40, { publicBio: 'Lifting and long walks.' }),
     sp('s6', 'sample.jordan', 'Jordan B.', 260, { publicBio: 'Hybrid athlete. Public training log.' }),
-    sp('s7', 'sample.rivera', 'Coach Rivera', 90, { publicBio: 'Strength coach. Form tips every week.' }),
+    sp('s7', 'sample.rivera', 'Coach Rivera', 90, { publicBio: 'Strength coach. Form tips every week.', verified: true }),
     sp('s8', 'sample.kai', 'Kai W.', 330, { privacy: 'friends', publicBio: 'Friends-only profile.' }),
   ];
   const profiles: Record<string, PublicProfile> = Object.fromEntries(P.map((p) => [p.id, p]));

@@ -19,6 +19,7 @@ import {
 } from '../lib/social';
 import { friendlyError, type PostView, type StoryView } from '../lib/socialApi';
 import { ReactionBar, ReactionSummaryBtn, ReactorsSheet, usePressToReact } from './Reactions';
+import { Verified } from './VerifiedBadge';
 
 // ---------- identity ----------
 export function SAvatar({ p, size = 40, ring }: { p?: Pick<PublicProfile, 'avatarUrl' | 'displayName'> | null; size?: number; ring?: 'new' | 'seen' }) {
@@ -31,7 +32,7 @@ export function SAvatar({ p, size = 40, ring }: { p?: Pick<PublicProfile, 'avata
 }
 export const SampleTag = () => <span className="sample-tag" title="Sample person for the demo, not a real user">Sample</span>;
 export function Who({ p, sub, to = true }: { p: PublicProfile; sub?: ReactNode; to?: boolean }) {
-  const name = <><b className="s-name">{p.displayName}</b>{p.sample && <SampleTag />}</>;
+  const name = <><b className="s-name">{p.displayName}<Verified p={p} /></b>{p.sample && <SampleTag />}</>;
   return (
     <span className="s-who">
       {to ? <Link to={`/social/profile?u=${encodeURIComponent(p.username)}`} className="s-who-n">{name}</Link> : <span className="s-who-n">{name}</span>}
@@ -278,7 +279,7 @@ export function ReportSheet({ target, onClose, onBlocked }: { target: { type: Re
   const self = me?.id === target.who.id;
   return (
     <SafetyReportSheet
-      targetType={target.type} targetId={target.id} handle={target.who.username} preview={target.preview}
+      targetType={target.type} targetId={target.id} handle={target.who.username} whoId={target.who.sample ? undefined : target.who.id} preview={target.preview}
       submit={async (r) => { if (!backend) throw new Error('Not connected'); await backend.report({ targetType: target.type, targetId: target.id, reason: r.reason, details: r.details }); }}
       block={self ? undefined : async () => { await backend!.act({ type: 'block', other: target.who.id }); await refresh(); }}
       onClose={onClose} onBlocked={onBlocked}

@@ -27,6 +27,7 @@ import { ReactionBar, ReactionSummaryBtn, ReactLabel, ReactorsSheet, usePressToR
 import { prepareSocialImage, type PreparedImg } from '../lib/socialImage';
 import { STORY_BGS } from '../lib/socialArt';
 import type { Workout } from '../lib/types';
+import { Verified } from '../components/VerifiedBadge';
 
 function Shell({ title, kicker = 'Friends & Stories', back, children, tabs = true, needProfile = true }: { title: string; kicker?: string; back?: string | boolean; children: React.ReactNode; tabs?: boolean; needProfile?: boolean }) {
   const { me } = useSocial();
@@ -285,7 +286,7 @@ function CommentItem({ c, post, meId, onReact, onReply, onDeleted, onReport }: {
     <div className="s-comment" data-testid="comment">
       <Link to={`/social/profile?u=${encodeURIComponent(c.author.username)}`}><SAvatar p={c.author} size={34} /></Link>
       <div className="s-comment-b">
-        <div className="s-comment-h"><b>{c.author.displayName}</b>{c.author.sample && <SampleTag />}<span className="muted small">@{c.author.username} · {timeAgo(c.createdAt)}</span></div>
+        <div className="s-comment-h"><b>{c.author.displayName}<Verified p={c.author} /></b>{c.author.sample && <SampleTag />}<span className="muted small">@{c.author.username} · {timeAgo(c.createdAt)}</span></div>
         <div className="s-comment-bubble" data-testid="comment-bubble" {...bubbleBind}>
           <div className="s-text">{c.text}</div>
         </div>
@@ -447,6 +448,7 @@ function FriendsInner() {
           <button onClick={async () => { if (await askConfirm({ title: `Unfriend ${menu.displayName}?`, body: 'They won’t be notified.', confirmLabel: 'Unfriend', tone: 'caution', icon: 'minus' })) act({ type: 'unfriend', other: menu.id }, 'Unfriended'); }} data-testid="unfriend"><Icon name="minus" />Unfriend</button>
           <button onClick={() => { const m = menu; setMenu(null); restrict.toggle(m); }} data-testid="friend-restrict"><Icon name="eyeoff" />{restrict.isRestricted(menu.id) ? 'Unrestrict' : 'Restrict'}</button>
           <button onClick={() => { setReport(menu); setMenu(null); }}><Icon name="flag" />Report</button>
+          <Link to={`/help/misconduct?u=${encodeURIComponent(menu.id)}&n=${encodeURIComponent(menu.username)}`}><Icon name="alert" />File a misconduct claim</Link>
           <button className="bad" onClick={async () => { if (await askConfirm({ title: `Block @${menu.username}?`, body: 'You won’t see each other anywhere on HYBRD.', confirmLabel: 'Block', icon: 'ban' })) act({ type: 'block', other: menu.id }, `Blocked @${menu.username}`); }}><Icon name="ban" />Block</button>
         </div>}
       </Sheet>
@@ -472,7 +474,7 @@ function NotifInner() {
             <div key={n.id} className={`s-notif ${n.read ? '' : 'unread'}`} data-testid="notif">
               <Link to={`/social/profile?u=${encodeURIComponent(n.actor.username)}`} className="s-notif-av"><SAvatar p={n.actor} size={42} /><span className={`s-notif-ic t-${n.type}`}><Icon name={n.type === 'like' ? 'heart' : n.type === 'comment' ? 'comment' : n.type === 'reshare' ? 'repost' : 'useradd'} size={12} fill={n.type === 'like'} /></span></Link>
               <Link to={n.postId ? `/social/post?id=${n.postId}` : `/social/profile?u=${encodeURIComponent(n.actor.username)}`} className="s-notif-t">
-                <span><b>{n.actor.displayName}</b>{n.actor.sample && <SampleTag />} {notifText(n.type, { commentId: n.commentId, reaction: n.reaction })}{n.postPreview ? <span className="muted">: “{n.postPreview}”</span> : ''}</span>
+                <span><b>{n.actor.displayName}<Verified p={n.actor} /></b>{n.actor.sample && <SampleTag />} {notifText(n.type, { commentId: n.commentId, reaction: n.reaction })}{n.postPreview ? <span className="muted">: “{n.postPreview}”</span> : ''}</span>
                 <span className="muted small">{timeAgo(n.createdAt)}</span>
               </Link>
               {n.type === 'friend_request' && <RelButton p={n.actor} rel="incoming" />}
@@ -537,7 +539,7 @@ function ProfileInner() {
           <div className="s-prof-top">
             <SAvatar p={p} size={84} />
             <div className="s-prof-id">
-              <h2>{p.displayName} {p.sample && <SampleTag />}</h2>
+              <h2>{p.displayName}<Verified p={p} size={22} /> {p.sample && <SampleTag />}</h2>
               <div className="muted">@{p.username} · {p.privacy === 'friends' ? <><Icon name="users" size={13} /> Friends-only</> : <><Icon name="globe" size={13} /> Public</>}</div>
             </div>
             {!self && <button className="icon-btn" aria-label="Profile options" onClick={() => setMenu(true)}><Icon name="more" stroke={3.2} /></button>}
@@ -558,6 +560,7 @@ function ProfileInner() {
           <button onClick={async () => { const u = `${appUrl()}social/profile?u=${encodeURIComponent(p.username)}`; try { await navigator.clipboard.writeText(u); toast('Profile link copied'); } catch { toast(u); } setMenu(false); }}><Icon name="link" />Copy profile link</button>
           {rel !== 'blocked' && rel !== 'blocked_by' && <button onClick={() => { setMenu(false); restrict.toggle(p); }} data-testid="profile-restrict"><Icon name="eyeoff" /><span>{restrict.isRestricted(p.id) ? `Unrestrict @${p.username}` : `Restrict @${p.username}`}<span className="muted small sf-menu-sub">{restrict.isRestricted(p.id) ? 'Their messages go back to your chats' : 'Softer than blocking: they aren’t told'}</span></span></button>}
           <button onClick={() => { setMenu(false); setReport(true); }} data-testid="report-user"><Icon name="flag" />Report @{p.username}</button>
+          <Link to={`/help/misconduct?u=${encodeURIComponent(p.id)}&n=${encodeURIComponent(p.username)}`} onClick={() => setMenu(false)} data-testid="claim-user"><Icon name="alert" />File a misconduct claim</Link>
           {rel !== 'blocked' && <button className="bad" onClick={async () => { setMenu(false); if (!(await askConfirm({ title: `Block @${p.username}?`, body: 'You won’t see each other anywhere on HYBRD.', confirmLabel: 'Block', icon: 'ban' }))) return; try { await backend!.act({ type: 'block', other: p.id }); toast(`Blocked @${p.username}`); load(); } catch (e) { toast(friendlyError(e)); } }}><Icon name="ban" />Block</button>}
         </div>
       </Sheet>

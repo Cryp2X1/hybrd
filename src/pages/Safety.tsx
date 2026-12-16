@@ -375,6 +375,8 @@ export function ReportingPage() {
           <p>Pick the closest reason and add details if you like. When you report a message you can attach up to 10 messages from that person so the context is clear.</p>
           <h3>It’s anonymous</h3>
           <p>The person you report isn’t told who reported them. You can also block them in the same step.</p>
+          <h3>Bigger problems with a person</h3>
+          <p>If someone’s behaviour goes beyond one post or message (harassment over time, threats, scams, impersonation, cheating in challenges), <Link className="link" to="/help/misconduct">file a misconduct claim</Link>. Something wrong with the app itself? <Link className="link" to="/help/report-problem">Report a problem</Link>.</p>
         </Card>
         <Card>
           <h3>What happens next</h3>

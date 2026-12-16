@@ -6,7 +6,7 @@ import {
   type QueueAppeal, type QueueReport, type ReportReason, type ReportStatus, type ReportTargetType,
 } from './safety';
 
-export interface SafetyStatus { account: AccountState; decisions: Decision[]; isModerator: boolean; serverNow: number }
+export interface SafetyStatus { account: AccountState; decisions: Decision[]; isModerator: boolean; isStaff?: boolean; serverNow: number }
 export interface MyReport { id: string; store: 'social' | 'messages'; targetType: ReportTargetType; targetId: string; targetName?: string; reason: ReportReason; details?: string; status: ReportStatus; createdAt: number; reviewedAt?: number }
 export interface LoggedReport { targetType: ReportTargetType; targetId: string; targetName?: string; reason: ReportReason; details?: string }
 export type ModAction = 'review' | 'dismiss' | 'remove_content' | 'restrict_messaging' | 'suspend';
@@ -25,6 +25,8 @@ export interface SafetyBackend {
   requestDeletion(o: { password?: string; reason?: string }): Promise<number>;
   reopen(): Promise<void>;
   appeal(decisionId: string, text: string): Promise<void>;
+  /** "I understand" on a warning, so it isn't shown again. */
+  ackWarning(decisionId: string): Promise<void>;
   modQueue(): Promise<ModQueue>;
   modAct(a: ModActInput): Promise<void>;
   modDecideAppeal(appealId: string, status: Exclude<AppealStatus, 'submitted'>, note?: string): Promise<void>;
@@ -46,13 +48,13 @@ export function mapDecision(d: J): Decision {
   return {
     id: d.id, kind: d.kind as DecisionKind, guideline: (d.guideline || 'respect') as GuidelineId, note: d.note || undefined,
     contentType: (d.content_type || undefined) as ContentType | undefined, contentId: d.content_id || undefined, contentPreview: d.content_preview || undefined,
-    createdAt: ts(d.created_at) || 0, endsAt: ts(d.ends_at), reversedAt: ts(d.reversed_at), appeal: mapAppeal(d.appeal, d.id),
+    createdAt: ts(d.created_at) || 0, endsAt: ts(d.ends_at), reversedAt: ts(d.reversed_at), acknowledgedAt: ts(d.acknowledged_at), appeal: mapAppeal(d.appeal, d.id),
   };
 }
 export function mapStatus(j: J): SafetyStatus {
   return {
     account: { pausedAt: ts(j.paused_at) ?? null, pauseUntil: ts(j.pause_until) ?? null, deletionRequestedAt: ts(j.deletion_requested_at) ?? null, purgeAt: ts(j.purge_after) ?? null },
-    decisions: ((j.decisions || []) as J[]).map(mapDecision), isModerator: !!j.is_moderator, serverNow: ts(j.now) || Date.now(),
+    decisions: ((j.decisions || []) as J[]).map(mapDecision), isModerator: !!j.is_moderator, isStaff: !!j.is_staff, serverNow: ts(j.now) || Date.now(),
   };
 }
 export function mapMyReport(r: J): MyReport {
@@ -87,6 +89,7 @@ export function friendlySafetyError(e: unknown): string {
   if (/not_moderator/.test(m)) return 'Only moderators can open the review queue.';
   if (/mod_self/.test(m)) return 'You can’t act on reports about yourself.';
   if (/mod_guideline/.test(m)) return 'Choose the guideline that was broken.';
+  if (/acct_terminated|banned/.test(m)) return 'This account was terminated for breaking the Community Guidelines.';
   if (/fetch|network|offline/i.test(m)) return 'You’re offline. Try again when you’re connected.';
   return m.replace(/^[a-z_]+: /, '');
 }

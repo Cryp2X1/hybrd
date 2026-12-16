@@ -89,10 +89,14 @@ export class SafetyDemoBackend implements SafetyBackend {
     d.appeal = { id: nid('ap', this.now()), decisionId, text: text.trim(), status: 'submitted', createdAt: this.now() };
     await this.commit();
   }
+  async ackWarning(decisionId: string) {
+    const s = await this.st(); const d = s.decisions.find((x) => x.id === decisionId && x.kind === 'warn');
+    if (d && !d.acknowledgedAt) { d.acknowledgedAt = this.now(); await this.commit(); }
+  }
   async simulateDecision(x: SimulatedDecision) {
     const s = await this.st(); const now = this.now();
     const days = Math.min(MAX_SUSPEND_DAYS, Math.max(1, Math.round(x.days || 3)));
-    const d: Decision = { id: nid('dc', now), kind: x.kind, guideline: x.guideline, note: x.note, contentType: x.contentType, contentId: x.contentId, contentPreview: x.contentPreview?.slice(0, 140), createdAt: now, endsAt: x.kind === 'remove_content' ? undefined : now + days * DAY, appeal: null, sample: true };
+    const d: Decision = { id: nid('dc', now), kind: x.kind, guideline: x.guideline, note: x.note, contentType: x.contentType, contentId: x.contentId, contentPreview: x.contentPreview?.slice(0, 140), createdAt: now, endsAt: x.kind === 'remove_content' || x.kind === 'warn' || x.kind === 'terminate' ? undefined : now + days * DAY, appeal: null, sample: true };
     s.decisions.unshift(d); this.logAct(s, { action: x.kind, decisionId: d.id, guideline: x.guideline, note: 'demo simulation' }); await this.commit();
   }
   async resetDemo() { this.s = seedSafety(this.now()); await this.commit(); }

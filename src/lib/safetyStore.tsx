@@ -77,7 +77,7 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     const gateId = `${user?.id || 'device'}:${effective.kind}`;
     return {
       backend, mode, status, effective, removed, msgRestricted: messagingRestricted(decisions), isModerator: !!status?.isModerator, setupNeeded, refresh,
-      gateOpen: preview || (effective.kind !== 'active' && gateSeen !== gateId),
+      gateOpen: preview || effective.kind === 'terminated' || (effective.kind !== 'active' && gateSeen !== gateId),
       closeGate: (kind?: string) => { const id = kind ? `${user?.id || 'device'}:${kind}` : gateId; setPreview(false); setGateSeen(id); try { sessionStorage.setItem(GATE_KEY, id); } catch { /* ignore */ } },
       previewLogin: () => setPreview(true),
     };

@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { Sheet } from './ui';
 import { REACTION_META, REACTION_TYPES, compact, type PublicProfile, type ReactionType } from '../lib/social';
 import type { ReactorView, ReactionSummary } from '../lib/socialApi';
+import { Verified } from './VerifiedBadge';
 
 function MiniAv({ p, size = 40 }: { p: PublicProfile; size?: number }) {
   const ini = p.displayName.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -261,7 +262,7 @@ export function ReactorsSheet({ open, onClose, load }: { open: boolean; onClose:
         {list.map((r) => (
           <Link key={r.user.id + r.type} to={`/social/profile?u=${encodeURIComponent(r.user.username)}`} className="react-who" onClick={onClose}>
             <MiniAv p={r.user} size={40} />
-            <span className="react-who-n"><span className="react-who-name"><b>{r.user.displayName}</b>{r.user.sample && <span className="sample-tag" title="Sample person for the demo, not a real user">Sample</span>}</span><span className="muted small">@{r.user.username}</span></span>
+            <span className="react-who-n"><span className="react-who-name"><b>{r.user.displayName}<Verified p={r.user} /></b>{r.user.sample && <span className="sample-tag" title="Sample person for the demo, not a real user">Sample</span>}</span><span className="muted small">@{r.user.username}</span></span>
             <span className="react-who-e" title={REACTION_META[r.type].label} aria-label={REACTION_META[r.type].label}>{REACTION_META[r.type].emoji}</span>
           </Link>
         ))}

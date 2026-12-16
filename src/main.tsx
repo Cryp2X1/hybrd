@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import '@fontsource/anton/400.css';
@@ -8,6 +8,7 @@ import '@fontsource/inter/700.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/700.css';
 import './styles.css';
+import './moderation.css';
 import { App } from './App';
 import { AuthProvider } from './lib/auth';
 import { StoreProvider } from './lib/store';
@@ -32,6 +33,27 @@ captureSpotifyCallback();
 clearLegacyData();
 // Private beta: ?invite=CODE unlocks this browser and is removed from the address bar.
 captureInvite();
+
+// Staff console (/hybrd/admin/...): its own login, layout and routes, none of the consumer app shell or beta gate.
+const isAdmin = /^\/admin(\/|$)/.test(location.pathname.slice(basename.length));
+const AdminApp = lazy(() => import('./admin/AdminApp'));
+if (isAdmin) {
+  const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex, nofollow'; document.head.appendChild(m);
+  document.documentElement.classList.add('adm-doc');
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <BrowserRouter basename={basename + '/admin'}>
+        <ToastProvider>
+          <ConfirmProvider>
+            <Suspense fallback={null}><AdminApp /></Suspense>
+          </ConfirmProvider>
+        </ToastProvider>
+      </BrowserRouter>
+    </StrictMode>,
+  );
+} else startApp();
+
+function startApp() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -65,3 +87,4 @@ createRoot(document.getElementById('root')!).render(
 );
 
 initPwa();
+}

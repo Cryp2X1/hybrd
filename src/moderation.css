@@ -1,0 +1,52 @@
+/* v1.8 — user-facing moderation pieces: the verified checkmark, warning / suspension / termination screens, and the
+   Help › Report a problem / Misconduct claim / My requests pages. Uses the design tokens from styles.css only. */
+
+/* ---------- verified checkmark ---------- */
+.vbadge { display: inline-flex; align-items: center; vertical-align: -0.14em; margin-left: 4px; flex: none; line-height: 0; }
+.vbadge svg { display: block; overflow: visible; }
+.vbadge-seal { fill: var(--y); stroke: var(--y); stroke-width: 1.6; stroke-linejoin: round; }
+.vbadge-tick { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="light"] .vbadge-seal { stroke: var(--yc2); }
+h1 .vbadge, h2 .vbadge { vertical-align: -0.06em; margin-left: 6px; }
+
+/* ---------- account screens ---------- */
+.sf-gate-ic-xl { width: 64px; height: 64px; border-radius: 20px; }
+.sf-gate-ic.warn { background: var(--caution-soft); color: var(--caution-t); border-color: var(--caution-line); }
+.sf-gate-kicker { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+.sf-gate-kicker.bad { color: var(--bad-t); }
+.sf-gate-kicker.warn { color: var(--caution-t); }
+.sf-gate-bad .sf-gate-card { border-color: var(--danger-line); box-shadow: 0 0 0 4px var(--danger-soft), 0 24px 60px var(--shadow); }
+.sf-gate-warn .sf-gate-card { border-color: var(--caution-line); box-shadow: 0 0 0 4px var(--caution-soft), 0 24px 60px var(--shadow); }
+.sf-gate-rule { width: 100%; display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--inset); border: 1px solid var(--line2); text-align: left; }
+.sf-gate-rule b { font-size: 15px; }
+.sf-gate-rule.warn { background: var(--caution-soft); border-color: var(--caution-line); }
+.sf-gate-rule ul { margin: 4px 0 0; padding-left: 18px; color: var(--fg2); font-size: 13px; display: grid; gap: 3px; }
+.sf-gate-links { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; margin-top: 2px; }
+.sf-term-peek { position: fixed; left: 50%; transform: translateX(-50%); top: calc(10px + var(--sat)); z-index: 95; display: flex; align-items: center; gap: 8px;
+  padding: 8px 8px 8px 14px; border-radius: 999px; background: var(--bad-bg); color: var(--bad-t); border: 1px solid var(--danger-line); font-size: 13px; font-weight: 600;
+  box-shadow: 0 8px 24px var(--shadow); max-width: calc(100% - 20px); }
+.sf-gate { overflow-y: auto; }
+.sf-gate-card { max-height: calc(100dvh - 40px); overflow-y: auto; }
+
+/* ---------- Help › support ---------- */
+.sup-who { display: grid; gap: 6px; }
+.sup-subject { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--inset); border: 1px solid var(--line2); }
+.sup-subject .btn { margin-left: auto; }
+.sup-hits { display: grid; border: 1px solid var(--line2); border-radius: 12px; overflow: hidden; }
+.sup-hits button { display: flex; align-items: center; gap: 6px; padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); background: var(--card); }
+.sup-hits button:last-child { border-bottom: 0; }
+.sup-hits button:hover { background: var(--hov); }
+.sup-err { color: var(--bad-t); background: var(--bad-bg); border: 1px solid var(--bad-bd); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; margin: 8px 0; }
+.sup-new { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.sup-new .btn { display: inline-flex; align-items: center; gap: 6px; }
+.sup-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.sup-list li { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.sup-list li:last-child { border-bottom: 0; }
+.sup-li-h { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.sup-chip { flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line2); }
+.sup-chip.y { background: var(--tint-y-bg); border-color: var(--tint-y-bd); color: var(--ya); }
+.sup-chip.info { background: var(--tint-info-bg); border-color: var(--tint-info-bd); color: var(--info-t); }
+.sup-chip.ok { background: var(--tint-ok-bg); border-color: var(--tint-ok-bd); color: var(--ok-t); }
+.sup-chip.mut { color: var(--mut); }
+.sup-reply { background: var(--inset); border-radius: 12px; padding: 10px 12px; margin-top: 4px; }
+.sup-reply p { margin: 2px 0 0; }

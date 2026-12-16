@@ -1,0 +1,292 @@
+// Staff console DEMO backend — Local mode only (a copy of HYBRD with no server). Clearly labelled sample people and cases,
+// stored on this device. It follows the same rules as the database (./core mirrors them) so the console can be tried
+// end to end. It is never used when a backend is configured, so demo passwords can't open a real console.
+import { GUIDELINES, type GuidelineId } from '../lib/safety';
+import type { DemoCase as SupportDemoCase } from '../lib/support';
+import type { AdminBackend } from './api';
+import {
+  can, canActOn, filterCases, liftable, userStatusFrom, validateEnforce, ENFORCE,
+  type AppealRow, type CaseDetail, type CaseEvent, type CaseFilter, type CaseKind, type CaseRow, type CaseStatus, type CaseStore, type Dashboard, type Decision,
+  type EnforceInput, type LogEntry, type Me, type Person, type StaffMember, type StaffRole, type UserDetail, type UserFilter, type UserRow, type UserStatus,
+} from './core';
+
+const DAY = 86_400_000, H = 3_600_000;
+export const DEMO_ACCOUNTS = [
+  { email: 'owner@demo.hybrd', password: 'hybrd-owner', role: 'owner' as const, label: 'Owner' },
+  { email: 'moderator@demo.hybrd', password: 'hybrd-mod', role: 'moderator' as const, label: 'Moderator' },
+  { email: 'athlete@demo.hybrd', password: 'hybrd-athlete', role: null, label: 'Not staff' },
+];
+export const DEMO_ME_ID = 'demo-me';
+
+interface DUser { id: string; username: string | null; displayName: string | null; email: string; verified: boolean; verifiedAt?: number; createdAt: number; bio?: string; privacy?: string; isMinor?: boolean; friends: number; posts: number; paused?: boolean }
+interface DCase { store: CaseStore; id: string; kind: CaseKind; category: string; title: string; details?: string; targetType?: string | null; targetUserId?: string | null; reporterId?: string | null; status: CaseStatus; priority: 0 | 1 | 2; assigneeId?: string | null; createdAt: number; resolvedAt?: number; reply?: string; snapshot?: Record<string, unknown> | null; context?: Record<string, unknown> | null; occurredAt?: number; contentRemoved?: boolean | null; reportCount?: number; fromDevice?: boolean }
+interface DEvent { id: string; store: CaseStore; caseId: string; actorId: string | null; kind: CaseEvent['kind']; body?: string | null; data?: Record<string, unknown> | null; createdAt: number }
+interface DAction { id: string; moderatorId: string | null; targetId: string | null; action: string; guideline?: string | null; note?: string | null; internal?: string | null; endsAt?: number; reversedAt?: number; acknowledgedAt?: number; decisionId?: string | null; reportStore?: string | null; reportId?: string | null; contentType?: string | null; contentPreview?: string | null; createdAt: number }
+interface DAppeal { id: string; decisionId: string; userId: string; body: string; status: string; createdAt: number }
+export interface AdminDemoState { v: 1; users: DUser[]; staff: { userId: string; role: StaffRole; createdAt: number; addedBy?: string | null }[]; cases: DCase[]; events: DEvent[]; actions: DAction[]; appeals: DAppeal[]; session: string | null; imported: string[] }
+export interface AdminDemoDeps {
+  load(): AdminDemoState | null; save(s: AdminDemoState): void; now?: () => number;
+  /** Cases filed with Help › Report a problem / Misconduct claim on this device (demo). */
+  deviceCases?: () => SupportDemoCase[];
+  /** A decision on "You (this device)": mirrored into the app's safety demo so the warning / suspension screens can be tried. */
+  onDeviceDecision?: (d: { kind: 'warn' | 'restrict_messaging' | 'suspend' | 'terminate'; guideline: GuidelineId; note: string; days?: number }) => Promise<void>;
+}
+const err = (code: string, msg: string) => new Error(code + ': ' + msg);
+let seq = 0;
+const nid = (p: string, now: number) => p + '-' + now.toString(36) + (seq++).toString(36);
+
+export function seedAdminDemo(now: number): AdminDemoState {
+  const u = (id: string, username: string | null, displayName: string | null, email: string, ago: number, x: Partial<DUser> = {}): DUser => ({ id, username, displayName, email, verified: false, createdAt: now - ago, friends: 0, posts: 0, ...x });
+  const users: DUser[] = [
+    u('demo-owner', 'jose.hybrd', 'José Cruz', 'owner@demo.hybrd', 40 * DAY, { friends: 12, posts: 9 }),
+    u('demo-mod', 'taylor.mod', 'Taylor (moderator)', 'moderator@demo.hybrd', 20 * DAY, { friends: 3, posts: 1 }),
+    u('demo-athlete', 'sample.athlete', 'Avery Athlete', 'athlete@demo.hybrd', 9 * DAY, { friends: 5, posts: 4 }),
+    u(DEMO_ME_ID, 'you.demo', 'You (this device)', 'you@this.device', 2 * DAY, { bio: 'The demo person on this device. Actions here show up in the app’s demo.', friends: 3, posts: 2 }),
+    u('s-maya', 'sample.maya', 'Maya R.', 'maya@sample.test', 30 * DAY, { bio: 'Trail runner. Training for a spring 50K.', friends: 41, posts: 63 }),
+    u('s-leo', 'sample.leo', 'Leo K.', 'leo@sample.test', 28 * DAY, { verified: true, verifiedAt: now - 10 * DAY, bio: 'HYROX doubles. Wall balls are my nemesis.', friends: 88, posts: 120 }),
+    u('s-rivera', 'sample.rivera', 'Coach Rivera', 'rivera@sample.test', 35 * DAY, { verified: true, verifiedAt: now - 20 * DAY, bio: 'Strength coach. Form tips every week.', friends: 230, posts: 310 }),
+    u('s-fastgains', 'sample.fastgains', 'FastGains Store', 'gains@sample.test', 3 * DAY, { bio: 'Best supplements, DM for deals', friends: 0, posts: 14 }),
+    u('s-rival', 'sample.rival', 'Rival Runner', 'rival@sample.test', 12 * DAY, { friends: 7, posts: 22 }),
+    u('s-quiet', 'sample.quietrunner', 'Quiet Runner', 'quiet@sample.test', 15 * DAY, { friends: 4, posts: 6 }),
+    u('s-pacebot', 'sample.pacebot', 'Pace Bot', 'pace@sample.test', 6 * DAY, { friends: 2, posts: 31 }),
+    u('s-fakecoach', 'sample.riveracoach', 'Coach Rivera Official', 'fake@sample.test', 1 * DAY, { bio: 'Official account. Paid plans in DMs.', friends: 0, posts: 3 }),
+    u('s-cooldown', 'sample.cooldown', 'Cool Down', 'cool@sample.test', 18 * DAY, { friends: 9, posts: 17 }),
+    u('s-troll', 'sample.oldtroll', 'Old Troll', 'troll@sample.test', 50 * DAY, { friends: 1, posts: 40 }),
+    u('s-newbie', null, null, 'newbie@sample.test', 4 * H, {}),
+  ];
+  const c = (x: Omit<DCase, 'status' | 'createdAt'> & { status?: CaseStatus; ago: number }): DCase => { const { ago, ...rest } = x; return { status: 'open', createdAt: now - ago, ...rest }; };
+  const cases: DCase[] = [
+    c({ store: 'case', id: 'mc-1', kind: 'misconduct', category: 'harassment', title: 'Keeps insulting my runs in comments', details: 'For two weeks @sample.rival comments on every run I post calling me slow and fat. I blocked them on one account and they came back. Screens in my posts.', targetType: 'user', targetUserId: 's-rival', reporterId: 's-maya', priority: 1, ago: 5 * H, occurredAt: now - 2 * DAY }),
+    c({ store: 'case', id: 'mc-2', kind: 'misconduct', category: 'minor_safety', title: 'Adult asking a teen for private chats', details: 'Someone in the 5K challenge comments asked my 15-year-old to move to another app. Please look urgently.', targetType: 'user', targetUserId: 's-pacebot', reporterId: 's-quiet', priority: 0, ago: 40 * 60_000 }),
+    c({ store: 'case', id: 'mc-3', kind: 'misconduct', category: 'impersonation', title: 'Fake Coach Rivera account selling plans', details: '@sample.riveracoach uses Coach Rivera’s name and photos and asks for payment in DMs.', targetType: 'user', targetUserId: 's-fakecoach', reporterId: 's-rivera', priority: 2, assigneeId: 'demo-mod', status: 'in_review', ago: 20 * H }),
+    c({ store: 'case', id: 'mc-4', kind: 'misconduct', category: 'cheating', title: 'Car-speed “runs” on the leaderboard', details: 'Pace Bot logs 2:30/mi runs every day. Looks like driving with GPS on.', targetType: 'user', targetUserId: 's-pacebot', reporterId: 's-leo', priority: 2, ago: 2 * DAY }),
+    c({ store: 'case', id: 'ai-1', kind: 'app_issue', category: 'gps', title: 'GPS stops when the screen locks', details: 'On iPhone the distance stops after the screen turns off and then jumps.', reporterId: 's-maya', priority: 2, ago: 3 * H, context: { build: '2026.12.10-voicefix', platform: 'iOS', browser: 'Safari', installed: true, online: true, screen: '/record' } }),
+    c({ store: 'case', id: 'ai-2', kind: 'app_issue', category: 'crash', title: 'Blank screen after the update', details: 'Opened HYBRD and only saw the logo. Closing and reopening twice fixed it.', reporterId: 's-cooldown', priority: 1, ago: 9 * H, context: { build: '2026.12.10-voiceguide', platform: 'Android', browser: 'Samsung Internet', installed: true, online: true, screen: '/' } }),
+    c({ store: 'case', id: 'ai-3', kind: 'app_issue', category: 'suggestion', title: 'Rowing machine workouts please', details: 'Would love an indoor rowing mode with split times.', reporterId: 's-leo', priority: 2, ago: 3 * DAY, status: 'resolved', resolvedAt: now - DAY, reply: 'Thanks Leo! It’s on our list for early next year.', context: { build: '2026.12.10-meditate', platform: 'macOS', browser: 'Chrome', installed: false, online: true, screen: '/train' } }),
+    c({ store: 'case', id: 'ai-4', kind: 'app_issue', category: 'sync', title: 'Workout from yesterday missing', details: 'Logged a strength workout offline on my phone, it never showed up on my laptop.', reporterId: 's-quiet', priority: 2, ago: 26 * H, context: { build: '2026.12.10-voicefix', platform: 'Android', browser: 'Chrome', installed: true, online: false, screen: '/train/log' } }),
+    c({ store: 'social', id: 'rp-1', kind: 'report', category: 'spam', title: 'Post report', targetType: 'post', targetUserId: 's-fastgains', reporterId: 's-maya', priority: 2, ago: 6 * H, snapshot: { text: '🔥 50% off SHRED stack 🔥 link in bio, DM me for the code!!!' }, reportCount: 4, contentRemoved: false }),
+    c({ store: 'messages', id: 'rp-2', kind: 'report', category: 'harassment', title: 'Message report', targetType: 'message', targetUserId: 's-rival', reporterId: 's-maya', priority: 1, ago: 8 * H, snapshot: { messages: [{ body: 'You’ll never finish that 50K, quit embarrassing yourself.' }, { body: 'Everyone in the club laughs at your pace.' }] }, contentRemoved: false }),
+    c({ store: 'social', id: 'rp-3', kind: 'report', category: 'self_harm', title: 'Comment report', targetType: 'comment', targetUserId: 's-quiet', reporterId: 's-leo', priority: 0, ago: 70 * 60_000, snapshot: { body: 'Sometimes I don’t see the point of any of this anymore.' }, contentRemoved: false }),
+    c({ store: 'social', id: 'rp-4', kind: 'report', category: 'impersonation', title: 'User report', targetType: 'user', targetUserId: 's-fakecoach', reporterId: 's-rivera', priority: 2, ago: 22 * H, reportCount: 2 }),
+  ];
+  const actions: DAction[] = [
+    { id: 'ma-1', moderatorId: 'demo-owner', targetId: 's-troll', action: 'terminate', guideline: 'hate', note: 'Repeated slurs in comments after two suspensions.', internal: 'Third strike.', createdAt: now - 9 * DAY },
+    { id: 'ma-2', moderatorId: 'demo-mod', targetId: 's-cooldown', action: 'suspend', guideline: 'respect', note: 'Piling on another member in comments.', endsAt: now + 4 * DAY, createdAt: now - 3 * DAY },
+    { id: 'ma-3', moderatorId: 'demo-mod', targetId: 's-rival', action: 'warn', guideline: 'respect', note: 'Mocking someone’s pace breaks our Respect people guideline.', acknowledgedAt: now - 5 * DAY, createdAt: now - 6 * DAY },
+    { id: 'ma-4', moderatorId: 'demo-owner', targetId: 's-rivera', action: 'verify', internal: 'Certified coach, ID checked.', createdAt: now - 20 * DAY },
+    { id: 'ma-5', moderatorId: 'demo-owner', targetId: 's-leo', action: 'verify', internal: 'HYROX pro division athlete.', createdAt: now - 10 * DAY },
+    { id: 'ma-6', moderatorId: 'demo-owner', targetId: 'demo-mod', action: 'staff_add', internal: 'moderator', createdAt: now - 19 * DAY },
+  ];
+  const appeals: DAppeal[] = [{ id: 'ap-1', decisionId: 'ma-2', userId: 's-cooldown', body: 'I was joking with a friend, we train together. Sorry if it looked bad.', status: 'submitted', createdAt: now - 2 * DAY }];
+  const events: DEvent[] = cases.map((x) => ({ id: 'ev-' + x.id, store: x.store, caseId: x.id, actorId: x.reporterId || null, kind: 'created' as const, createdAt: x.createdAt }));
+  events.push({ id: 'ev-mc3-a', store: 'case', caseId: 'mc-3', actorId: 'demo-owner', kind: 'assign', data: { to: 'demo-mod', to_name: 'Taylor (moderator)' }, createdAt: now - 19 * H });
+  events.push({ id: 'ev-mc3-n', store: 'case', caseId: 'mc-3', actorId: 'demo-mod', kind: 'note', body: 'Asked Coach Rivera for proof of identity. Fake account created yesterday.', createdAt: now - 18 * H });
+  return { v: 1, users, staff: [{ userId: 'demo-owner', role: 'owner', createdAt: now - 40 * DAY }, { userId: 'demo-mod', role: 'moderator', createdAt: now - 19 * DAY, addedBy: 'demo-owner' }], cases, events, actions, appeals, session: null, imported: [] };
+}
+
+export class DemoAdmin implements AdminBackend {
+  readonly accounts = DEMO_ACCOUNTS;
+  readonly kind = 'demo' as const;
+  private s: AdminDemoState;
+  private deps: AdminDemoDeps;
+  private now: () => number;
+  constructor(deps: AdminDemoDeps) { this.deps = deps; this.now = deps.now || Date.now; this.s = deps.load() || seedAdminDemo(this.now()); this.importDevice(); }
+  private commit() { this.deps.save(this.s); }
+  private importDevice() {
+    for (const c of this.deps.deviceCases?.() || []) {
+      if (this.s.imported.includes(c.id)) continue;
+      this.s.imported.push(c.id);
+      this.s.cases.unshift({ store: 'case', id: c.id, kind: c.kind, category: c.category, title: c.title, details: c.details, targetType: c.subjectId ? 'user' : null, targetUserId: c.subjectId && this.s.users.some((u) => u.id === c.subjectId) ? c.subjectId : null, reporterId: DEMO_ME_ID, status: 'open', priority: c.priority, createdAt: c.createdAt, context: c.context || null, occurredAt: c.occurredAt || undefined, fromDevice: true });
+      this.s.events.push({ id: 'ev-' + c.id, store: 'case', caseId: c.id, actorId: DEMO_ME_ID, kind: 'created', createdAt: c.createdAt });
+    }
+    this.commit();
+  }
+  reset() { const session = this.s.session; this.s = seedAdminDemo(this.now()); this.s.session = session; this.commit(); }
+  private role(id: string | null | undefined): StaffRole | null { return this.s.staff.find((x) => x.userId === id)?.role || null; }
+  private me(): { userId: string; role: StaffRole } {
+    const id = this.s.session; const role = this.role(id);
+    if (!id || !role) throw err('not_staff', 'this account is not on the HYBRD staff list');
+    return { userId: id, role };
+  }
+  private need(p: Parameters<typeof can>[1]) { const m = this.me(); if (!can(m.role, p)) throw err('owner_only', 'only an owner can do this'); return m; }
+  private person(id: string | null | undefined): Person | null {
+    const u = this.s.users.find((x) => x.id === id); if (!u) return null;
+    return { id: u.id, name: u.displayName || u.email.split('@')[0], username: u.username, verified: u.verified };
+  }
+  private ustatus(id: string): UserStatus { return this.s.users.find((u) => u.id === id)?.paused ? 'paused' : userStatusFrom(this.s.actions.filter((a) => a.targetId === id), this.now()); }
+  private row(c: DCase): CaseRow {
+    const a = this.s.events.filter((e) => e.store === c.store && e.caseId === c.id && e.kind === 'assign').pop();
+    const asg = c.assigneeId ?? (a?.data?.to as string | null | undefined) ?? null;
+    return { store: c.store, id: c.id, kind: c.kind, category: c.category, title: c.title, targetType: c.targetType, targetUser: this.person(c.targetUserId), reporter: this.person(c.reporterId), status: c.status, priority: c.priority, assignee: this.person(asg), createdAt: c.createdAt, reportCount: c.reportCount || 1,
+      preview: c.snapshot ? String((c.snapshot as { text?: string; body?: string }).text || (c.snapshot as { body?: string }).body || ((c.snapshot as { messages?: { body: string }[] }).messages || [])[0]?.body || '') : c.details?.slice(0, 140) };
+  }
+  private findCase(store: CaseStore, id: string) { const c = this.s.cases.find((x) => x.store === store && x.id === id); if (!c) throw err('admin_not_found', 'case not found'); return c; }
+  private ev(store: CaseStore, caseId: string, kind: CaseEvent['kind'], body?: string | null, data?: Record<string, unknown> | null) { this.s.events.push({ id: nid('ev', this.now()), store, caseId, actorId: this.s.session, kind, body: body || null, data: data || null, createdAt: this.now() }); }
+  private act(a: Omit<DAction, 'id' | 'createdAt' | 'moderatorId'>) { const x: DAction = { id: nid('ma', this.now()), moderatorId: this.s.session, createdAt: this.now(), ...a }; this.s.actions.unshift(x); return x; }
+  private meOut(): Me { const m = this.me(); const u = this.s.users.find((x) => x.id === m.userId)!; return { userId: m.userId, role: m.role, email: u.email, person: this.person(m.userId) }; }
+  private log1(a: DAction): LogEntry { return { id: a.id, action: a.action, guideline: a.guideline, note: a.note, internal: a.internal, endsAt: a.endsAt, reversedAt: a.reversedAt, reportStore: a.reportStore, reportId: a.reportId, createdAt: a.createdAt, moderator: this.person(a.moderatorId), target: this.person(a.targetId) }; }
+
+  async restore() { if (!this.s.session) return null; return this.meOut(); }
+  async signIn(email: string, password: string) {
+    const acc = DEMO_ACCOUNTS.find((a) => a.email === email.trim().toLowerCase());
+    if (!acc || acc.password !== password) throw new Error('Invalid login credentials');
+    const u = this.s.users.find((x) => x.email === acc.email)!;
+    if (!this.role(u.id)) throw err('not_staff', 'this account is not on the HYBRD staff list');
+    this.s.session = u.id; this.commit();
+    return this.meOut();
+  }
+  async signOut() { this.s.session = null; this.commit(); }
+  async sendReset() { /* demo: nothing is sent */ }
+  async whoami() { return this.meOut(); }
+  async dashboard(): Promise<Dashboard> {
+    this.me(); const now = this.now(); const act = (k: CaseKind) => this.s.cases.filter((c) => c.kind === k && (c.status === 'open' || c.status === 'in_review')).length;
+    const live = this.s.actions.filter((a) => !a.reversedAt);
+    return {
+      misconductOpen: act('misconduct'), appIssuesOpen: act('app_issue'), reportsOpen: act('report'), appealsOpen: this.s.appeals.filter((a) => a.status === 'submitted' || a.status === 'under_review').length,
+      urgentOpen: this.s.cases.filter((c) => c.priority === 0 && (c.status === 'open' || c.status === 'in_review')).length,
+      unassignedOpen: this.s.cases.filter((c) => c.store === 'case' && (c.status === 'open' || c.status === 'in_review') && !this.row(c).assignee).length,
+      suspendedUsers: new Set(live.filter((a) => a.action === 'suspend' && (a.endsAt || 0) > now).map((a) => a.targetId)).size,
+      terminatedUsers: new Set(live.filter((a) => a.action === 'terminate').map((a) => a.targetId)).size,
+      verifiedUsers: this.s.users.filter((u) => u.verified).length, warnings30d: this.s.actions.filter((a) => a.action === 'warn' && a.createdAt > now - 30 * DAY).length,
+      totalUsers: this.s.users.length, staff: this.s.staff.length, recent: this.s.actions.slice(0, 8).map((a) => this.log1(a)),
+    };
+  }
+  async cases(f: CaseFilter) { const m = this.me(); return filterCases(this.s.cases.map((c) => this.row(c)), f, m.userId); }
+  async caseDetail(store: CaseStore, id: string): Promise<CaseDetail> {
+    this.me(); const c = this.findCase(store, id); const t = c.targetUserId ? this.person(c.targetUserId) : null;
+    return { ...this.row(c), details: c.details || null, occurredAt: c.occurredAt, context: c.context || null, snapshot: c.snapshot || null, resolvedAt: c.resolvedAt, reply: c.reply || null, contentRemoved: c.contentRemoved ?? null,
+      target: t ? { ...t, status: this.ustatus(t.id), warnings: this.s.actions.filter((a) => a.targetId === t.id && a.action === 'warn' && !a.reversedAt).length, staffRole: this.role(t.id) } : null,
+      events: this.s.events.filter((e) => e.store === store && e.caseId === id).sort((a, b) => a.createdAt - b.createdAt).map((e) => ({ id: e.id, kind: e.kind, body: e.body, data: e.data, createdAt: e.createdAt, actor: this.person(e.actorId) })),
+      actions: this.s.actions.filter((a) => a.reportStore === store && a.reportId === id).map((a) => ({ id: a.id, action: a.action, guideline: a.guideline, note: a.note, internal: a.internal, endsAt: a.endsAt, reversedAt: a.reversedAt, createdAt: a.createdAt, moderator: this.person(a.moderatorId) })) };
+  }
+  private setStatus(c: DCase, st: CaseStatus) { c.status = st; c.resolvedAt = st === 'resolved' || st === 'dismissed' ? this.now() : undefined; }
+  async updateCase(store: CaseStore, id: string, p: { status?: CaseStatus; assignee?: string | null; reply?: string }) {
+    this.need('cases'); const c = this.findCase(store, id);
+    if (p.assignee !== undefined) {
+      if (p.assignee && !this.role(p.assignee)) throw err('admin_invalid', 'cases can only be assigned to staff');
+      c.assigneeId = p.assignee; this.ev(store, id, 'assign', null, { to: p.assignee, to_name: p.assignee ? this.person(p.assignee)?.name : null });
+    }
+    if (p.reply !== undefined) { if (store !== 'case') throw err('admin_invalid', 'only claims and app issues have a reply'); c.reply = p.reply.trim() || undefined; this.ev(store, id, 'note', p.reply, { visible_to_reporter: true }); }
+    if (p.status) { this.setStatus(c, p.status); this.ev(store, id, 'status', null, { to: p.status }); }
+    this.commit();
+  }
+  async addNote(store: CaseStore, id: string, body: string) {
+    this.need('notes'); this.findCase(store, id);
+    if (!body.trim() || body.length > 2000) throw err('admin_invalid', 'write a note (up to 2,000 characters)');
+    this.ev(store, id, 'note', body.trim()); this.commit();
+  }
+  async removeContent(store: 'social' | 'messages', reportId: string, guideline: GuidelineId, note: string, internal?: string) {
+    this.need('remove_content'); const c = this.findCase(store, reportId);
+    if (c.targetType === 'user' || c.targetType === 'conversation') throw err('mod_invalid', 'this report is about an account or a whole chat — restrict messaging or suspend instead');
+    if (c.targetUserId === this.s.session) throw err('mod_self', 'another moderator must handle reports about you');
+    c.contentRemoved = true;
+    const a = this.act({ targetId: c.targetUserId || null, action: 'remove_content', guideline, note: note || null, internal: internal || null, reportStore: store, reportId, contentType: c.targetType, contentPreview: this.row(c).preview || null });
+    this.ev(store, reportId, 'action', internal || null, { action: 'remove_content', decision_id: a.id, guideline });
+    this.setStatus(c, 'resolved'); this.ev(store, reportId, 'status', null, { to: 'resolved' }); this.commit();
+  }
+  async enforce(i: EnforceInput) {
+    const m = this.me();
+    const bad = validateEnforce(i, m.role);
+    if (bad) throw err(i.action === 'terminate' && m.role !== 'owner' ? 'owner_only' : !i.guideline ? 'mod_guideline' : /days/.test(bad) ? 'mod_days' : 'admin_note', bad);
+    const t = this.s.users.find((u) => u.id === i.userId); if (!t) throw err('admin_not_found', 'account not found');
+    const ok = canActOn(m, { id: t.id, staffRole: this.role(t.id) }); if (!ok.ok) throw err(t.id === m.userId ? 'mod_self' : 'staff_target', ok.why);
+    if (i.action === 'terminate' && this.ustatus(t.id) === 'terminated') throw err('admin_already', 'this account is already terminated');
+    const days = i.action === 'suspend' || i.action === 'restrict_messaging' ? Number(i.days) : undefined;
+    const a = this.act({ targetId: t.id, action: i.action, guideline: i.guideline, note: i.note.trim(), internal: i.internal?.trim() || null, endsAt: days ? this.now() + days * DAY : undefined, reportStore: i.store || null, reportId: i.caseId || null });
+    if (i.store && i.caseId) { const c = this.findCase(i.store, i.caseId); this.ev(i.store, i.caseId, 'action', i.internal || null, { action: i.action, decision_id: a.id, days, guideline: i.guideline }); this.setStatus(c, 'resolved'); this.ev(i.store, i.caseId, 'status', null, { to: 'resolved' }); }
+    this.commit();
+    if (t.id === DEMO_ME_ID) await this.deps.onDeviceDecision?.({ kind: i.action, guideline: i.guideline as GuidelineId, note: i.note.trim(), days });
+    return a.id;
+  }
+  async lift(decisionId: string, reason: string) {
+    const m = this.me(); const d = this.s.actions.find((a) => a.id === decisionId);
+    if (!d || !['warn', 'restrict_messaging', 'suspend', 'terminate'].includes(d.action)) throw err('admin_not_found', 'decision not found');
+    if (!liftable(d, this.now())) throw err('admin_already', 'this was already lifted or has ended');
+    if (d.action === 'terminate' && !can(m.role, 'reinstate')) throw err('owner_only', 'only an owner can reinstate an account');
+    if (d.targetId === m.userId) throw err('mod_self', 'another staff member must handle your account');
+    if (reason.trim().length < 5 || reason.length > 500) throw err('admin_note', 'give a reason (5 to 500 characters)');
+    d.reversedAt = this.now();
+    this.act({ targetId: d.targetId, action: d.action === 'terminate' ? 'reinstate' : 'lift', decisionId: d.id, note: reason.trim() });
+    this.commit();
+  }
+  private urow(u: DUser, own: boolean): UserRow {
+    const now = this.now(); const mine = this.s.actions.filter((a) => a.targetId === u.id && !a.reversedAt);
+    return { id: u.id, username: u.username, displayName: u.displayName, verified: u.verified, status: this.ustatus(u.id), staffRole: this.role(u.id), hasProfile: !!u.username, createdAt: u.createdAt, email: own ? u.email : null,
+      suspendedUntil: Math.max(0, ...mine.filter((a) => a.action === 'suspend' && (a.endsAt || 0) > now).map((a) => a.endsAt || 0)) || undefined,
+      warnings: mine.filter((a) => a.action === 'warn').length, openReports: this.s.cases.filter((c) => c.targetUserId === u.id && (c.status === 'open' || c.status === 'in_review')).length };
+  }
+  async users(q: string, filter: UserFilter) {
+    const m = this.me(); const own = m.role === 'owner'; const s = q.trim().toLowerCase();
+    return this.s.users.map((u) => this.urow(u, own)).filter((r) => {
+      const u = this.s.users.find((x) => x.id === r.id)!;
+      const hit = !s || (u.username || '').startsWith(s.replace(/^@/, '')) || (u.displayName || '').toLowerCase().includes(s) || (own && u.email.includes(s));
+      const f = filter === 'all' || (filter === 'verified' && r.verified) || (filter === 'staff' && !!r.staffRole) || (filter === 'warned' && r.warnings > 0) || r.status === filter;
+      return hit && f;
+    }).sort((a, b) => (a.username || '~').localeCompare(b.username || '~'));
+  }
+  async user(id: string): Promise<UserDetail> {
+    const m = this.me(); const u = this.s.users.find((x) => x.id === id); if (!u) throw err('admin_not_found', 'account not found');
+    const decisions: Decision[] = this.s.actions.filter((a) => a.targetId === id).map((a) => {
+      const ap = this.s.appeals.find((p) => p.decisionId === a.id);
+      return { id: a.id, action: a.action, guideline: a.guideline, note: a.note, internal: a.internal, contentType: a.contentType, contentPreview: a.contentPreview, endsAt: a.endsAt, reversedAt: a.reversedAt, acknowledgedAt: a.acknowledgedAt, decisionId: a.decisionId, reportStore: a.reportStore, reportId: a.reportId, createdAt: a.createdAt, moderator: this.person(a.moderatorId), appeal: ap ? { id: ap.id, status: ap.status, body: ap.body, createdAt: ap.createdAt } : null };
+    });
+    return { ...this.urow(u, m.role === 'owner'), publicBio: u.bio || null, verifiedAt: u.verifiedAt, privacy: u.privacy || 'public', isMinor: !!u.isMinor, friendCount: u.friends, postCount: u.posts, decisions,
+      cases: this.s.cases.filter((c) => c.targetUserId === id).map((c) => this.row(c)).sort((a, b) => b.createdAt - a.createdAt), filed: this.s.cases.filter((c) => c.reporterId === id).length };
+  }
+  async setVerified(id: string, on: boolean, note?: string) {
+    this.need('verify'); const u = this.s.users.find((x) => x.id === id); if (!u) throw err('admin_not_found', 'account not found');
+    if (!u.username) throw err('admin_no_profile', 'this account has no public profile yet');
+    if (on && this.ustatus(id) === 'terminated') throw err('admin_invalid', 'reinstate the account before verifying it');
+    if (u.verified === on) return;
+    u.verified = on; u.verifiedAt = on ? this.now() : undefined;
+    this.act({ targetId: id, action: on ? 'verify' : 'unverify', internal: note?.trim() || null }); this.commit();
+  }
+  async log(o: { userId?: string; limit?: number } = {}) { this.me(); return this.s.actions.filter((a) => !o.userId || a.targetId === o.userId || a.moderatorId === o.userId).slice(0, o.limit || 200).map((a) => this.log1(a)); }
+  async staff(): Promise<StaffMember[]> {
+    const m = this.me();
+    return this.s.staff.map((x) => ({ userId: x.userId, role: x.role, createdAt: x.createdAt, person: this.person(x.userId), email: m.role === 'owner' || x.userId === m.userId ? this.s.users.find((u) => u.id === x.userId)?.email : null, addedBy: this.person(x.addedBy) }))
+      .sort((a, b) => (a.role === b.role ? a.createdAt - b.createdAt : a.role === 'owner' ? -1 : 1));
+  }
+  async addStaff(email: string, role: StaffRole) {
+    this.need('staff'); const u = this.s.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+    if (!u) throw err('staff_no_account', 'ask them to create a HYBRD account with this email first');
+    if (this.role(u.id)) throw err('staff_exists', 'already on staff');
+    if (this.ustatus(u.id) === 'terminated') throw err('admin_invalid', 'this account is terminated');
+    this.s.staff.push({ userId: u.id, role, createdAt: this.now(), addedBy: this.s.session }); this.act({ targetId: u.id, action: 'staff_add', internal: role }); this.commit();
+  }
+  private owners() { return this.s.staff.filter((x) => x.role === 'owner').length; }
+  async setStaffRole(id: string, role: StaffRole) {
+    this.need('staff'); const x = this.s.staff.find((y) => y.userId === id); if (!x) throw err('admin_not_found', 'not on staff');
+    if (x.role === role) return;
+    if (x.role === 'owner' && this.owners() <= 1) throw err('staff_last_owner', 'HYBRD needs at least one owner');
+    this.act({ targetId: id, action: 'staff_role', internal: x.role + ' → ' + role }); x.role = role; this.commit();
+  }
+  async removeStaff(id: string) {
+    this.need('staff'); const x = this.s.staff.find((y) => y.userId === id); if (!x) throw err('admin_not_found', 'not on staff');
+    if (x.role === 'owner' && this.owners() <= 1) throw err('staff_last_owner', 'HYBRD needs at least one owner');
+    this.s.staff = this.s.staff.filter((y) => y.userId !== id);
+    for (const c of this.s.cases) if (c.assigneeId === id) c.assigneeId = null;
+    this.act({ targetId: id, action: 'staff_remove', internal: x.role }); this.commit();
+  }
+  async appeals(): Promise<AppealRow[]> {
+    this.need('appeals');
+    return this.s.appeals.filter((a) => a.status === 'submitted' || a.status === 'under_review').map((a) => {
+      const d = this.s.actions.find((x) => x.id === a.decisionId)!; const p = this.person(a.userId);
+      return { id: a.id, userId: a.userId, userName: p ? p.name + (p.username ? ' @' + p.username : '') : undefined, text: a.body, status: a.status, createdAt: a.createdAt, decision: { id: d.id, kind: d.action, guideline: d.guideline || 'respect', note: d.note || undefined, createdAt: d.createdAt, endsAt: d.endsAt, contentPreview: d.contentPreview || undefined } };
+    });
+  }
+  async decideAppeal(id: string, status: 'under_review' | 'upheld' | 'reversed', note?: string) {
+    const m = this.need('appeals'); const a = this.s.appeals.find((x) => x.id === id); if (!a) throw err('admin_not_found', 'appeal not found');
+    if (a.status === 'upheld' || a.status === 'reversed') throw err('appeal_decided', 'this appeal is already decided');
+    if (a.userId === m.userId) throw err('mod_self', 'another moderator must decide your appeal');
+    const d = this.s.actions.find((x) => x.id === a.decisionId)!;
+    if (d.action === 'terminate' && status === 'reversed' && m.role !== 'owner') throw err('owner_only', 'only an owner can reverse a termination');
+    a.status = status;
+    this.act({ targetId: a.userId, action: status === 'under_review' ? 'appeal_reviewing' : 'appeal_' + status, decisionId: d.id, note: note || null });
+    if (status === 'reversed') d.reversedAt = this.now();
+    this.commit();
+  }
+}
+/** Guideline options for the console pickers. */
+export const GUIDELINE_OPTIONS = GUIDELINES.map((g) => ({ v: g.id, label: g.title, sub: g.short }));
+export { ENFORCE };

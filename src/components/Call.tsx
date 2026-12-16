@@ -17,6 +17,7 @@ import { describeMic } from '../lib/callMedia';
 import { callDebugOn, callLogLines, onCallLog } from '../lib/callDiag';
 import type { ConvView } from '../lib/messagesApi';
 import type { PublicProfile } from '../lib/social';
+import { Verified } from './VerifiedBadge';
 
 const useNow = (on: boolean, ms = 1000) => {
   const [n, setN] = useState(Date.now());
@@ -297,7 +298,7 @@ function IncomingScreen({ c }: { c: ActiveCall }) {
       {calls.backend?.kind === 'demo' && <div className="call-sample">SAMPLE · simulated call, nothing is sent</div>}
       <div className="call-hero">
         <div className="call-av pulse">{group && c.conv ? <ConvAvatar c={c.conv} size={128} /> : <SAvatar p={caller} size={128} />}</div>
-        <h2 className="call-name">{group ? titleOf(c) : caller?.displayName || titleOf(c)}{sample && <SampleTag />}</h2>
+        <h2 className="call-name">{group ? titleOf(c) : caller?.displayName || titleOf(c)}{!group && <Verified p={caller} size={20} />}{sample && <SampleTag />}</h2>
         <p className="call-st">{group ? `${caller?.displayName.split(' ')[0] || 'Someone'} is calling the group · ${c.kind}` : c.kind === 'video' ? 'Incoming video call…' : 'Incoming voice call…'}</p>
       </div>
       <footer className="call-ctrl incoming">

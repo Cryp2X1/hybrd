@@ -15,7 +15,7 @@ import { useSocial } from './lib/socialStore';
 import { useMessages } from './lib/messagesStore';
 import { DmBanner, MessagesLink } from './components/Messages';
 import { CallLayer } from './components/Call';
-import { AccountGate } from './components/Safety';
+import { AccountGate, WarningNotice } from './components/Safety';
 import { ConsentGate, LegalGate, LegalLinks } from './components/Legal';
 import { Brand, Card } from './components/ui';
 import { ChallengeWatcher } from './components/Challenges';
@@ -56,6 +56,9 @@ const Burn = lazy(() => import('./pages/Burn'));
 const Me = lazy(() => import('./pages/Me'));
 const Challenges = lazy(() => import('./pages/Challenges'));
 const Auth = lazy(() => import('./pages/Auth'));
+const ReportProblemPage = lazy(() => import('./pages/Support').then((m) => ({ default: m.ReportProblemPage })));
+const MisconductClaimPage = lazy(() => import('./pages/Support').then((m) => ({ default: m.MisconductClaimPage })));
+const MyRequestsPage = lazy(() => import('./pages/Support').then((m) => ({ default: m.MyRequestsPage })));
 const ScorePage = lazy(() => import('./pages/ScorePage'));
 const Coach = lazy(() => import('./pages/Coach'));
 const CoachSetup = lazy(() => import('./pages/CoachSetup'));
@@ -252,6 +255,9 @@ export function App() {
             <Route path="/safety/time-off" element={<TimeOffPage />} />
             <Route path="/safety/delete" element={<DeleteAccountPage />} />
             <Route path="/moderation" element={<ModerationPage />} />
+            <Route path="/help/report-problem" element={<ReportProblemPage />} />
+            <Route path="/help/misconduct" element={<MisconductClaimPage />} />
+            <Route path="/help/requests" element={<MyRequestsPage />} />
             <Route path="/messages" element={<MessagesPage />} />
             <Route path="/messages/chat" element={<MessagesPage />} />
             <Route path="/messages/new" element={<NewMessage />} />
@@ -269,6 +275,7 @@ export function App() {
       <ChallengeWatcher />
       <CallLayer />
       <AccountGate />
+      <WarningNotice />
       <LegalGate />
       <nav className="bottom-nav" aria-label="Main">
         <NavLink to="/" end><Icon name="home" /><span>Home</span></NavLink>

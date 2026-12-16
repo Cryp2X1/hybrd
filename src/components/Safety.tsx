@@ -3,7 +3,8 @@
 // and the screen shown after logging back in (time off, scheduled deletion, suspension).
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { askConfirm } from '../lib/confirm';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../lib/auth';
 import { Icon } from './Icon';
 import { Sheet } from './ui';
 import { useSafety } from '../lib/safetyStore';
@@ -12,7 +13,7 @@ import { friendlyDmError } from '../lib/messages';
 import { useToast } from '../lib/toast';
 import {
   APPEAL_STATUS, APPEAL_TEXT, canAppeal, CRISIS_LINES, DECISION_LABEL, fmtDate, fmtShortDate, guidelineById, MAX_MESSAGES_PER_REPORT, REPORT_LIMITS, REPORT_REASONS,
-  REPORT_STATUS, showChildSafetyHelp, showCrisisHelp, TARGET_LABEL, validateAppeal, daysUntil,
+  REPORT_STATUS, showChildSafetyHelp, showCrisisHelp, TARGET_LABEL, validateAppeal, daysUntil, pendingWarnings,
   type Decision, type ReportReason, type ReportStatus, type AppealStatus, type ReportTargetType,
 } from '../lib/safety';
 import { friendlySafetyError } from '../lib/safetyApi';
@@ -26,6 +27,8 @@ export interface ReportSheetProps {
   what?: string;
   /** @handle of the person being reported (never told who reported them) */
   handle?: string;
+  /** Their account id: lets the confirmation offer a misconduct claim about them. */
+  whoId?: string;
   preview?: string;
   /** Message reports: other recent messages the reporter can attach (the reported one is always included). */
   messages?: ReportMsg[];
@@ -70,6 +73,7 @@ export function SafetyReportSheet(p: ReportSheetProps) {
           <div className="sf-status-row"><StatusChip tone="info">{REPORT_STATUS.open.label}</StatusChip><span className="muted small">Follow it in Settings › Safety › My reports</span></div>
           {showCrisisHelp(done.reason) && <CrisisHelp />}
           {showChildSafetyHelp(done.reason) && <ChildSafetyHelp />}
+          {p.handle && p.whoId && <p className="muted small">Is this part of a bigger pattern? <Link className="link" to={`/help/misconduct?u=${encodeURIComponent(p.whoId)}&n=${encodeURIComponent(p.handle)}`} onClick={p.onClose} data-testid="report-done-claim">File a misconduct claim about @{p.handle}</Link>.</p>}
           <div className="sf-done-acts">
             <Link className="btn ghost" to="/settings/safety#reports" onClick={p.onClose} data-testid="report-done-status">See my reports</Link>
             <button className="btn y" onClick={p.onClose} data-testid="report-done-close">Done</button>
@@ -192,14 +196,23 @@ export function AppealSheet({ d, onClose }: { d: Decision; onClose: () => void }
 }
 
 // ---------- after logging back in ----------
+/** Pages a terminated account can still open from the banned screen: the rules, the legal pages and its own data. */
+export const TERMINATED_ALLOWED = ['/safety/guidelines', '/social/rules', '/legal', '/settings/data'];
+export const terminatedAllowed = (path: string) => TERMINATED_ALLOWED.some((p) => path === p || path.startsWith(p + '/'));
 export function AccountGate() {
   const { gateOpen, closeGate, effective, backend, refresh, mode } = useSafety();
   const toast = useToast();
   const nav = useNavigate();
+  const loc = useLocation();
+  const auth = useAuth();
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (gateOpen) document.body.classList.add('sf-gate-on'); return () => document.body.classList.remove('sf-gate-on'); }, [gateOpen]);
-  if (!gateOpen || !backend) return null;
+  const [appealing, setAppealing] = useState(false);
   const k = effective.kind;
+  const peek = k === 'terminated' && terminatedAllowed(loc.pathname);
+  const show = gateOpen && !!backend && !peek;
+  useEffect(() => { if (show) document.body.classList.add('sf-gate-on'); return () => document.body.classList.remove('sf-gate-on'); }, [show]);
+  if (peek && backend) return <div className="sf-term-peek" role="status" data-testid="terminated-peek"><Icon name="lock" size={16} /><span>Your HYBRD account is terminated.</span><button className="btn sm" onClick={() => nav('/')}>Back</button></div>;
+  if (!show || !backend) return null;
   const act = async (fn: () => Promise<void>, ok: string) => {
     setBusy(true);
     try { await fn(); await refresh(); closeGate('active'); toast(ok); } catch (e) { toast(friendlySafetyError(e)); } finally { setBusy(false); }
@@ -215,13 +228,40 @@ export function AccountGate() {
       <button className="btn y block" disabled={busy} onClick={() => act(() => backend.reopen(), 'Welcome back. Your account is open again.')} data-testid="gate-reopen">Reopen account</button>
       <button className="btn ghost block" onClick={() => closeGate()} data-testid="gate-keep">Keep it scheduled</button>
     </>;
+  } else if (k === 'terminated') {
+    const d = effective.decision!;
+    const g = guidelineById(d.guideline);
+    const can = canAppeal(d);
+    body = <>
+      <div className="sf-gate-ic bad sf-gate-ic-xl"><Icon name="lock" size={30} /></div>
+      <div className="sf-gate-kicker bad">Account terminated</div>
+      <h2 data-testid="terminated-title">Your HYBRD account has been terminated</h2>
+      <p>{d.note || `It broke our Community Guidelines: ${g.title}.`}</p>
+      <div className="sf-gate-rule"><span className="muted small">Guideline</span><b>{g.title}</b><span className="muted small">{g.short}</span></div>
+      <p className="muted small">Since {fmtDate(d.createdAt)}. You can’t post, comment, message, call or appear to other people. Your own data is kept and you can still download it.</p>
+      {d.appeal
+        ? <div className={`sf-appeal-st ${APPEAL_STATUS[d.appeal.status].tone}`}><b>Appeal: {APPEAL_STATUS[d.appeal.status].label}</b><span className="small">{APPEAL_STATUS[d.appeal.status].sub}</span></div>
+        : can.ok && <button className="btn y block" onClick={() => setAppealing(true)} data-testid="gate-appeal">Appeal this decision</button>}
+      <div className="sf-gate-links">
+        <button className="btn ghost sm" onClick={() => nav('/safety/guidelines')}>Community Guidelines</button>
+        <button className="btn ghost sm" onClick={() => nav('/settings/data')}>Download my data</button>
+        {mode === 'live'
+          ? <button className="btn ghost sm" onClick={() => auth.signOut().catch(() => undefined)} data-testid="gate-signout">Sign out</button>
+          : backend.resetDemo && <button className="btn ghost sm" onClick={() => act(() => backend.resetDemo!(), 'Demo reset')} data-testid="gate-demo-reset">End the demo</button>}
+      </div>
+    </>;
   } else if (k === 'suspended') {
     const d = effective.decision!;
+    const g = guidelineById(d.guideline);
+    const left = daysUntil(d.endsAt!);
     body = <>
-      <div className="sf-gate-ic bad"><Icon name="lock" size={28} /></div>
-      <h2>Your account is suspended</h2>
-      <p>{d.note || `It went against our guideline on ${guidelineById(d.guideline).title.toLowerCase()}.`}</p>
-      <p className="muted small">Suspended until <b>{fmtDate(d.endsAt!)}</b>. Your data is kept, and your workouts on this device still work.</p>
+      <div className="sf-gate-ic bad sf-gate-ic-xl"><Icon name="lock" size={30} /></div>
+      <div className="sf-gate-kicker bad">Account suspended</div>
+      <h2 data-testid="suspended-title">Your account is suspended</h2>
+      <p>{d.note || `It went against our guideline on ${g.title.toLowerCase()}.`}</p>
+      <div className="sf-gate-rule"><span className="muted small">Guideline</span><b>{g.title}</b><span className="muted small">{g.short}</span></div>
+      <div className="sf-gate-rule"><span className="muted small">Suspended until</span><b data-testid="suspended-until">{fmtDate(d.endsAt!)}</b><span className="muted small">{left} day{left === 1 ? '' : 's'} left</span></div>
+      <p className="muted small">Until then you can’t post, comment, message or call, and your profile is hidden. Your data is kept, and your workouts on this device still work.</p>
       <button className="btn y block" onClick={() => { closeGate(); nav('/settings/safety#status'); }} data-testid="gate-appeal">{d.appeal ? 'See appeal status' : 'Appeal'}</button>
       <button className="btn ghost block" onClick={() => closeGate()}>Close</button>
     </>;
@@ -235,8 +275,40 @@ export function AccountGate() {
     </>;
   }
   return (
-    <div className="sf-gate" role="dialog" aria-modal="true" aria-label="Account status" data-testid="account-gate">
+    <div className={`sf-gate ${k === 'terminated' || k === 'suspended' ? 'sf-gate-bad' : ''}`} role="dialog" aria-modal="true" aria-label="Account status" data-testid="account-gate">
       <div className="sf-gate-card">{body}{demoNote}</div>
+      {appealing && k === 'terminated' && <AppealSheet d={effective.decision!} onClose={() => setAppealing(false)} />}
+    </div>
+  );
+}
+
+// ---------- warnings: shown when the app opens, until "I understand" ----------
+export function WarningNotice() {
+  const { status, backend, refresh, gateOpen, effective, mode } = useSafety();
+  const toast = useToast();
+  const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [later, setLater] = useState<string | null>(null);
+  const w = pendingWarnings(status?.decisions || [])[0];
+  if (!w || !backend || gateOpen || effective.kind === 'terminated' || later === w.id) return null;
+  const g = guidelineById(w.guideline);
+  const ack = async () => {
+    setBusy(true);
+    try { await backend.ackWarning(w.id); await refresh(); } catch (e) { toast(friendlySafetyError(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="sf-gate sf-gate-warn" role="alertdialog" aria-modal="true" aria-labelledby="sf-warn-t" data-testid="warning-notice">
+      <div className="sf-gate-card">
+        <div className="sf-gate-ic warn sf-gate-ic-xl"><Icon name="alert" size={30} /></div>
+        <div className="sf-gate-kicker warn">Official warning</div>
+        <h2 id="sf-warn-t">You’ve received a warning</h2>
+        <p data-testid="warning-note">{w.note || 'Something you did went against our Community Guidelines.'}</p>
+        <div className="sf-gate-rule warn" data-testid="warning-guideline"><span className="muted small">Guideline</span><b>{g.title}</b><ul>{g.points.slice(0, 2).map((p) => <li key={p}>{p}</li>)}</ul></div>
+        <p className="muted small">Your account isn’t limited. If it happens again, your account can be suspended or terminated.</p>
+        <button className="btn y block" disabled={busy} onClick={ack} data-testid="warning-ack">I understand</button>
+        <button className="btn ghost block" onClick={() => { setLater(w.id); nav('/safety/guidelines'); }}>Read the Community Guidelines</button>
+        {mode !== 'live' && <p className="muted small sf-gate-demo">Preview on this device. With an account, this is what you see the next time you open HYBRD.</p>}
+      </div>
     </div>
   );
 }
@@ -246,6 +318,7 @@ export function SafetyBanner() {
   const { effective, msgRestricted } = useSafety();
   if (effective.kind === 'paused') return <div className="banner warn sf-banner" data-testid="paused-banner"><Icon name="moon" size={18} /><div><b>You’re taking time off.</b> Your profile is hidden{effective.until ? ` until ${fmtShortDate(effective.until)}` : ''}. <Link to="/settings/account#time-off">Resume</Link></div></div>;
   if (effective.kind === 'deletion_pending') return <div className="banner warn sf-banner" data-testid="deletion-banner"><Icon name="trash" size={18} /><div><b>Scheduled for deletion on {fmtShortDate(effective.purgeAt!)}</b> ({daysUntil(effective.purgeAt!)} days). <Link to="/settings/account#delete">Reopen</Link></div></div>;
+  if (effective.kind === 'terminated') return <div className="banner warn sf-banner" data-testid="terminated-banner"><Icon name="lock" size={18} /><div><b>Your account is terminated.</b> You can’t post, message or call.</div></div>;
   if (effective.kind === 'suspended') return <div className="banner warn sf-banner" data-testid="suspended-banner"><Icon name="lock" size={18} /><div><b>Your account is suspended until {fmtShortDate(effective.until!)}.</b> <Link to="/settings/safety#status">Details and appeal</Link></div></div>;
   if (msgRestricted) return <div className="banner warn sf-banner" data-testid="restricted-banner"><Icon name="lock" size={18} /><div><b>Messaging is restricted until {fmtShortDate(msgRestricted.endsAt!)}.</b> <Link to="/settings/safety#status">Details and appeal</Link></div></div>;
   return null;
@@ -256,6 +329,7 @@ export function useCanInteract(kind: 'post' | 'message' = 'post'): { ok: boolean
   if (effective.kind === 'paused') return { ok: false, why: 'Resume your account to do this.' };
   if (effective.kind === 'deletion_pending') return { ok: false, why: 'Reopen your account to do this.' };
   if (effective.kind === 'suspended') return { ok: false, why: 'Your account is suspended.' };
+  if (effective.kind === 'terminated') return { ok: false, why: 'Your account is terminated.' };
   if (kind === 'message' && msgRestricted) return { ok: false, why: 'Your messaging is restricted for now.' };
   return { ok: true };
 }

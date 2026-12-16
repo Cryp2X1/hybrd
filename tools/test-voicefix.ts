@@ -188,7 +188,7 @@ check('legacy / empty profiles default to female with no name', vs.voiceChoiceOf
 check('diag line: "Using: Daniel (en-GB, on this device) · 18 voices (13 English)"', vs.diagLine({ total: 18, english: 13, using: vs.describeVoice({ voice: MAC_CHROME[1], pitch: 1, fallback: 'none', label: 'Daniel (UK)', gender: 'male' }) }) === 'Using: Daniel (UK) (en-GB, on this device) · 18 voices (13 English)', vs.diagLine({ total: 18, english: 13, using: vs.describeVoice({ voice: MAC_CHROME[1], pitch: 1, fallback: 'none', label: 'Daniel (UK)', gender: 'male' }) }));
 check('diag: remote voices are labelled online; default voice described', /online/.test(vs.describeVoice({ voice: MAC_CHROME[16], pitch: 1, fallback: 'none', label: 'Google UK English Male', gender: 'male' })) && vs.describeVoice({ voice: null, pitch: 1, fallback: 'no-voices', label: 'x', gender: 'unknown' }) === 'browser default voice');
 check('UI shows the diagnostics line, last result and a reset link', /-diag'/.test(toggles) && /-result'/.test(toggles) && /-reset'/.test(toggles) && /diagLine\(/.test(toggles));
-check('build tag', /2026\.12\.10-voicefix/.test(src('src/lib/version.ts')));
+check('build tag (voicefix build or a later dated build)', /APP_BUILD = '2026\.12\.(10-voicefix|\d\d-[a-z]+)'/.test(src('src/lib/version.ts')));
 
 console.log('\n' + (n - failed) + '/' + n + ' passed');
 process.exit(failed ? 1 : 0);

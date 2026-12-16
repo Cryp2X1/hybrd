@@ -31,6 +31,7 @@ export class SupabaseSafety implements SafetyBackend {
   }
   async reopen() { await this.rpc('account_reopen'); }
   async appeal(decisionId: string, text: string) { await this.rpc('appeal_submit', { p_decision: decisionId, p_body: text }); }
+  async ackWarning(decisionId: string) { await this.rpc('account_ack_warning', { p_decision: decisionId }); }
   async modQueue(): Promise<ModQueue> { return mapQueue((await this.rpc('mod_queue')) || {}); }
   async modAct(a: ModActInput) {
     await this.rpc('mod_act', { p_store: a.store, p_report: a.reportId, p_action: a.action, p_guideline: a.guideline || null, p_note: a.note || null, p_days: a.days || null, p_internal: a.internal || null });

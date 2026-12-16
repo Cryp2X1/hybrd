@@ -91,10 +91,12 @@ export const guidelineById = (id: string): Guideline => GUIDELINES.find((g) => g
 export const guidelineForReason = (r: string): Guideline => guidelineById(reasonInfo(normalizeReason(r)).guideline);
 
 // ---------------------------------------------------------------- moderator decisions + appeals
-export type DecisionKind = 'remove_content' | 'restrict_messaging' | 'suspend';
-export type ModActionType = DecisionKind | 'dismiss' | 'review' | 'restore_content' | 'appeal_reviewing' | 'appeal_upheld' | 'appeal_reversed';
+export type DecisionKind = 'remove_content' | 'restrict_messaging' | 'suspend' | 'warn' | 'terminate';
+export type ModActionType = DecisionKind | 'dismiss' | 'review' | 'restore_content' | 'appeal_reviewing' | 'appeal_upheld' | 'appeal_reversed' | 'lift' | 'reinstate' | 'verify' | 'unverify' | 'staff_add' | 'staff_remove' | 'staff_role';
 export type ContentType = 'post' | 'story' | 'comment' | 'activity' | 'message';
-export const DECISION_LABEL: Record<DecisionKind, string> = { remove_content: 'Content removed', restrict_messaging: 'Messaging restricted', suspend: 'Account suspended' };
+export const DECISION_LABEL: Record<DecisionKind, string> = { remove_content: 'Content removed', restrict_messaging: 'Messaging restricted', suspend: 'Account suspended', warn: 'Warning', terminate: 'Account terminated' };
+/** Decisions a person can appeal (warnings carry no penalty, so they can't be appealed). */
+export const APPEALABLE: DecisionKind[] = ['remove_content', 'restrict_messaging', 'suspend', 'terminate'];
 export const SUSPEND_DAY_OPTIONS = [1, 3, 7, 30] as const;
 export const MAX_SUSPEND_DAYS = 365;
 export type AppealStatus = 'submitted' | 'under_review' | 'upheld' | 'reversed';
@@ -120,12 +122,17 @@ export interface Decision {
   /** Suspensions and messaging restrictions end here; content removals have no end. */
   endsAt?: number;
   reversedAt?: number;
+  /** Warnings: when the person tapped "I understand". */
+  acknowledgedAt?: number;
   appeal?: Appeal | null;
   sample?: boolean;
 }
 export const decisionActive = (d: Pick<Decision, 'kind' | 'endsAt' | 'reversedAt'>, now = Date.now()) =>
-  !d.reversedAt && (d.kind === 'remove_content' || (d.endsAt != null && d.endsAt > now));
-export function canAppeal(d: Pick<Decision, 'createdAt' | 'reversedAt' | 'appeal'>, now = Date.now()): { ok: true; daysLeft: number } | { ok: false; why: string } {
+  !d.reversedAt && (d.kind === 'remove_content' || d.kind === 'terminate' || d.kind === 'warn' || (d.endsAt != null && d.endsAt > now));
+/** Warnings the person hasn't acknowledged yet, oldest first (each is shown once, with the guideline it cites). */
+export const pendingWarnings = (decisions: Decision[]) => decisions.filter((d) => d.kind === 'warn' && !d.reversedAt && !d.acknowledgedAt).sort((a, b) => a.createdAt - b.createdAt);
+export function canAppeal(d: Pick<Decision, 'createdAt' | 'reversedAt' | 'appeal'> & { kind?: DecisionKind }, now = Date.now()): { ok: true; daysLeft: number } | { ok: false; why: string } {
+  if (d.kind === 'warn') return { ok: false, why: 'Warnings can’t be appealed. They don’t limit your account.' };
   if (d.reversedAt) return { ok: false, why: 'This decision was already reversed.' };
   if (d.appeal) return { ok: false, why: 'You’ve already appealed this decision. Each decision can be appealed once.' };
   const left = d.createdAt + APPEAL_WINDOW_DAYS * 86_400_000 - now;
@@ -168,10 +175,12 @@ export const deletionDateOf = (requestedAt: number) => requestedAt + DELETION_GR
 export const DELETE_REASONS = ['Taking a break from social apps', 'Privacy concerns', 'Too many notifications', 'I made another account', 'I don’t find it useful', 'Something else'] as const;
 
 export interface AccountState { pausedAt?: number | null; pauseUntil?: number | null; deletionRequestedAt?: number | null; purgeAt?: number | null; deletionReason?: string | null }
-export type StatusKind = 'active' | 'paused' | 'deletion_pending' | 'suspended';
+export type StatusKind = 'active' | 'paused' | 'deletion_pending' | 'suspended' | 'terminated';
 export interface EffectiveStatus { kind: StatusKind; until?: number | null; purgeAt?: number; decision?: Decision }
-/** What the account looks like right now. Deletion wins over a suspension, which wins over a pause. Expired pauses resume by themselves. */
+/** What the account looks like right now. A termination wins over everything; then deletion, a suspension and a pause. Expired pauses resume by themselves. */
 export function effectiveStatus(a: AccountState | null | undefined, decisions: Decision[] = [], now = Date.now()): EffectiveStatus {
+  const term = decisions.find((d) => d.kind === 'terminate' && !d.reversedAt);
+  if (term) return { kind: 'terminated', decision: term };
   if (a?.deletionRequestedAt) return { kind: 'deletion_pending', purgeAt: a.purgeAt || deletionDateOf(a.deletionRequestedAt) };
   const sus = decisions.filter((d) => d.kind === 'suspend' && decisionActive(d, now)).sort((x, y) => (y.endsAt || 0) - (x.endsAt || 0))[0];
   if (sus) return { kind: 'suspended', until: sus.endsAt, decision: sus };

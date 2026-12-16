@@ -9,6 +9,7 @@ end $$;
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, email text);
 alter table auth.users add column if not exists last_sign_in_at timestamptz;
+alter table auth.users add column if not exists created_at timestamptz not null default now();
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
 $$;

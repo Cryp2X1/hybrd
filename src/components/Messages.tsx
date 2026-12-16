@@ -17,6 +17,7 @@ import { clockTime, friendlyDmError, linkify, linkRisk, listTime, STATUS_LABEL, 
 import type { ConvView, MessageView } from '../lib/messagesApi';
 import { isCallEvent } from '../lib/calls';
 import { CallLogCard } from './Call';
+import { Verified } from './VerifiedBadge';
 
 // ---------- avatars ----------
 export function ConvAvatar({ c, size = 52 }: { c: ConvView; size?: number }) {
@@ -93,7 +94,7 @@ function BubbleImpl(p: BubbleProps) {
     <div className={`dm-row ${m.mine ? 'mine' : 'theirs'} ${p.first ? 'first' : ''} ${p.last ? 'last' : ''}`} id={`m-${m.id}`} data-testid="dm-msg">
       {!m.mine && p.group && <span className="dm-row-av">{p.last ? <SAvatar p={m.sender} size={28} /> : null}</span>}
       <div className="dm-col">
-        {!m.mine && p.group && p.first && <div className="dm-sender">{m.sender.displayName}{m.sender.sample && <SampleTag />}</div>}
+        {!m.mine && p.group && p.first && <div className="dm-sender">{m.sender.displayName}<Verified p={m.sender} />{m.sender.sample && <SampleTag />}</div>}
         {m.forwarded && !unsent && <div className="dm-fwd"><Icon name="forward" size={12} /> Forwarded</div>}
         {m.reply && !unsent && (
           <button className={`dm-quote ${m.mine ? 'mine' : ''}`} onClick={() => p.onReplyJump(m.reply!.id)} aria-label={`Reply to ${m.reply.senderName || 'message'}: ${m.reply.preview}`}>
@@ -303,7 +304,7 @@ export function DmReportSheet({ target, onClose, onBlocked }: { target: { type: 
   const what = target.type === 'message' ? 'message' : target.type === 'call' ? 'call' : target.groupTitle ? 'group chat' : 'conversation';
   return (
     <SafetyReportSheet
-      targetType={target.type} targetId={target.id} what={what} handle={target.who?.username} preview={target.preview} messages={target.messages}
+      targetType={target.type} targetId={target.id} what={what} handle={target.who?.username} whoId={target.who?.id} preview={target.preview} messages={target.messages}
       submit={async (r) => {
         if (!backend) throw new Error('Not connected');
         await backend.report({ targetType: target.type, targetId: target.id, conversationId: target.conversationId, reason: r.reason, details: r.details, messageIds: r.messageIds });

@@ -28,6 +28,7 @@ import {
 } from '../lib/messages';
 import type { ConvView, DraftMedia, EligibilityView, MessageView, SearchResult } from '../lib/messagesApi';
 import type { PublicProfile, ReactionType, WorkoutCard } from '../lib/social';
+import { Verified } from '../components/VerifiedBadge';
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)));
 const EMOJI = ['😀', '😂', '😍', '🔥', '💪', '👏', '🙌', '🏃', '🏋️', '🚴', '🏊', '😅', '🙏', '❤️', '👍', '🎉', '😮', '😢'];
@@ -126,7 +127,7 @@ function ConvRow({ c, active, meId, typing, onMenu }: { c: ConvView; active: boo
       <Link to={`/messages/chat?c=${encodeURIComponent(c.id)}`} className="dm-conv-main" data-testid="dm-conv" aria-label={`${c.title}${c.unread ? `, ${c.unread} unread` : ''}`}>
         <ConvAvatar c={c} />
         <span className="dm-conv-m">
-          <span className="dm-conv-top"><b className="dm-conv-n">{c.title}</b>{isSampleConv(c) && <SampleTag />}{c.kind === 'group' && c.others.some((o) => o.profile.sample) && <SampleTag />}
+          <span className="dm-conv-top"><b className="dm-conv-n">{c.title}{c.kind !== 'group' && <Verified p={c.others[0]?.profile} />}</b>{isSampleConv(c) && <SampleTag />}{c.kind === 'group' && c.others.some((o) => o.profile.sample) && <SampleTag />}
             {c.pinned && <Icon name="pin" size={13} className="dm-ic-dim" />}{c.muted && <Icon name="mute" size={13} className="dm-ic-dim" />}
             <span className="dm-conv-t">{timeLabel(c.lastMessageAt)}</span></span>
           <span className={`dm-conv-prev ${typing.length ? 'typing' : ''}`}>{prev || (c.request === 'outgoing' ? 'Request sent' : '')}</span>
@@ -517,7 +518,7 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
         <Link to={`/messages${incoming ? '?folder=requests' : ''}`} className="icon-btn dm-back" aria-label="Back to messages"><Icon name="back" /></Link>
         <button className="dm-chat-who" onClick={() => setInfo(true)} aria-label={`${title}. Chat details`} data-testid="dm-chat-title">
           {conv ? <ConvAvatar c={conv} size={38} /> : <SAvatar p={otherP} size={38} />}
-          <span className="dm-chat-tt"><b>{title}{otherP?.sample && <SampleTag />}{conv?.kind === 'group' && conv.others.some((o) => o.profile.sample) && <SampleTag />}</b><span className={`dm-chat-sub ${typingText ? 'typing' : ''}`}>{sub}</span></span>
+          <span className="dm-chat-tt"><b>{title}{conv?.kind !== 'group' && <Verified p={otherP} />}{otherP?.sample && <SampleTag />}{conv?.kind === 'group' && conv.others.some((o) => o.profile.sample) && <SampleTag />}</b><span className={`dm-chat-sub ${typingText ? 'typing' : ''}`}>{sub}</span></span>
         </button>
         {conv && <span className="dm-callbtns"><CallButtons c={conv} /></span>}
         {conv && <button className="icon-btn" aria-label="Chat details" onClick={() => setInfo(true)} data-testid="dm-info"><Icon name="info" size={20} /></button>}
@@ -528,7 +529,7 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
         {(incoming || outgoing || (!conv && target)) && otherP && (
           <div className="dm-intro" data-testid="dm-intro">
             <SAvatar p={otherP} size={72} />
-            <b className="dm-intro-n">{otherP.displayName}{otherP.sample && <SampleTag />}</b>
+            <b className="dm-intro-n">{otherP.displayName}<Verified p={otherP} />{otherP.sample && <SampleTag />}</b>
             <span className="muted small">@{otherP.username}{otherP.friendCount ? ` · ${otherP.friendCount} friends` : ''}</span>
             <span className="muted small">{friends.has(otherP.id) ? 'You’re friends on HYBRD' : 'You’re not friends on HYBRD'}</span>
             <Link className="btn sm" to={`/social/profile?u=${encodeURIComponent(otherP.username)}`}>View profile</Link>
@@ -677,7 +678,7 @@ function ChatInfo({ c, onClose, onReport, onBlock, onChanged }: { c: ConvView; o
         {other && (
           <div className="dm-info-h">
             <SAvatar p={other.profile} size={64} />
-            <b>{other.profile.displayName}{other.profile.sample && <SampleTag />}</b>
+            <b>{other.profile.displayName}<Verified p={other.profile} />{other.profile.sample && <SampleTag />}</b>
             <span className="muted small">@{other.profile.username}</span>
             <Link className="btn sm" to={`/social/profile?u=${encodeURIComponent(other.profile.username)}`} onClick={onClose}>View profile</Link>
           </div>
@@ -693,7 +694,7 @@ function ChatInfo({ c, onClose, onReport, onBlock, onChanged }: { c: ConvView; o
               {c.members.map((m) => (
                 <li key={m.userId}>
                   <SAvatar p={m.profile} size={40} />
-                  <span className="dm-mem-n"><b>{m.userId === me?.id ? 'You' : m.profile.displayName}{m.profile.sample && <SampleTag />}</b><span className="muted small">@{m.profile.username}{m.role === 'admin' ? ' · Admin' : ''}</span></span>
+                  <span className="dm-mem-n"><b>{m.userId === me?.id ? 'You' : m.profile.displayName}<Verified p={m.profile} />{m.profile.sample && <SampleTag />}</b><span className="muted small">@{m.profile.username}{m.role === 'admin' ? ' · Admin' : ''}</span></span>
                   {c.isAdmin && m.userId !== me?.id && <span className="row">
                     {m.role !== 'admin' && <button className="btn sm ghost" onClick={() => run(() => backend.setAdmin(c.id, m.userId), `${m.profile.displayName} is now an admin`)}>Make admin</button>}
                     <button className="btn sm ghost danger" onClick={async () => { if (await askConfirm({ title: `Remove ${m.profile.displayName}?`, body: 'They will be removed from this group.', confirmLabel: 'Remove', icon: 'minus' })) run(() => backend.removeMember(c.id, m.userId), 'Removed'); }} aria-label={`Remove ${m.profile.displayName}`}>Remove</button>
@@ -704,7 +705,7 @@ function ChatInfo({ c, onClose, onReport, onBlock, onChanged }: { c: ConvView; o
             {c.members.length < GROUP_MAX && (adding ? (
               <div className="dm-pick" data-testid="dm-add-people">
                 {!addable.length && <p className="muted small">All your friends are already here. You can add friends only.</p>}
-                {addable.map((f) => { const on = sel.includes(f.id); return <button key={f.id} className={`dm-pick-row ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setSel((s) => (on ? s.filter((x) => x !== f.id) : [...s, f.id]))}><SAvatar p={f} size={36} /><span className="dm-pick-n"><b>{f.displayName}</b>{f.sample && <SampleTag />}</span><span className={`dm-check ${on ? 'on' : ''}`}>{on && <Icon name="check" size={14} />}</span></button>; })}
+                {addable.map((f) => { const on = sel.includes(f.id); return <button key={f.id} className={`dm-pick-row ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setSel((s) => (on ? s.filter((x) => x !== f.id) : [...s, f.id]))}><SAvatar p={f} size={36} /><span className="dm-pick-n"><b>{f.displayName}<Verified p={f} /></b>{f.sample && <SampleTag />}</span><span className={`dm-check ${on ? 'on' : ''}`}>{on && <Icon name="check" size={14} />}</span></button>; })}
                 <div className="row" style={{ marginTop: 10 }}><button className="btn sm ghost" onClick={() => { setAdding(false); setSel([]); }}>Cancel</button><button className="btn sm y" disabled={!sel.length || c.members.length + sel.length > GROUP_MAX} onClick={() => run(async () => { await backend.addMembers(c.id, sel); setAdding(false); setSel([]); }, 'Added to the group')}>Add {sel.length || ''}</button></div>
                 <p className="muted small">New people don’t see messages sent before they joined.</p>
               </div>
@@ -718,6 +719,7 @@ function ChatInfo({ c, onClose, onReport, onBlock, onChanged }: { c: ConvView; o
             : <button className="danger" onClick={onBlock} data-testid="dm-info-block"><Icon name="ban" size={18} />Block @{other.profile.username}</button>)}
           {other && c.blocked !== 'byMe' && <button onClick={() => restrict.toggle(other.profile).then(onChanged)} data-testid="dm-info-restrict"><Icon name="eyeoff" size={18} />{c.restricted ? `Unrestrict @${other.profile.username}` : `Restrict @${other.profile.username}`}</button>}
           <button className="danger" onClick={onReport} data-testid="dm-info-report"><Icon name="flag" size={18} />Report {c.kind === 'group' ? 'group' : 'conversation'}</button>
+          {other && <Link to={`/help/misconduct?u=${encodeURIComponent(other.userId)}&n=${encodeURIComponent(other.profile.username)}`} data-testid="dm-info-claim"><Icon name="alert" size={18} />File a misconduct claim about @{other.profile.username}</Link>}
         </div>
         {backend.downloadsReady !== false && (
           <ul className="dm-info-notes" data-testid="dm-info-dl-notes">
@@ -765,7 +767,7 @@ function NewMessageInner() {
       <button key={p.id} className={`dm-pick-row ${on ? 'on' : ''}`} disabled={group && !friend} aria-pressed={group ? on : undefined}
         onClick={() => (group ? toggle(p) : nav(`/messages/chat?to=${encodeURIComponent(p.username)}`))} data-testid="dm-person">
         <SAvatar p={p} size={44} />
-        <span className="dm-pick-n"><b>{p.displayName}{p.sample && <SampleTag />}</b><span className="muted small">@{p.username}{!friend ? (group ? ' · only friends can be added to groups' : ' · message request') : ''}</span></span>
+        <span className="dm-pick-n"><b>{p.displayName}<Verified p={p} />{p.sample && <SampleTag />}</b><span className="muted small">@{p.username}{!friend ? (group ? ' · only friends can be added to groups' : ' · message request') : ''}</span></span>
         {group ? <span className={`dm-check ${on ? 'on' : ''}`}>{on && <Icon name="check" size={14} />}</span> : <Icon name="chevron" size={18} />}
       </button>
     );

@@ -17,6 +17,14 @@ const ts = (s?: string | null) => (s ? Date.parse(s) : 0);
 const ext = (b: Blob) => (b.type === 'image/png' ? 'png' : b.type === 'image/webp' ? 'webp' : 'jpg');
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)));
 
+// Verified checkmarks: one small list per session (few accounts are verified), refreshed every 10 minutes. Read separately so
+// every existing select keeps working even before the v1.8 SQL (is_verified) is installed; then the set is simply empty.
+let verifiedSet = new Set<string>();
+let verifiedAt = 0;
+let verifiedOff = false;
+let verifiedLoading: Promise<void> | null = null;
+export const isVerifiedId = (id: string) => verifiedSet.has(id);
+
 export class SupabaseSocial implements SocialBackend {
   readonly kind = 'live' as const;
   private signed = new Map<string, { url: string; exp: number }>();
@@ -29,8 +37,20 @@ export class SupabaseSocial implements SocialBackend {
     if (error) throw new Error(error.message);
     return data;
   }
+  private loadVerified(): Promise<void> {
+    if (verifiedOff || Date.now() - verifiedAt < 10 * 60_000) return Promise.resolve();
+    if (!verifiedLoading) {
+      verifiedLoading = (async () => {
+        const { data, error } = await this.sb.from('social_profiles').select('id').eq('is_verified', true).limit(2000);
+        if (error) { if (/is_verified|42703|column/i.test(error.message)) verifiedOff = true; return; }
+        verifiedSet = new Set(((data || []) as Row[]).map((r) => r.id as string)); verifiedAt = Date.now();
+      })().catch(() => undefined).finally(() => { verifiedLoading = null; });
+    }
+    return verifiedLoading;
+  }
   /** Short-lived signed URLs (the bucket is private; RLS decides who can sign). Cached ~50 min. */
   private async sign(paths: (string | null | undefined)[]): Promise<Map<string, string>> {
+    await this.loadVerified();
     const out = new Map<string, string>(); const need: string[] = []; const now = Date.now();
     for (const p of new Set(paths.filter(Boolean) as string[])) { const c = this.signed.get(p); if (c && c.exp > now) out.set(p, c.url); else need.push(p); }
     if (need.length) {
@@ -43,7 +63,7 @@ export class SupabaseSocial implements SocialBackend {
     return {
       id: r.id, username: r.username, displayName: r.display_name, avatarUrl: r.avatar_path ? urls.get(r.avatar_path) : undefined,
       publicBio: r.public_bio || undefined, privacy: r.privacy, showStats: !!r.show_stats, stats: r.show_stats ? r.stats || undefined : undefined,
-      isMinor: !!r.is_minor, friendCount: r.friend_count || 0, postCount: r.post_count || 0,
+      isMinor: !!r.is_minor, friendCount: r.friend_count || 0, postCount: r.post_count || 0, verified: verifiedSet.has(r.id) || undefined,
     };
   }
   private async profiles(rows: Row[]): Promise<PublicProfile[]> { const urls = await this.sign(rows.map((r) => r.avatar_path)); return rows.map((r) => this.profile(r, urls)); }

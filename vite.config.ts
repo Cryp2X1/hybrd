@@ -7,6 +7,8 @@ const base = process.env.VITE_BASE || '/hybrd/';
 
 export default defineConfig({
   base,
+  // Staff console demo (sample data + demo accounts) is compiled in only for preview builds: VITE_ADMIN_DEMO=1 npm run build.
+  define: { __ADMIN_DEMO__: JSON.stringify(process.env.VITE_ADMIN_DEMO === '1') },
   plugins: [
     react(),
     VitePWA({
