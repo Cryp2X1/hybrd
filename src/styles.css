@@ -96,9 +96,11 @@ p { margin: 0 0 10px; }
 .side-nav { display: none; }
 
 @media (min-width: 960px) {
-  .shell { display: grid; grid-template-columns: 248px 1fr; }
+  /* minmax(0, 1fr): let the content column shrink to the window instead of growing to its content's minimum width (right-edge cutoff on Home/Burn at laptop widths). */
+  .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); }
   .bottom-nav { display: none; }
-  .side-nav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; padding: 28px 18px; border-right: 1px solid var(--line); background: var(--bg2); }
+  /* Sidebar scrolls on its own when it is taller than the window (short Mac laptop viewports), so Log a workout and the footer stay reachable. */
+  .side-nav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; padding: 28px 18px; border-right: 1px solid var(--line); background: var(--bg2); }
   .side-nav .brand { margin: 0 8px 26px; font-size: 30px; align-items: center; }
   .side-nav .brand-tag { margin-top: .16em; }
   .side-nav a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; color: var(--mut); font-weight: 600; }
@@ -108,11 +110,16 @@ p { margin: 0 0 10px; }
   .side-nav .side-cta.active { background: var(--y); } .side-nav .side-cta.active svg { color: #0a0a0a; }
   .side-nav .side-cta { margin-top: 10px; background: var(--y); color: #0a0a0a !important; justify-content: center; font-family: var(--head); font-size: 18px; letter-spacing: .04em; text-transform: uppercase; font-weight: 400; }
   .side-nav .side-foot { margin-top: auto; font-size: 12px; color: var(--mut); padding: 0 8px; }
+  /* Legal links in the sidebar footer were styled like nav rows (flex, 11px padding), stacking into 3 tall rows. Keep them small inline links. */
+  .side-nav .side-legal a { display: inline; padding: 0; border-radius: 4px; font-weight: 500; }
+  .side-nav .side-legal a:hover { background: none; }
   .main { padding: 34px 40px 60px; max-width: 1180px; width: 100%; }
   .topbar { display: none; }
   .page.wide { max-width: none; }
-  .desk-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; align-items: start; }
-  .desk-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .desk-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .desk-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .desk-grid > *, .desk-grid3 > * { min-width: 0; }
+  .main { min-width: 0; }
 }
 
 /* ---------- page / cards ---------- */
@@ -2601,3 +2608,54 @@ body.in-call { overflow: hidden; }
 .vp-names { margin: 0; }
 .vp-now { margin: 0; }
 .vp-note { margin: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, .45); background: rgba(251, 191, 36, .10); }
+
+
+/* ---------- desktop sidebar on short windows (Mac laptop with browser chrome) ---------- */
+@media (min-width: 960px) and (max-height: 1040px) {
+  .side-nav { padding: 18px 18px 14px; gap: 2px; }
+  .side-nav .brand { margin-bottom: 14px; }
+  .side-nav a { padding-top: 8px; padding-bottom: 8px; }
+  .side-nav .side-set, .side-nav .side-me { margin-top: 4px; padding-top: 10px; }
+  .side-nav .side-cta { margin-top: 8px; }
+}
+@media (min-width: 960px) and (max-height: 800px) {
+  .side-nav { padding: 12px 18px 10px; gap: 1px; }
+  .side-nav .brand { margin-bottom: 8px; font-size: 27px; }
+  .side-nav a { padding-top: 6px; padding-bottom: 6px; }
+  .side-nav .side-set, .side-nav .side-me { margin-top: 3px; padding-top: 7px; }
+  .side-nav .side-cta { margin-top: 6px; padding-top: 7px; padding-bottom: 7px; }
+  .side-nav .side-foot { padding-top: 4px; }
+  .side-legal { margin-top: 6px; }
+}
+@media (min-width: 960px) and (max-height: 660px) {
+  .side-nav { padding: 8px 18px 6px; }
+  .side-nav .brand { margin-bottom: 4px; font-size: 25px; }
+  .side-nav a { padding-top: 3px; padding-bottom: 3px; }
+  .side-nav .side-set, .side-nav .side-me { padding-top: 4px; }
+  .side-nav .side-cta { margin-top: 4px; padding-top: 6px; padding-bottom: 6px; }
+  .side-nav .side-foot { padding-top: 2px; }
+  .side-nav .side-legal { margin-top: 4px; }
+}
+
+
+/* ---------- laptop widths: let cards inside the two-column desktop grids shrink and reflow instead of spilling ---------- */
+.pillars { grid-template-columns: minmax(0, 1fr); }
+.pillar { min-width: 0; }
+.pillar-detail { white-space: normal; overflow-wrap: anywhere; }
+.grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.burn-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.burn-parts > div { flex-wrap: wrap; }
+.burn-parts > div span { white-space: normal; }
+.steps-break { grid-template-columns: minmax(0, 1fr); }
+.steps-break > div { flex-wrap: wrap; }
+/* Stack the ring above the bars only when the card itself is too narrow for both side by side. */
+.card:has(> .hero-score) { container-type: inline-size; }
+@container (max-width: 520px) {
+  .hero-score { flex-wrap: wrap; }
+  .hero-score > .pillars { flex: 1 1 240px; }
+}
+@container (max-width: 480px) {
+  .burn-hero { flex-wrap: wrap; }
+  .burn-hero > .pillars { flex-basis: 100%; }
+  .burn-hero .score-ring { margin: 0 auto; }
+}
