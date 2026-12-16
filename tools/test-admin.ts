@@ -179,7 +179,7 @@ const DAY = 86_400_000;
   check('profile menu + chat details link to a misconduct claim', /claim-user/.test(src('src/pages/Social.tsx')) && /dm-info-claim/.test(src('src/pages/Messages.tsx')));
   check('schema.sql carries the v1.8 block', src('supabase/schema.sql').includes('STAFF ADMIN CONSOLE (v1.8'));
   check('migration: verified flag protected + staff-only RLS + owner bootstrap is service-only', /social_profiles_protect_verified/.test(sqlMig) && /admin_bootstrap_owner/.test(sqlMig) && /admin_bootstrap_owner\(text\), public\.social_profiles_protect_verified\(\) from public, anon, authenticated/.test(sqlMig) && /grant execute on function public\.admin_bootstrap_owner\(text\) to service_role/.test(sqlMig));
-  check('build label', /APP_BUILD = '2026\.12\.16-admin'/.test(src('src/lib/version.ts')));
+  check('build label (admin build or a later dated build)', /APP_BUILD = '2026\.12\.(16-admin|\d\d-[a-z]+)'/.test(src('src/lib/version.ts')));
   check('admin css uses tokens only (no raw hex colors)', !/#[0-9a-fA-F]{3,8}\b/.test(src('src/admin.css').replace(/\/\*[\s\S]*?\*\//g, '')));
 
   console.log(failed ? '\n' + failed + ' FAILED' : '\nALL ' + n + ' ADMIN CHECKS PASSED');

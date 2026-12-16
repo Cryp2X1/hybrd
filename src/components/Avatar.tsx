@@ -8,6 +8,8 @@ import { useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/toast';
 import { useMedia, decodeImage, renderAvatar, useGalleryUrl } from '../lib/gallery';
+import { useSocial } from '../lib/socialStore';
+import { Verified } from './VerifiedBadge';
 import { ACCEPT, checkFile, clampOffset, cropRect, initials, filterItems, fmtBytes, HEIC_ERROR, usage, isVideo, type GalleryItem } from '../lib/media';
 
 export function Avatar({ size = 40, className = '', ring }: { size?: number; className?: string; ring?: boolean }) {
@@ -91,6 +93,8 @@ export function ProfilePhotoCard() {
   const toast = useToast();
   const [menu, setMenu] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  // Verified checkmark comes from the signed-in person's public (social) profile, same source as /social/profile.
+  const { me: socialMe } = useSocial();
   const lib = useRef<HTMLInputElement>(null), cam = useRef<HTMLInputElement>(null);
   const pick = (f?: File) => { setMenu(false); if (f) setFile(f); };
   return (
@@ -101,7 +105,7 @@ export function ProfilePhotoCard() {
       </button>
       <div className="me-head-t">
         <div className="kicker">{user ? user.email || 'Signed in' : configured ? 'Not signed in' : 'Local mode'}</div>
-        <h2>{profile.name || 'Your profile'}</h2>
+        <h2>{profile.name || 'Your profile'}<Verified p={socialMe} size={22} /></h2>
         <button className="link" onClick={() => setMenu(true)}>{avatarUrl ? 'Change photo' : 'Add a profile photo'}</button>
       </div>
       <input ref={lib} type="file" accept={ACCEPT} hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} data-testid="avatar-input" />
