@@ -1333,3 +1333,23 @@ Fixes:
 - Layout changes to know about: at 1024 wide, Home stacks the score ring above the pillar bars. Burn's ring sits above its stats at 1024 and 1280 (side by side from about 1366/1440 up, as before). At 1024 some list subtitles (Me settings rows, Home Suggested next / Recent, Burn rows) end in "…" because the columns are narrower. The row titles stay readable.
 - Checks: tsc -b clean; all tools/test-*.ts pass except the 3 known failures (test-legal + test-safety theme tokens, test-share "/a opens without onboarding"). APP_BUILD unchanged (2026.12.16-pwfix). dist/ not rebuilt.
 - Backup before this change: /workspace/hybrd-work/sidebar/backup-before-fit/styles.css. Previews: /workspace/hybrd-previews/sidebar-fit-*.png.
+
+## Deploy: Build 2026.12.16-macfit (Mac layout fix: sidebar Log a workout on short windows + right edge of Home and Burn), live 16 Dec 2026, ~11:36 AM ET
+- Jose approved "Deploy live now" at 11:33 AM ET on 16 Dec 2026.
+- Pre-deploy check vs last deployed source (origin/source d2455cb): only src/styles.css and appended APP-BUILDER-NOTES.md differed (plus tools/usda, which is never shipped). Notes prefix identical (append only).
+- Build: APP_BUILD 2026.12.16-pwfix → 2026.12.16-macfit. tsc -b clean; production npm run build (no VITE_ADMIN_DEMO) clean; dist 314 files. Built CSS vs pwfix dist CSS differs only by the sidebar and minmax(0, ...) layout rules; built JS differs only by hashed file names, the build stamp and the source-bundle reference.
+- Packages: /workspace/hybrd-releases/hybrd-dist-macfit.zip (314 files), /workspace/hybrd-releases/hybrd-source-macfit.tar.gz (excludes node_modules, dist, screenshots, .env except .env.example, tools/usda; no dist inside).
+- .git backed up to /workspace/hybrd-deploy/git-backup-before-macfit. Mirrored with /workspace/profile-verified-work/mirror.py; .git present. The main mirror removed README.md; restored. .nojekyll kept.
+- Source d2455cb → e8943e8, main 8d96819 → c0123ef (fast-forward, no force, no PR).
+- Pages run 49848033367: success (16:35:41–16:36:09 UTC = 11:35–11:36 AM ET).
+- Live: version.json = {"version":"1.6.0","build":"2026.12.16-macfit","builtAt":"2026-12-16T16:34:17.733Z"}; 314/314 dist files byte-identical; /hybrd/, /hybrd/admin/, train, fuel, record, social, messages, burn, score, me, settings, legal, a: 200; /hybrd/admin/code/, /hybrd/code/, unknown route: 404 with SPA shell (expected); all 6 media/*.mp4 200 and Range 206; live assets/index-DO2mhtbU.css identical to dist and contains the sidebar scroll rule (100dvh, overflow hidden auto), 248px minmax(0, 1fr) shell, minmax(0, ...) desk-grid, max-height 1040/800/660px steps and container queries.
+- Jose: refresh / Cmd+Shift+R on the Mac.
+
+## Local feature: Help Center chat and staff Help tickets (16 Dec 2026, ~2:50 PM ET), not deployed
+- Jose (1:07 PM ET): add a Help Center chat users can find anywhere in the app, to talk with HYBRD Staff. Each chat gets a claim ticket number. Add a staff section that stores the ticket numbers so each case can be opened and handled individually.
+- User side: Help button in the phone top bar (question mark) and on desktop next to Messages, plus a Help link in the desktop sidebar footer beside Local mode. Panel "Chat with HYBRD Staff": start a new chat, pick a topic, write a message. Each new chat gets a ticket number HYB-000001, HYB-000002, ... Users see their tickets with status and staff replies. Internal staff notes are not shown to the user. The Help button shows a dot when staff replies.
+- Staff side: HYBRD Staff › Help tickets lists every ticket number, with filters (Active, Open, In progress, Resolved, Closed, All), assigned-to-me, and search by ticket number or word. Opening a ticket shows the conversation, reply, internal note, status (Open, In progress, Resolved, Closed), and assignment.
+- Database: supabase/migrations/20261216180000_help_center.sql. Ticket numbers come from public.help_ticket_seq. RLS: users see only their own tickets and non-internal messages; staff see all. NOT applied to live Supabase. Live check at ~2:50 PM ET: public.help_tickets does not exist (PGRST205).
+- Local preview runs in demo/local mode, so the panel shows "Local mode: chats are saved on this device only." The live site config.js is connected to Supabase project mlewgbvdwkvmajsigphz, so live help chats need the migration applied.
+- tsc -b clean. APP_BUILD unchanged (2026.12.16-macfit). Nothing pushed.
+- Previews: /workspace/hybrd-previews/help-*.png.

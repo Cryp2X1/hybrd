@@ -26,3 +26,4 @@ echo "== safety"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-safety.sql 2>&1 | 
 echo "== legal"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-legal.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
 echo "== staff admin console"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-admin.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
 echo "== owner code section"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-code.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
+echo "== help center"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-help.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'

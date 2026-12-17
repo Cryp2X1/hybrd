@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Page, Card, Disclaimer } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { isIOS, isStandalone, wakeLockSupported } from '../lib/cues';
+import { openHelp } from '../lib/helpCenter';
 
 export default function Help() {
   const loc = useLocation();
@@ -11,6 +12,7 @@ export default function Help() {
     <Page title="Help & tips" kicker="Install · GPS · Devices · iPhone limits · Privacy" back="/settings">
       <Card>
         <div className="card-head" id="support"><h3>Get support</h3></div>
+        <button type="button" className="srow plain" onClick={() => openHelp()} data-testid="help-chat-staff" style={{ width: '100%', textAlign: 'left' }}><span className="set-ic dim"><Icon name="chat" size={18} /></span><span className="set-t"><b>Chat with HYBRD Staff</b><span>Help Center: start a chat and get a ticket number, or check your tickets</span></span><Icon name="chevron" size={16} /></button>
         <Link className="srow plain" to="/help/report-problem" data-testid="help-report-problem"><span className="set-ic dim"><Icon name="alert" size={18} /></span><span className="set-t"><b>Report a problem</b><span>Bugs, crashes, GPS, sync, calls or an idea for HYBRD</span></span><Icon name="chevron" size={16} /></Link>
         <Link className="srow plain" to="/help/misconduct" data-testid="help-misconduct"><span className="set-ic dim"><Icon name="flag" size={18} /></span><span className="set-t"><b>File a misconduct claim</b><span>Someone harassed, threatened, scammed or impersonated you</span></span><Icon name="chevron" size={16} /></Link>
         <Link className="srow plain" to="/help/requests" data-testid="help-requests"><span className="set-ic dim"><Icon name="check" size={18} /></span><span className="set-t"><b>My requests</b><span>Status of claims and app issues you sent</span></span><Icon name="chevron" size={16} /></Link>

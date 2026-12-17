@@ -7,7 +7,9 @@ import {
   mapCaseDetail, mapCaseRow, mapDashboard, mapLog, mapStaff, mapUserDetail, mapUserRow,
   type AppealRow, type CaseDetail, type CaseFilter, type CaseRow, type CaseStatus, type CaseStore, type Dashboard, type EnforceInput, type LogEntry, type Me, type StaffMember,
   type StaffRole, type UserDetail, type UserFilter, type UserRow,
+  mapHelpCounts, mapHelpDetail, mapHelpRow, type HelpCounts, type HelpQuery, type HelpTicketDetail, type HelpTicketRow,
 } from './core';
+import type { HelpStatus } from '../lib/help';
 import type { GuidelineId } from '../lib/safety';
 import { mapDraft, mapLockFail, mapStatus, mapUnlock, type Draft, type DraftResult, type LockFail, type LockStatus, type UnlockResult } from './codeCore';
 
@@ -54,6 +56,14 @@ export interface AdminBackend {
   removeStaff(id: string): Promise<void>;
   appeals(): Promise<AppealRow[]>;
   decideAppeal(id: string, status: 'under_review' | 'upheld' | 'reversed', note?: string): Promise<void>;
+  /** Help Center chat tickets (owner + moderator). */
+  helpCounts(): Promise<HelpCounts>;
+  helpTickets(q: HelpQuery): Promise<HelpTicketRow[]>;
+  /** Opening a ticket marks the person's messages as read by staff. */
+  helpTicket(id: string): Promise<HelpTicketDetail>;
+  /** Reply the person sees as "HYBRD Staff", or an internal note only staff see. */
+  helpReply(id: string, body: string, internal?: boolean): Promise<void>;
+  helpUpdate(id: string, patch: { status?: HelpStatus; assignee?: string | null }): Promise<void>;
 }
 
 export const STAFF_SESSION_KEY = 'hybrd-staff-auth';
@@ -163,4 +173,9 @@ export class LiveAdmin implements AdminBackend {
       decision: { id: a.decision.id, kind: a.decision.kind, guideline: a.decision.guideline, note: a.decision.note || undefined, createdAt: Date.parse(a.decision.created_at), endsAt: a.decision.ends_at ? Date.parse(a.decision.ends_at) : undefined, contentPreview: a.decision.content_preview || undefined } }));
   }
   async decideAppeal(id: string, status: 'under_review' | 'upheld' | 'reversed', note?: string) { await this.rpc('mod_decide_appeal', { p_appeal: id, p_status: status, p_note: note || null }); }
+  async helpCounts() { return mapHelpCounts(await this.rpc<J>('admin_help_counts')); }
+  async helpTickets(q: HelpQuery) { return ((await this.rpc<J[]>('admin_help_tickets', { p_status: q.status, p_q: q.q?.trim() || null, p_assignee: q.assignee || null, p_limit: 300 })) || []).map(mapHelpRow); }
+  async helpTicket(id: string) { return mapHelpDetail(await this.rpc<J>('admin_help_ticket', { p_id: id })); }
+  async helpReply(id: string, body: string, internal = false) { await this.rpc('admin_help_reply', { p_id: id, p_body: body.trim(), p_internal: internal }); }
+  async helpUpdate(id: string, p: { status?: HelpStatus; assignee?: string | null }) { await this.rpc('admin_help_update', { p_id: id, p_status: p.status ?? null, p_assignee: p.assignee || null, p_unassign: p.assignee === null }); }
 }

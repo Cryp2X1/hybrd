@@ -20,6 +20,8 @@ const Users = lazy(() => import('./users').then((m) => ({ default: m.UsersPage }
 const UserView = lazy(() => import('./users').then((m) => ({ default: m.UserPage })));
 const Log = lazy(() => import('./users').then((m) => ({ default: m.LogPage })));
 const Staff = lazy(() => import('./users').then((m) => ({ default: m.StaffPage })));
+const HelpTickets = lazy(() => import('./help').then((m) => ({ default: m.HelpTicketsPage })));
+const HelpTicket = lazy(() => import('./help').then((m) => ({ default: m.HelpTicketPage })));
 const Code = lazy(() => import('./code').then((m) => ({ default: m.CodePage })));
 
 interface AdminCtx { backend: AdminBackend; me: Me; signOut(reason?: string): Promise<void>; bump(): void; version: number }
@@ -48,6 +50,7 @@ async function makeBackend(): Promise<AdminBackend> {
     load: () => { try { const v = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); return v?.v === 1 ? (v as AdminDemoState) : null; } catch { return null; } },
     save: (s) => { try { localStorage.setItem(DEMO_KEY, JSON.stringify(s)); } catch { /* full */ } },
     deviceCases: () => readDemoCases(browserKV),
+    helpKV: browserKV,
     codeLoad: () => { try { const v = JSON.parse(localStorage.getItem(CODE_DEMO_KEY) || 'null'); return v?.v === 1 ? v : null; } catch { return null; } },
     codeSave: (s) => { try { localStorage.setItem(CODE_DEMO_KEY, JSON.stringify(s)); } catch { /* full */ } },
     onDeviceDecision: async (d) => {
@@ -168,8 +171,9 @@ function Login({ backend, notice, onIn }: { backend: AdminBackend; notice: strin
   );
 }
 
-const NAV: { to: string; label: string; icon: string; end?: boolean; owner?: boolean; count?: 'misconduct' | 'app' | 'reports' | 'appeals' }[] = [
+const NAV: { to: string; label: string; icon: string; end?: boolean; owner?: boolean; count?: 'misconduct' | 'app' | 'reports' | 'appeals' | 'help' }[] = [
   { to: '/', label: 'Dashboard', icon: 'home', end: true },
+  { to: '/help', label: 'Help tickets', icon: 'chat', count: 'help' },
   { to: '/cases/misconduct', label: 'Misconduct', icon: 'alert', count: 'misconduct' },
   { to: '/cases/reports', label: 'Content reports', icon: 'flag', count: 'reports' },
   { to: '/cases/app-issues', label: 'App issues', icon: 'bolt', count: 'app' },
@@ -186,7 +190,9 @@ function Shell() {
   const nav = useNavigate();
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [q, setQ] = useState('');
-  useEffect(() => { backend.dashboard().then((d) => setCounts({ misconduct: d.misconductOpen, app: d.appIssuesOpen, reports: d.reportsOpen, appeals: d.appealsOpen })).catch(() => undefined); }, [backend, version, loc.pathname]);
+  useEffect(() => { backend.dashboard().then((d) => setCounts((c) => ({ ...c, misconduct: d.misconductOpen, app: d.appIssuesOpen, reports: d.reportsOpen, appeals: d.appealsOpen }))).catch(() => undefined); }, [backend, version, loc.pathname]);
+  // Help tickets badge: open + in progress. Hidden if the Help Center migration isn't on the server yet.
+  useEffect(() => { backend.helpCounts().then((h) => setCounts((c) => ({ ...c, help: h.open + h.inProgress }))).catch(() => undefined); }, [backend, version, loc.pathname]);
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   const items = NAV.filter((n) => !n.owner || can(me.role, 'staff'));
   const name = me.person?.name || me.email;
@@ -223,6 +229,8 @@ function Shell() {
               <Route path="/cases/:kind" element={<Cases />} />
               <Route path="/case/:store/:id" element={<CaseView />} />
               <Route path="/appeals" element={<Appeals />} />
+              <Route path="/help" element={<HelpTickets />} />
+              <Route path="/help/:id" element={<HelpTicket />} />
               <Route path="/users" element={<Users />} />
               <Route path="/users/:id" element={<UserView />} />
               <Route path="/log" element={<Log />} />

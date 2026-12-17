@@ -20,6 +20,7 @@ import { ConsentGate, LegalGate, LegalLinks } from './components/Legal';
 import { Brand, Card } from './components/ui';
 import { ChallengeWatcher } from './components/Challenges';
 import { BetaTag } from './components/BetaGate';
+import { HelpButton, HelpHost } from './components/HelpCenter';
 import { useTheme, hasStoredPref, readStoredPref, setStoredPref, parsePref } from './lib/theme';
 
 const Onboarding = lazy(() => import('./pages/Onboarding'));
@@ -186,11 +187,11 @@ export function App() {
         <NavLink to="/settings" className="side-set" data-testid="side-settings"><Icon name="gear" />Settings</NavLink>
         <NavLink to="/me" className="side-me" data-testid="side-me"><Avatar size={26} /><span className="side-me-n">{profile.name ? profile.name.split(' ')[0] : 'Me'}</span></NavLink>
         <NavLink to="/train/log" className="side-cta">Log a workout</NavLink>
-        <div className="side-foot"><ModeChip /><LegalLinks className="side-legal" /></div>
+        <div className="side-foot"><div className="side-foot-row"><ModeChip /><HelpButton variant="side" /></div><LegalLinks className="side-legal" /></div>
       </nav>
       <main className="main">
-        <div className="desk-bar"><MessagesLink className="desk-dm" size={20} testid="desk-messages"><span>Messages</span></MessagesLink></div>
-        <div className="topbar"><Brand /><div className="spacer" /><MessagesLink /><NavLink to="/coach" className="top-coach" aria-label="HYBRD Coach"><Icon name="coach" size={18} /><span className="top-coach-label">Coach</span></NavLink><ModeChip /><NavLink to="/settings" className="top-set" aria-label="Settings" data-testid="top-settings"><Icon name="gear" size={20} /></NavLink><NavLink to="/me" className="top-av" aria-label="Me"><Avatar size={32} /></NavLink></div>
+        <div className="desk-bar"><HelpButton variant="desk" /><MessagesLink className="desk-dm" size={20} testid="desk-messages"><span>Messages</span></MessagesLink></div>
+        <div className="topbar"><Brand /><div className="spacer" /><MessagesLink /><NavLink to="/coach" className="top-coach" aria-label="HYBRD Coach"><Icon name="coach" size={18} /><span className="top-coach-label">Coach</span></NavLink><ModeChip /><HelpButton variant="top" /><NavLink to="/settings" className="top-set" aria-label="Settings" data-testid="top-settings"><Icon name="gear" size={20} /></NavLink><NavLink to="/me" className="top-av" aria-label="Me"><Avatar size={32} /></NavLink></div>
         <Suspense fallback={<div className="muted" style={{ padding: 30 }}>Loading…</div>}>
           <Routes>
             <Route path="/" element={<Home />} />
@@ -274,6 +275,7 @@ export function App() {
       <DmBanner />
       <ChallengeWatcher />
       <CallLayer />
+      <HelpHost />
       <AccountGate />
       <WarningNotice />
       <LegalGate />

@@ -5,6 +5,7 @@ import { GUIDELINES, type GuidelineId } from '../lib/safety';
 import { categoryLabel } from '../lib/support';
 import { REPORT_REASONS } from '../lib/safety';
 import { codeErrorText } from './codeCore';
+import { ticketCode, type HelpStatus, type HelpTopic } from '../lib/help';
 
 export type StaffRole = 'owner' | 'moderator';
 export type Perm = 'cases' | 'notes' | 'appeals' | 'warn' | 'restrict_messaging' | 'suspend' | 'lift' | 'remove_content' | 'terminate' | 'reinstate' | 'verify' | 'staff' | 'emails' | 'code';
@@ -186,6 +187,10 @@ export const mapStaff = (s: J): StaffMember => ({ userId: s.user_id, role: s.rol
 export function friendlyAdminError(e: unknown): string {
   const m = (e as { message?: string })?.message || String(e);
   const code = codeErrorText(e); if (code) return code;
+  if (/help_/.test(m) && /does not exist|schema cache|Could not find the function/i.test(m)) return 'Help tickets aren’t installed on the server yet (run the Help Center migration, SETUP.md §19).';
+  if (/help_not_found/.test(m)) return 'That ticket wasn’t found. It may have been deleted with the account.';
+  if (/help_body/.test(m)) return 'Replies can be 1 to 2,000 characters.';
+  if (/help_invalid: assignee/.test(m)) return 'Only staff members can be assigned.';
   if (/not_staff/.test(m)) return 'This account isn’t on the HYBRD staff list. Ask an owner to add you.';
   if (/owner_only/.test(m)) return m.replace(/^owner_only: /, '').replace(/^./, (c) => c.toUpperCase()) + '.';
   if (/mod_self/.test(m)) return 'You can’t take action on your own account.';
@@ -205,3 +210,37 @@ export function friendlyAdminError(e: unknown): string {
   if (/fetch|network|offline/i.test(m)) return 'You’re offline. Try again when you’re connected.';
   return m.replace(/^[a-z_]+: /, '');
 }
+
+
+// ---------- help tickets (Help Center chat; admin_help_* RPCs in supabase/schema.sql, HELP CENTER CHAT) ----------
+export type HelpFilter = 'active' | HelpStatus | 'all';
+export const HELP_FILTERS: { v: HelpFilter; label: string }[] = [{ v: 'active', label: 'Active' }, { v: 'open', label: 'Open' }, { v: 'in_progress', label: 'In progress' }, { v: 'resolved', label: 'Resolved' }, { v: 'closed', label: 'Closed' }, { v: 'all', label: 'All' }];
+export const HELP_STAFF_STATUS: Record<HelpStatus, { label: string; tone: 'y' | 'info' | 'ok' | 'mut'; sub: string }> = {
+  open: { label: 'Open', tone: 'y', sub: 'Waiting for staff' }, in_progress: { label: 'In progress', tone: 'info', sub: 'Someone is working on it' },
+  resolved: { label: 'Resolved', tone: 'ok', sub: 'They can reply to reopen it' }, closed: { label: 'Closed', tone: 'mut', sub: 'They must start a new chat' },
+};
+export const helpStatusMatches = (f: HelpFilter, s: HelpStatus) => f === 'all' || (f === 'active' ? s === 'open' || s === 'in_progress' : s === f);
+export interface HelpTicketRow {
+  id: string; number: number; code: string; user: Person | null; topic: HelpTopic; subject: string; status: HelpStatus; priority: 0 | 1 | 2; assignee: Person | null;
+  createdAt: number; lastMessageAt: number; unread: boolean; lastFrom: 'user' | 'staff'; preview?: string; messages: number;
+}
+export interface HelpStaffMessage { id: string; fromStaff: boolean; internal: boolean; kind: 'message' | 'status'; body: string; author: Person | null; createdAt: number }
+export interface HelpTicketDetail extends Omit<HelpTicketRow, 'preview' | 'messages'> {
+  userStatus?: string; context: Record<string, unknown> | null; resolvedAt?: number; closedAt?: number; messages: HelpStaffMessage[];
+  otherTickets: { id: string; code: string; subject: string; status: HelpStatus; lastMessageAt: number }[];
+}
+export interface HelpCounts { open: number; inProgress: number; unread: number; mine: number }
+export interface HelpQuery { status: HelpFilter; q?: string; assignee?: 'me' | 'none' | null }
+export const HELP_REPLY_MAX = 2000;
+export const mapHelpRow = (t: J): HelpTicketRow => ({
+  id: t.id, number: Number(t.number), code: t.code || ticketCode(Number(t.number)), user: mapPerson(t.user), topic: t.topic, subject: t.subject, status: t.status, priority: (t.priority ?? 2) as 0 | 1 | 2,
+  assignee: mapPerson(t.assignee), createdAt: ts(t.created_at) || 0, lastMessageAt: ts(t.last_message_at) || 0, unread: !!t.unread, lastFrom: t.last_from === 'staff' ? 'staff' : 'user',
+  preview: t.preview || undefined, messages: Number(t.messages || 0),
+});
+export const mapHelpDetail = (t: J): HelpTicketDetail => {
+  const { preview: _p, messages: _m, ...row } = mapHelpRow({ ...t, messages: 0 });
+  return { ...row, userStatus: t.user_status || undefined, context: t.context || null, resolvedAt: ts(t.resolved_at), closedAt: ts(t.closed_at),
+    messages: ((t.messages || []) as J[]).map((m) => ({ id: m.id, fromStaff: !!m.from_staff, internal: !!m.internal, kind: m.kind === 'status' ? 'status' : 'message', body: m.body || '', author: mapPerson(m.author), createdAt: ts(m.created_at) || 0 })),
+    otherTickets: ((t.other_tickets || []) as J[]).map((o) => ({ id: o.id, code: o.code, subject: o.subject, status: o.status, lastMessageAt: ts(o.last_message_at) || 0 })) };
+};
+export const mapHelpCounts = (j: J | null | undefined): HelpCounts => ({ open: Number(j?.open || 0), inProgress: Number(j?.in_progress || 0), unread: Number(j?.unread || 0), mine: Number(j?.mine || 0) });

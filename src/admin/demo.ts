@@ -5,9 +5,11 @@ import { GUIDELINES, type GuidelineId } from '../lib/safety';
 import type { DemoCase as SupportDemoCase } from '../lib/support';
 import type { AdminBackend } from './api';
 import { DemoCode, type CodeDemoState } from './codeDemo';
+import { demoId, demoUnreadForStaff, HELP_STATUSES, nextDemoNumber, parseTicketNumber, readHelpDemo, ticketCode, writeHelpDemo, type DemoHelpMessage, type DemoHelpTicket, type HelpDemoState, type HelpStatus, type KV as HelpKV } from '../lib/help';
 import {
   can, canActOn, filterCases, liftable, userStatusFrom, validateEnforce, ENFORCE,
   type AppealRow, type CaseDetail, type CaseEvent, type CaseFilter, type CaseKind, type CaseRow, type CaseStatus, type CaseStore, type Dashboard, type Decision,
+  helpStatusMatches, HELP_REPLY_MAX, type HelpCounts, type HelpQuery, type HelpTicketDetail, type HelpTicketRow,
   type EnforceInput, type LogEntry, type Me, type Person, type StaffMember, type StaffRole, type UserDetail, type UserFilter, type UserRow, type UserStatus,
 } from './core';
 
@@ -32,6 +34,8 @@ export interface AdminDemoDeps {
   /** A decision on "You (this device)": mirrored into the app's safety demo so the warning / suspension screens can be tried. */
   onDeviceDecision?: (d: { kind: 'warn' | 'restrict_messaging' | 'suspend' | 'terminate'; guideline: GuidelineId; note: string; days?: number }) => Promise<void>;
   /** Code section demo (lock + drafts) storage on this device. */
+  /** Help Center chat store on this device (the app's Help Center demo writes the same key). */
+  helpKV?: HelpKV;
   codeLoad?: () => CodeDemoState | null; codeSave?: (s: CodeDemoState) => void; codeIterations?: number;
 }
 const err = (code: string, msg: string) => new Error(code + ': ' + msg);
@@ -108,7 +112,10 @@ export class DemoAdmin implements AdminBackend {
     }
     this.commit();
   }
-  reset() { const session = this.s.session; this.s = seedAdminDemo(this.now()); this.s.session = session; this.commit(); this.code.reset(); }
+  reset() {
+    const session = this.s.session; this.s = seedAdminDemo(this.now()); this.s.session = session; this.commit(); this.code.reset();
+    const h = readHelpDemo(this.hkv()); h.tickets = h.tickets.filter((t) => t.userId === DEMO_ME_ID); h.seeded = false; writeHelpDemo(this.hkv(), h); // keep this device's own chats
+  }
   private role(id: string | null | undefined): StaffRole | null { return this.s.staff.find((x) => x.userId === id)?.role || null; }
   private me(): { userId: string; role: StaffRole } {
     const id = this.s.session; const role = this.role(id);
@@ -132,6 +139,63 @@ export class DemoAdmin implements AdminBackend {
   private act(a: Omit<DAction, 'id' | 'createdAt' | 'moderatorId'>) { const x: DAction = { id: nid('ma', this.now()), moderatorId: this.s.session, createdAt: this.now(), ...a }; this.s.actions.unshift(x); return x; }
   private meOut(): Me { const m = this.me(); const u = this.s.users.find((x) => x.id === m.userId)!; return { userId: m.userId, role: m.role, email: u.email, person: this.person(m.userId) }; }
   private log1(a: DAction): LogEntry { return { id: a.id, action: a.action, guideline: a.guideline, note: a.note, internal: a.internal, endsAt: a.endsAt, reversedAt: a.reversedAt, reportStore: a.reportStore, reportId: a.reportId, createdAt: a.createdAt, moderator: this.person(a.moderatorId), target: this.person(a.targetId) }; }
+
+  // ---------- help tickets (Help Center chat). Shares one on-device store with the app's Help Center demo. ----------
+  private memKV: HelpKV = (() => { const m = new Map<string, string>(); return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => { m.set(k, v); } }; })();
+  private hkv(): HelpKV { return this.deps.helpKV || this.memKV; }
+  private helpState(): HelpDemoState { const s = readHelpDemo(this.hkv()); if (!s.seeded) { seedHelpDemo(s, this.now()); writeHelpDemo(this.hkv(), s); } return s; }
+  private helpRow(t: DemoHelpTicket): HelpTicketRow {
+    const vis = t.messages.filter((m) => !m.internal && m.kind === 'message');
+    return { id: t.id, number: t.number, code: ticketCode(t.number), user: this.person(t.userId), topic: t.topic, subject: t.subject, status: t.status, priority: t.priority, assignee: this.person(t.assigneeId),
+      createdAt: t.createdAt, lastMessageAt: t.lastMessageAt, unread: demoUnreadForStaff(t), lastFrom: (t.lastStaffMessageAt || 0) >= (t.lastUserMessageAt || 0) ? 'staff' : 'user',
+      preview: vis[vis.length - 1]?.body.slice(0, 140), messages: vis.length };
+  }
+  private findHelp(s: HelpDemoState, id: string) { const t = s.tickets.find((x) => x.id === id); if (!t) throw err('help_not_found', 'ticket not found'); return t; }
+  async helpCounts(): Promise<HelpCounts> {
+    const m = this.need('cases'); const all = this.helpState().tickets; const act = all.filter((t) => t.status === 'open' || t.status === 'in_progress');
+    return { open: all.filter((t) => t.status === 'open').length, inProgress: all.filter((t) => t.status === 'in_progress').length, unread: act.filter(demoUnreadForStaff).length, mine: act.filter((t) => t.assigneeId === m.userId).length };
+  }
+  async helpTickets(f: HelpQuery): Promise<HelpTicketRow[]> {
+    const m = this.need('cases'); const q = (f.q || '').trim().toLowerCase(); const num = parseTicketNumber(f.q);
+    return this.helpState().tickets
+      .filter((t) => helpStatusMatches(f.status, t.status))
+      .filter((t) => !f.assignee || (f.assignee === 'me' ? t.assigneeId === m.userId : !t.assigneeId))
+      .filter((t) => {
+        if (!q) return true; if (num !== null && t.number === num) return true;
+        const p = this.person(t.userId);
+        return (ticketCode(t.number) + ' ' + t.subject + ' ' + (p?.username || '') + ' ' + (p?.name || '')).toLowerCase().includes(q) || t.messages.some((x) => x.body.toLowerCase().includes(q));
+      })
+      .sort((a, b) => b.lastMessageAt - a.lastMessageAt).map((t) => this.helpRow(t));
+  }
+  async helpTicket(id: string): Promise<HelpTicketDetail> {
+    this.need('cases'); const s = this.helpState(); const t = this.findHelp(s, id);
+    t.staffReadAt = this.now(); writeHelpDemo(this.hkv(), s);
+    const { preview: _p, messages: _m, ...row } = this.helpRow(t);
+    return { ...row, unread: false, userStatus: this.s.users.some((u) => u.id === t.userId) ? this.ustatus(t.userId) : undefined, context: t.context || null, resolvedAt: t.resolvedAt, closedAt: t.closedAt,
+      messages: t.messages.map((x) => ({ id: x.id, fromStaff: x.fromStaff, internal: !!x.internal, kind: x.kind, body: x.body, author: this.person(x.authorId), createdAt: x.createdAt })),
+      otherTickets: s.tickets.filter((o) => o.userId === t.userId && o.id !== t.id).sort((a, b) => b.lastMessageAt - a.lastMessageAt).slice(0, 10).map((o) => ({ id: o.id, code: ticketCode(o.number), subject: o.subject, status: o.status, lastMessageAt: o.lastMessageAt })) };
+  }
+  async helpReply(id: string, body: string, internal = false) {
+    const m = this.need('cases'); const s = this.helpState(); const t = this.findHelp(s, id); const now = this.now(); const b = body.trim();
+    if (b.length < 1 || b.length > HELP_REPLY_MAX) throw err('help_body', 'write 1 to 2,000 characters');
+    t.messages.push({ id: demoId('hm', now), fromStaff: true, internal, kind: 'message', body: b, createdAt: now, authorId: m.userId });
+    t.staffReadAt = now; t.updatedAt = now;
+    if (!internal) { t.lastMessageAt = now; t.lastStaffMessageAt = now; if (t.status === 'open') t.status = 'in_progress'; if (!t.assigneeId) t.assigneeId = m.userId; }
+    writeHelpDemo(this.hkv(), s);
+  }
+  async helpUpdate(id: string, p: { status?: HelpStatus; assignee?: string | null }) {
+    const m = this.need('cases'); const s = this.helpState(); const t = this.findHelp(s, id); const now = this.now();
+    if (p.status && !HELP_STATUSES.includes(p.status)) throw err('help_invalid', 'status');
+    if (p.assignee && !this.role(p.assignee)) throw err('help_invalid', 'assignee must be staff');
+    if (p.status && p.status !== t.status) {
+      t.status = p.status; t.updatedAt = now;
+      t.resolvedAt = p.status === 'resolved' ? now : p.status === 'closed' ? t.resolvedAt : undefined; t.closedAt = p.status === 'closed' ? now : undefined;
+      t.messages.push({ id: demoId('hm', now), fromStaff: true, kind: 'status', body: p.status === 'resolved' ? 'Marked resolved' : p.status === 'closed' ? 'Ticket closed' : p.status === 'open' ? 'Reopened' : 'In progress', createdAt: now, authorId: m.userId });
+    }
+    if (p.assignee === null && t.assigneeId) { t.assigneeId = null; t.updatedAt = now; t.messages.push({ id: demoId('hm', now), fromStaff: true, internal: true, kind: 'status', body: 'Unassigned', createdAt: now, authorId: m.userId }); }
+    else if (p.assignee && p.assignee !== t.assigneeId) { t.assigneeId = p.assignee; t.updatedAt = now; t.messages.push({ id: demoId('hm', now), fromStaff: true, internal: true, kind: 'status', body: 'Assigned to ' + (this.person(p.assignee)?.name || 'staff'), createdAt: now, authorId: m.userId }); }
+    writeHelpDemo(this.hkv(), s);
+  }
 
   async restore() { if (!this.s.session) return null; return this.meOut(); }
   async signIn(email: string, password: string) {
@@ -297,3 +361,22 @@ export class DemoAdmin implements AdminBackend {
 /** Guideline options for the console pickers. */
 export const GUIDELINE_OPTIONS = GUIDELINES.map((g) => ({ v: g.id, label: g.title, sub: g.short }));
 export { ENFORCE };
+
+/** Sample help tickets for the staff console demo (clearly sample people). Numbers come from the device counter. */
+export function seedHelpDemo(s: HelpDemoState, now: number) {
+  const mk = (userId: string, topic: DemoHelpTicket['topic'], subject: string, status: DemoHelpTicket['status'], ago: number, msgs: [boolean, string, number, ('status' | 'message')?, boolean?][], x: Partial<DemoHelpTicket> = {}): DemoHelpTicket => {
+    const messages: DemoHelpMessage[] = msgs.map(([staff, body, a, kind, internal], i) => ({ id: 'hm-seed-' + subject.length + '-' + i, fromStaff: staff, internal: !!internal, kind: kind || 'message', body, createdAt: now - a, authorId: staff ? 'demo-mod' : userId }));
+    const vis = messages.filter((m) => !m.internal && m.kind === 'message');
+    const lu = Math.max(0, ...vis.filter((m) => !m.fromStaff).map((m) => m.createdAt)), ls = Math.max(0, ...vis.filter((m) => m.fromStaff).map((m) => m.createdAt));
+    return { id: 'ht-seed-' + nextDemoNumber(s), number: s.seq, userId, topic, subject, status, priority: topic === 'account' || topic === 'bug' ? 1 : 2, assigneeId: null, context: { build: '2026.12.16-macfit', platform: 'iOS', browser: 'Safari', installed: true, screen: '/record' },
+      createdAt: now - ago, updatedAt: now - Math.min(...msgs.map((m) => m[2])), lastMessageAt: Math.max(...vis.map((m) => m.createdAt)), lastUserMessageAt: lu || undefined, lastStaffMessageAt: ls || undefined,
+      userReadAt: ls || undefined, staffReadAt: ls || undefined, messages, ...x };
+  };
+  s.tickets.push(
+    mk('s-quiet', 'account', 'Can’t change the email on my account', 'resolved', 2 * DAY, [[false, 'I want to switch my sign-in email to my new address but I don’t see where.', 2 * DAY], [true, 'Hi! Go to Settings › Account › Email, enter the new address and tap the link we email you. Let us know if it doesn’t arrive.', 2 * DAY - 3 * H], [false, 'Found it, thank you!', 2 * DAY - 4 * H], [true, 'Marked resolved', 2 * DAY - 4 * H, 'status']], { assigneeId: 'demo-mod', resolvedAt: now - 2 * DAY + 4 * H }),
+    mk('demo-athlete', 'idea', 'Feature idea: rowing machine workouts', 'closed', 5 * DAY, [[false, 'Would love a rowing machine mode in Record with split per 500 m.', 5 * DAY], [true, 'Great idea, thanks! We added it to the list for a future update.', 5 * DAY - 6 * H], [true, 'Ticket closed', 5 * DAY - 6 * H, 'status']], { assigneeId: 'demo-owner', closedAt: now - 5 * DAY + 6 * H }),
+    mk('s-leo', 'workouts', 'How do I log a HYROX simulation?', 'in_progress', 6 * H, [[false, 'I did a full HYROX sim today (8 runs + 8 stations). What’s the best way to log it so the run splits and stations both show up?', 6 * H], [true, 'Checking with the team on the best setup for this. Internal: suggest Logger + manual splits for now.', 5 * H, 'message', true], [true, 'Good question! For now, record the runs with Record and add the stations in Train › Log a workout. We’re looking at a combined HYROX mode.', 5 * H], [false, 'Thanks. Is there a way to merge them into one activity afterwards?', 40 * 60_000]], { assigneeId: 'demo-mod', staffReadAt: now - 5 * H }),
+    mk('s-maya', 'gps', 'Route map missing after my trail run', 'open', 2 * H, [[false, 'Recorded a 14 km trail run this morning. Distance and time saved but the map shows no route.', 2 * H], [false, 'It was on iPhone, HYBRD added to Home Screen. I kept the screen on the whole time.', 2 * H - 4 * 60_000]]),
+  );
+  s.seeded = true;
+}
