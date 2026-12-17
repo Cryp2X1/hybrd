@@ -180,6 +180,32 @@ function useReauth() {
   return { u, pw, setPw, fields, ready: !!u.trim() && !!pw };
 }
 
+// ---------- Back / Forward inside Code ----------
+// Each Code view (the overview, or one open file) is one browser history entry tagged in history.state, so the Back and
+// Forward buttons, the browser buttons, the Mac back/forward swipe and the phone back swipe all do the same thing. The
+// URL never changes and entries are only added while a file is opened from inside Code, so Back from the overview
+// leaves Code exactly as it did before, and the Code lock (which lives in memory) is never touched by moving around.
+interface NavEntry { path: string | null; line?: number | null }
+interface CodeHist { sid: string; i: number; e: NavEntry }
+interface NavCtl { canBack: boolean; canForward: boolean; back: () => void; forward: () => void }
+const readHist = (): CodeHist | null => { const h = (history.state as { hybrdCode?: CodeHist } | null)?.hybrdCode; return h && typeof h.i === 'number' ? h : null; };
+const writeHist = (h: CodeHist, push: boolean) => {
+  const cur = history.state && typeof history.state === 'object' ? history.state : {};
+  const next = { ...cur, hybrdCode: h };
+  if (push) history.pushState(next, ''); else history.replaceState(next, '');
+};
+
+function NavButtons({ nav }: { nav: NavCtl }) {
+  return (
+    <div className="code-nav" role="group" aria-label="Back and forward">
+      <button type="button" className="btn ghost sm code-navb" onClick={nav.back} disabled={!nav.canBack} aria-label="Back" title="Back (Alt + ←)" data-testid="code-nav-back">
+        <Icon name="back" size={16} /><span className="code-navlbl">Back</span></button>
+      <button type="button" className="btn ghost sm code-navb fwd" onClick={nav.forward} disabled={!nav.canForward} aria-label="Forward" title="Forward (Alt + →)" data-testid="code-nav-forward">
+        <Icon name="back" size={16} /></button>
+    </div>
+  );
+}
+
 type Pane = 'list' | 'file';
 type Tab = 'files' | 'search' | 'drafts';
 interface Sel { path: string; line?: number | null; nonce: number }
@@ -197,6 +223,16 @@ function Workspace({ session, token, onLock }: { session: Unlocked; token: () =>
   const [settings, setSettings] = useState(false);
   const [revertD, setRevertDraft] = useState<Draft | null>(null);
   const contents = useRef(new Map<string, string>());
+  // Code history: our entries for this visit, the current position, and how far this visit has gone back from its start.
+  const sid = useRef(Math.random().toString(36).slice(2));
+  const entries = useRef(new Map<number, NavEntry>());
+  const pos = useRef(0);
+  const minPos = useRef(0);
+  const maxPos = useRef(0);
+  const dirtyRef = useRef(false);
+  const asking = useRef(false);
+  const [, bumpNav] = useState(0);
+  dirtyRef.current = dirty;
 
   const guard = useCallback(async <T,>(p: Promise<T>): Promise<T> => {
     try { return await p; } catch (e) { if (isLocked(e)) onLock('Code locked itself. Unlock it again.'); throw e; }
@@ -221,11 +257,79 @@ function Workspace({ session, token, onLock }: { session: Unlocked; token: () =>
   const open = useMemo(() => openDrafts(drafts || []), [drafts]);
   const files = useMemo(() => new Map((bundle?.files || []).map((f) => [f.p, f])), [bundle]);
   const assets = useMemo(() => new Map((bundle?.assets || []).map((a) => [a.p, a])), [bundle]);
-  const pick = async (path: string, line?: number | null) => {
-    if (dirty && sel?.path !== path && !(await askConfirm({ title: 'Discard your unsaved edits?', body: 'You changed ' + baseName(sel?.path || '') + ' but didn’t save a draft.', confirmLabel: 'Discard edits', tone: 'danger' }))) return;
-    if (sel?.path !== path) setDirty(false);
-    setSel({ path, line, nonce: Date.now() }); setPane('file');
+  const confirmLeaveEdits = () => askConfirm({ title: 'Discard your unsaved edits?', body: 'You changed ' + baseName(sel?.path || '') + ' but didn’t save a draft.', confirmLabel: 'Discard edits', tone: 'danger' });
+  const showEntry = (e: NavEntry) => {
+    if (e.path) { setSel({ path: e.path, line: e.line, nonce: Date.now() }); setPane('file'); }
+    else { setSel(null); setPane('list'); }
   };
+  // Tag the current browser entry as this visit's overview (position 0).
+  useEffect(() => {
+    entries.current = new Map([[0, { path: null }]]); pos.current = 0; minPos.current = 0; maxPos.current = 0;
+    const h = readHist();
+    if (!h || h.sid !== sid.current) writeHist({ sid: sid.current, i: 0, e: { path: null } }, false);
+    bumpNav((n) => n + 1);
+  }, []);
+  const pick = async (path: string, line?: number | null) => {
+    if (dirty && sel?.path !== path && !(await confirmLeaveEdits())) return;
+    if (sel?.path !== path) setDirty(false);
+    const cur = entries.current.get(pos.current);
+    setSel({ path, line, nonce: Date.now() }); setPane('file');
+    if (cur && cur.path === path && pane === 'file' && (line ?? null) === (cur.line ?? null)) return; // same view again
+    const i = pos.current + 1;
+    const e: NavEntry = { path, line: line ?? null };
+    for (const k of [...entries.current.keys()]) if (k >= i) entries.current.delete(k); // a new file clears Forward
+    entries.current.set(i, e); pos.current = i; maxPos.current = i;
+    writeHist({ sid: sid.current, i, e }, true);
+    bumpNav((n) => n + 1);
+  };
+  // Browser Back / Forward (buttons, gestures, swipes, Alt + arrows) lands here.
+  const popRef = useRef<() => void>(() => undefined);
+  popRef.current = () => {
+      const h = readHist();
+      if (!h || h.sid !== sid.current) return; // left this visit's Code entries: the route change handles it
+      if (h.i === pos.current) return;
+      const from = pos.current;
+      if (dirtyRef.current && !asking.current) {
+        // Put the view back first (keeps the Forward entries), then ask before discarding unsaved edits.
+        asking.current = true;
+        history.go(from - h.i);
+        const target = h;
+        const back1 = h.i < from;
+        setTimeout(async () => {
+          const ok = await confirmLeaveEdits();
+          asking.current = false;
+          if (ok) { dirtyRef.current = false; setDirty(false); history.go(target.i - from); }
+          else if (back1) toast('Stayed here so your unsaved edits aren’t lost. Save a draft or cancel the edit first.');
+        }, 60);
+        return;
+      }
+      pos.current = h.i; minPos.current = Math.min(minPos.current, h.i);
+      entries.current.set(h.i, h.e);
+      showEntry(h.e);
+      bumpNav((n) => n + 1);
+  };
+  // One listener for the life of the page, not tied to React's effect re-runs.
+  useEffect(() => {
+    const onPop = () => popRef.current();
+    window.addEventListener('popstate', onPop, true);
+    return () => window.removeEventListener('popstate', onPop, true);
+  }, []);
+  const canBack = pos.current > minPos.current;
+  const canForward = pos.current < maxPos.current;
+  const goBack = () => { if (pos.current > minPos.current) history.back(); };
+  const goForward = () => { if (pos.current < maxPos.current) history.forward(); };
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest('.cm-editor'))) return; // keep Option + arrow word jumps while typing
+      if (ev.key === 'ArrowLeft' && pos.current > minPos.current) { ev.preventDefault(); history.back(); }
+      else if (ev.key === 'ArrowRight' && pos.current < maxPos.current) { ev.preventDefault(); history.forward(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const nav: NavCtl = { canBack, canForward, back: goBack, forward: goForward };
 
   const openCount = open.size;
   return (
@@ -240,6 +344,7 @@ function Workspace({ session, token, onLock }: { session: Unlocked; token: () =>
       {!bundle ? <Loading err={bErr} onRetry={loadBundle} /> : (
         <div className={'code-ws pane-' + pane}>
           <aside className="code-side" aria-label="Files">
+            {canForward && <div className="code-listnav"><NavButtons nav={nav} /></div>}
             <div className="adm-seg code-tabs" role="tablist">
               {(['files', 'search', 'drafts'] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)} data-testid={'code-tab-' + t}>
                 {t === 'files' ? 'Files' : t === 'search' ? 'Search' : 'Drafts'}{t === 'drafts' && openCount ? <span className="code-tabn">{openCount}</span> : null}</button>)}
@@ -250,17 +355,17 @@ function Workspace({ session, token, onLock }: { session: Unlocked; token: () =>
               reload={loadDrafts} revert={(d) => setRevertDraft(d)} />}
           </aside>
           <section className="code-main">
-            {!sel ? <Welcome bundle={bundle} openCount={openCount} onPick={(p) => pick(p)} /> :
+            {!sel ? <Welcome bundle={bundle} openCount={openCount} onPick={(p) => pick(p)} nav={nav} /> :
               files.has(sel.path) ? <FileView key={sel.path} file={files.get(sel.path)!} sel={sel} build={bundle.build} draft={open.get(sel.path) || null} draftContent={draftContent}
-                onBack={() => setPane('list')} onDirty={setDirty}
+                nav={nav} onDirty={setDirty}
                 onSave={async (content, note, u, pw) => {
                   const f = files.get(sel.path)!;
                   const r = await guard(backend.code.save(tk(), u, pw, { path: f.p, content, baseSha: f.h, baseBuild: bundle.build, note }));
                   if (r.ok) { contents.current.set(r.draft.id, content); await loadDrafts(); }
                   return r;
                 }} onHistory={() => setTab('drafts')} history={(drafts || []).filter((d) => d.path === sel.path)} />
-              : assets.has(sel.path) ? <AssetView asset={assets.get(sel.path)!} onBack={() => setPane('list')} />
-              : <div className="adm-empty"><Icon name="file" size={28} /><h2>Not in this build</h2><p className="muted">{sel.path} isn’t part of Build {bundle.build}.</p></div>}
+              : assets.has(sel.path) ? <AssetView asset={assets.get(sel.path)!} nav={nav} />
+              : <div className="adm-empty"><Icon name="file" size={28} /><h2>Not in this build</h2><p className="muted">{sel.path} isn’t part of Build {bundle.build}.</p><NavButtons nav={nav} /></div>}
           </section>
         </div>
       )}
@@ -422,12 +527,13 @@ function DraftsTab({ drafts, files, current, onPick, draftContent, bundle, reloa
   );
 }
 
-function Welcome({ bundle, openCount, onPick }: { bundle: SourceBundle; openCount: number; onPick: (p: string) => void }) {
+function Welcome({ bundle, openCount, onPick, nav }: { bundle: SourceBundle; openCount: number; onPick: (p: string) => void; nav: NavCtl }) {
   const has = (p: string) => bundle.files.some((f) => f.p === p);
   const quick = ['src/App.tsx', 'src/admin/AdminApp.tsx', 'src/styles.css', 'src/lib/version.ts', 'supabase/schema.sql', 'package.json'].filter(has);
   const total = bundle.files.reduce((s, f) => s + f.s, 0);
   return (
     <div className="code-welcome" data-testid="code-welcome">
+      {nav.canForward && <div className="code-welcomenav"><NavButtons nav={nav} /></div>}
       <div className="code-stats">
         <div><b className="num">{bundle.files.length}</b><span>source files</span></div>
         <div><b className="num">{fmtBytes(total)}</b><span>of code</span></div>
@@ -466,8 +572,8 @@ function DiffView({ before, after, labels }: { before: string; after: string; la
   );
 }
 
-function FileView({ file, sel, build, draft, draftContent, onBack, onDirty, onSave, onHistory, history }: {
-  file: SrcFile; sel: Sel; build: string; draft: Draft | null; draftContent: (d: Draft) => Promise<string>; onBack: () => void; onDirty: (d: boolean) => void;
+function FileView({ file, sel, build, draft, draftContent, nav, onDirty, onSave, onHistory, history }: {
+  file: SrcFile; sel: Sel; build: string; draft: Draft | null; draftContent: (d: Draft) => Promise<string>; nav: NavCtl; onDirty: (d: boolean) => void;
   onSave: (content: string, note: string, u: string, pw: string) => Promise<{ ok: true; draft: Draft } | LockFail>; onHistory: () => void; history: Draft[];
 }) {
   const toast = useToast();
@@ -506,7 +612,7 @@ function FileView({ file, sel, build, draft, draftContent, onBack, onDirty, onSa
   return (
     <div className="code-file" data-testid="code-file">
       <div className="code-fh">
-        <button className="code-back" onClick={onBack} aria-label="Back to files"><Icon name="back" size={16} />Files</button>
+        <NavButtons nav={nav} />
         <div className="code-path" title={file.p}><span className="muted">{parts.slice(0, -1).join(' / ')}{parts.length > 1 ? ' / ' : ''}</span><b data-testid="code-filename">{name}</b></div>
         <div className="code-meta">
           {draft && <Chip tone="y">Draft</Chip>}
@@ -660,13 +766,13 @@ function LockSettings({ token, onClose, onLocked }: { token: () => string; onClo
   );
 }
 
-function AssetView({ asset, onBack }: { asset: SrcAsset; onBack: () => void }) {
+function AssetView({ asset, nav }: { asset: SrcAsset; nav: NavCtl }) {
   const pub = asset.p.startsWith('public/') ? import.meta.env.BASE_URL + asset.p.slice('public/'.length) : null;
   const parts = asset.p.split('/');
   return (
     <div className="code-file" data-testid="code-asset">
       <div className="code-fh">
-        <button className="code-back" onClick={onBack}><Icon name="back" size={16} />Files</button>
+        <NavButtons nav={nav} />
         <div className="code-path"><span className="muted">{parts.slice(0, -1).join(' / ')} / </span><b>{parts[parts.length - 1]}</b></div>
         <div className="code-meta"><Chip>{asset.k === 'large' ? 'Too large to show' : asset.k}</Chip><span className="muted small">{fmtBytes(asset.s)}</span></div>
         <div className="code-actions">{pub && <a className="btn ghost sm" href={pub} download><Icon name="download" size={15} />Download</a>}</div>

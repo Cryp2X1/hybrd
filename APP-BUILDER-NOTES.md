@@ -1377,3 +1377,24 @@ Fixes:
 - Messages (components/Messages.tsx): 1:1 chats now show the other person's avatar beside the last bubble of each run (groups already did). Own messages show no avatar, as in Messenger.
 - Fix: staff ticket page on phones was wider than the screen (grid column grew to content); .adm-split uses minmax(0,1fr) under 980 px.
 - Checks: tsc -b clean; tools/test-*.ts only the 3 known failures; local SQL harness incl. tools/sql/test-help-avatars.sql (11 checks) passed (/workspace/hybrd-work/avatars/sqltest.log). APP_BUILD unchanged. Backup: /workspace/hybrd-work/avatars/backup-before/. Previews: /workspace/hybrd-previews/avatars-*.png. Nothing deployed or pushed.
+
+## Deploy: Build 2026.12.16-avatars (profile pictures in Help chat, staff Help tickets and Messages), live 16 Dec 2026, ~11:02 PM ET
+- Jose approved "Apply database change and deploy live" (16 Dec 2026, evening ET).
+- Database: migration help_chat_avatars (supabase/migrations/20261217010000_help_chat_avatars.sql) applied to live Supabase mlewgbvdwkvmajsigphz, recorded as version 20261217035919 (03:59:19 UTC = 10:59 PM ET). Verified: admin_help_ticket returns user.avatar_path; storage policy social_media_select_staff_avatars exists; anon cannot execute admin_help_ticket or help_staff_can_view_avatar; authenticated can. Live now has 1 help ticket and 1 profile with a profile photo.
+- Advisors (security): one new WARN, authenticated can execute SECURITY DEFINER help_staff_can_view_avatar. Left as is: the storage policy runs as the signed-in user and must be able to call it; it only returns true/false and is false for non-staff. No other changes (200 → 201 findings).
+- Checks: tsc -b clean; tools/test-*.ts only the 3 known failures; production npm run build without VITE_ADMIN_DEMO (no demo staff accounts in dist). Packages: /workspace/hybrd-releases/hybrd-dist-avatars.zip, hybrd-source-avatars.tar.gz (exclusions verified).
+- Pushes: source 3bd1445 → be4d5af; main ed8346e → 4e18ff8 (fast-forward). .git backup: /workspace/hybrd-deploy/git-backup-before-avatars.
+- Pages run 49972353672: success (04:01:45–04:02:15 UTC = 11:01–11:02 PM ET).
+- Live: version.json build 2026.12.16-avatars; 318/318 dist files byte-identical; main routes 200; 6 media mp4 200 and Range 206; config.js points at mlewgbvdwkvmajsigphz.
+- Jose: refresh / Cmd+Shift+R, check Settings shows Build 2026.12.16-avatars.
+
+## Local, not deployed: Back / Forward in HYBRD Staff › Code (Dec 16, 2026, ~11:55 PM ET)
+- Jose [t56u]: add a back button at the top-left of the Code file viewer, and make it easy to go back and forward.
+- src/admin/code.tsx: Back (arrow + "Back") and Forward (arrow) pill buttons at the left of the file viewer header, next to the path (also on asset views and "Not in this build"). Icon-only on phones (<=640px). On the overview, the pair appears only after going Back (desktop: top of the overview panel; phone: top of the file list), with Back disabled and Forward enabled.
+- History: each Code view is a browser history entry tagged in history.state (hybrdCode {sid, i, e}); the URL never changes. The buttons call history.back()/forward(), so the browser buttons, the Mac trackpad swipe, the phone back swipe and Alt+Left / Alt+Right (ignored while typing in the editor or inputs) all behave the same. Opening a new file after going Back clears Forward. Back from the overview leaves Code as before. Stays inside /admin/code and never re-locks Code.
+- Fix during testing: a popstate listener added inside an effect that re-ran every render missed the event when going back from one file straight to another file (the router re-renders on popstate). The listener is now registered once for the life of the workspace (capture phase) and calls the latest handler through a ref.
+- Unsaved edits: Back/Forward (buttons or browser) while editing with unsaved changes first returns to the current entry, then shows the existing "Discard your unsaved edits?" dialog. Cancel keeps the edits; Discard moves.
+- The old phone-only "‹ Files" button is replaced by Back.
+- Checks: tsc -b clean; 32 tools/test-*.ts: only the 3 known failures (test-legal, test-safety theme tokens; test-share "/a opens without onboarding"). APP_BUILD unchanged (2026.12.16-avatars). Backup: /workspace/hybrd-work/codenav/backup-before/.
+- Previews (demo preview build, local mode): /workspace/hybrd-previews/codenav-overview-desktop-dark.png, codenav-file-desktop-dark.png, codenav-after-back-desktop-dark.png, codenav-file-desktop-light-1280.png, codenav-after-back-desktop-light-1280.png, codenav-file-phone-dark.png, codenav-after-back-phone-dark.png, codenav-file-phone-light.png, codenav-after-back-phone-light.png, codenav-unsaved-guard-desktop-dark.png.
+- Not deployed, nothing pushed, live Supabase untouched. Waiting for Jose's review.
