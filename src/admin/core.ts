@@ -137,9 +137,10 @@ export const ACTION_LABEL: Record<string, string> = {
   verify: 'Verified', unverify: 'Removed verification', staff_add: 'Added to staff', staff_remove: 'Removed from staff', staff_role: 'Changed staff role',
   remove_content: 'Removed content', restore_content: 'Restored content', dismiss: 'Dismissed report', review: 'Started review',
   appeal_reviewing: 'Reviewing appeal', appeal_upheld: 'Upheld on appeal', appeal_reversed: 'Reversed on appeal',
+  risk_clear: 'Marked as real person', risk_reopen: 'Re-opened bot review', risk_remove: 'Removed (Bot & scam watch)', risk_settings: 'Changed Bot & scam watch settings',
 };
 export const ACTION_TONE = (a: string): 'bad' | 'warn' | 'ok' | 'info' | 'mut' =>
-  a === 'terminate' || a === 'suspend' || a === 'remove_content' ? 'bad' : a === 'warn' || a === 'restrict_messaging' ? 'warn' : a === 'lift' || a === 'reinstate' || a === 'verify' || a === 'appeal_reversed' || a === 'restore_content' ? 'ok' : a.startsWith('staff') ? 'info' : 'mut';
+  a === 'terminate' || a === 'suspend' || a === 'remove_content' || a === 'risk_remove' ? 'bad' : a === 'warn' || a === 'restrict_messaging' ? 'warn' : a === 'lift' || a === 'reinstate' || a === 'verify' || a === 'appeal_reversed' || a === 'restore_content' || a === 'risk_clear' ? 'ok' : a.startsWith('staff') ? 'info' : 'mut';
 
 export interface Dashboard { misconductOpen: number; appIssuesOpen: number; reportsOpen: number; appealsOpen: number; urgentOpen: number; unassignedOpen: number; suspendedUsers: number; terminatedUsers: number; verifiedUsers: number; warnings30d: number; totalUsers: number; staff: number; recent: LogEntry[] }
 export interface StaffMember { userId: string; role: StaffRole; createdAt: number; person: Person | null; email?: string | null; addedBy?: Person | null }
@@ -191,6 +192,9 @@ export function friendlyAdminError(e: unknown): string {
   if (/help_not_found/.test(m)) return 'That ticket wasn’t found. It may have been deleted with the account.';
   if (/help_body/.test(m)) return 'Replies can be 1 to 2,000 characters.';
   if (/help_invalid: assignee/.test(m)) return 'Only staff members can be assigned.';
+  if (/admin_risk_|botguard/.test(m) && /does not exist|schema cache|Could not find the function/i.test(m)) return 'Bot & scam watch isn’t installed on the server yet (run the v2.1 migration, SETUP.md §20). Nothing was changed.';
+  if (/staff_target: staff accounts/.test(m)) return 'Staff accounts aren’t part of Bot & scam watch.';
+  if (/admin_invalid: those settings/.test(m)) return 'Those settings are out of range.';
   if (/not_staff/.test(m)) return 'This account isn’t on the HYBRD staff list. Ask an owner to add you.';
   if (/owner_only/.test(m)) return m.replace(/^owner_only: /, '').replace(/^./, (c) => c.toUpperCase()) + '.';
   if (/mod_self/.test(m)) return 'You can’t take action on your own account.';

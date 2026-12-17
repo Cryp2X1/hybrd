@@ -11,6 +11,10 @@ import {
 } from './core';
 import type { HelpStatus } from '../lib/help';
 import type { GuidelineId } from '../lib/safety';
+import {
+  mapRiskAct, mapRiskCase, mapRiskCounts, mapRiskQueue, mapRiskSettings, riskSettingsToServer,
+  type RiskActInput, type RiskActResult, type RiskCase, type RiskCounts, type RiskFilter, type RiskQueue, type RiskSettings,
+} from './riskCore';
 import { mapDraft, mapLockFail, mapStatus, mapUnlock, type Draft, type DraftResult, type LockFail, type LockStatus, type UnlockResult } from './codeCore';
 
 /** Owner-only Code section: the lock (its own username + password) and draft edits. The database checks every call. */
@@ -64,6 +68,14 @@ export interface AdminBackend {
   /** Reply the person sees as "HYBRD Staff", or an internal note only staff see. */
   helpReply(id: string, body: string, internal?: boolean): Promise<void>;
   helpUpdate(id: string, patch: { status?: HelpStatus; assignee?: string | null }): Promise<void>;
+  /** Bot & scam watch (owner + moderator; remove and settings changes are owner-only). Signals for people to review. */
+  riskCounts(): Promise<RiskCounts>;
+  /** Re-scores recent activity first unless refresh is false. */
+  riskQueue(f: { status: RiskFilter; q?: string; refresh?: boolean }): Promise<RiskQueue>;
+  riskCase(userId: string): Promise<RiskCase>;
+  riskAct(i: RiskActInput): Promise<RiskActResult>;
+  riskSettings(): Promise<RiskSettings>;
+  setRiskSettings(s: RiskSettings): Promise<RiskSettings>;
 }
 
 export const STAFF_SESSION_KEY = 'hybrd-staff-auth';
@@ -191,4 +203,13 @@ export class LiveAdmin implements AdminBackend {
   }
   async helpReply(id: string, body: string, internal = false) { await this.rpc('admin_help_reply', { p_id: id, p_body: body.trim(), p_internal: internal }); }
   async helpUpdate(id: string, p: { status?: HelpStatus; assignee?: string | null }) { await this.rpc('admin_help_update', { p_id: id, p_status: p.status ?? null, p_assignee: p.assignee || null, p_unassign: p.assignee === null }); }
+  async riskCounts() { return mapRiskCounts(await this.rpc<J>('admin_risk_counts')); }
+  async riskQueue(f: { status: RiskFilter; q?: string; refresh?: boolean }) { return mapRiskQueue(await this.rpc<J>('admin_risk_queue', { p_status: f.status, p_q: f.q || null, p_refresh: f.refresh !== false })); }
+  async riskCase(userId: string) { return mapRiskCase(await this.rpc<J>('admin_risk_case', { p_user: userId })); }
+  async riskAct(i: RiskActInput) {
+    return mapRiskAct(await this.rpc<J>('admin_risk_act', { p_user: i.userId, p_action: i.action, p_note: i.note?.trim() || null, p_internal: i.internal?.trim() || null,
+      p_days: i.days ?? null, p_guideline: i.guideline || null, p_block_email: i.blockEmail !== false }));
+  }
+  async riskSettings() { return mapRiskSettings(await this.rpc<J>('admin_risk_settings')); }
+  async setRiskSettings(s: RiskSettings) { return mapRiskSettings(await this.rpc<J>('admin_risk_set_settings', { p: riskSettingsToServer(s) })); }
 }

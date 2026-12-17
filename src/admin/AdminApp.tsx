@@ -23,6 +23,8 @@ const Staff = lazy(() => import('./users').then((m) => ({ default: m.StaffPage }
 const HelpTickets = lazy(() => import('./help').then((m) => ({ default: m.HelpTicketsPage })));
 const HelpTicket = lazy(() => import('./help').then((m) => ({ default: m.HelpTicketPage })));
 const Code = lazy(() => import('./code').then((m) => ({ default: m.CodePage })));
+const BotWatch = lazy(() => import('./botwatch').then((m) => ({ default: m.BotWatchPage })));
+const BotCase = lazy(() => import('./botwatch').then((m) => ({ default: m.BotCasePage })));
 
 interface AdminCtx { backend: AdminBackend; me: Me; signOut(reason?: string): Promise<void>; bump(): void; version: number }
 const Ctx = createContext<AdminCtx>(null as unknown as AdminCtx);
@@ -171,13 +173,14 @@ function Login({ backend, notice, onIn }: { backend: AdminBackend; notice: strin
   );
 }
 
-const NAV: { to: string; label: string; icon: string; end?: boolean; owner?: boolean; count?: 'misconduct' | 'app' | 'reports' | 'appeals' | 'help' }[] = [
+const NAV: { to: string; label: string; icon: string; end?: boolean; owner?: boolean; count?: 'misconduct' | 'app' | 'reports' | 'appeals' | 'help' | 'bots' }[] = [
   { to: '/', label: 'Dashboard', icon: 'home', end: true },
   { to: '/help', label: 'Help tickets', icon: 'chat', count: 'help' },
   { to: '/cases/misconduct', label: 'Misconduct', icon: 'alert', count: 'misconduct' },
   { to: '/cases/reports', label: 'Content reports', icon: 'flag', count: 'reports' },
   { to: '/cases/app-issues', label: 'App issues', icon: 'bolt', count: 'app' },
   { to: '/appeals', label: 'Appeals', icon: 'refresh', count: 'appeals' },
+  { to: '/bots', label: 'Bot & scam watch', icon: 'target', count: 'bots' },
   { to: '/users', label: 'Users', icon: 'users' },
   { to: '/log', label: 'Moderation log', icon: 'file' },
   { to: '/staff', label: 'Staff', icon: 'shield', owner: true },
@@ -193,6 +196,8 @@ function Shell() {
   useEffect(() => { backend.dashboard().then((d) => setCounts((c) => ({ ...c, misconduct: d.misconductOpen, app: d.appIssuesOpen, reports: d.reportsOpen, appeals: d.appealsOpen }))).catch(() => undefined); }, [backend, version, loc.pathname]);
   // Help tickets badge: open + in progress. Hidden if the Help Center migration isn't on the server yet.
   useEffect(() => { backend.helpCounts().then((h) => setCounts((c) => ({ ...c, help: h.open + h.inProgress }))).catch(() => undefined); }, [backend, version, loc.pathname]);
+  // Bot & scam watch badge: open reviews. Hidden if the v2.1 migration isn't on the server yet.
+  useEffect(() => { backend.riskCounts().then((r) => setCounts((c) => ({ ...c, bots: r.open }))).catch(() => undefined); }, [backend, version, loc.pathname]);
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   const items = NAV.filter((n) => !n.owner || can(me.role, 'staff'));
   const name = me.person?.name || me.email;
@@ -231,6 +236,8 @@ function Shell() {
               <Route path="/appeals" element={<Appeals />} />
               <Route path="/help" element={<HelpTickets />} />
               <Route path="/help/:id" element={<HelpTicket />} />
+              <Route path="/bots" element={<BotWatch />} />
+              <Route path="/bots/:id" element={<BotCase />} />
               <Route path="/users" element={<Users />} />
               <Route path="/users/:id" element={<UserView />} />
               <Route path="/log" element={<Log />} />

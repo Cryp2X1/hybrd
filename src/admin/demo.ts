@@ -7,6 +7,8 @@ import type { AdminBackend } from './api';
 import { DemoCode, type CodeDemoState } from './codeDemo';
 import { demoId, demoUnreadForStaff, HELP_STATUSES, nextDemoNumber, parseTicketNumber, readHelpDemo, ticketCode, writeHelpDemo, type DemoHelpMessage, type DemoHelpTicket, type HelpDemoState, type HelpStatus, type KV as HelpKV } from '../lib/help';
 import { artUrl } from '../lib/socialArt';
+import { levelOf, RISK_ACTIONS, sumPoints, textFlags, validateRiskAct, validateRiskSettings, type RiskActInput, type RiskActResult, type RiskCase, type RiskCounts, type RiskFacts, type RiskFilter, type RiskQueue, type RiskRow, type RiskSettings } from './riskCore';
+import { RISK_DEMO_USERS, seedRiskDemo, type RiskDemoFlag, type RiskDemoState } from './riskDemo';
 import {
   can, canActOn, filterCases, liftable, userStatusFrom, validateEnforce, ENFORCE,
   type AppealRow, type CaseDetail, type CaseEvent, type CaseFilter, type CaseKind, type CaseRow, type CaseStatus, type CaseStore, type Dashboard, type Decision,
@@ -27,7 +29,7 @@ interface DCase { store: CaseStore; id: string; kind: CaseKind; category: string
 interface DEvent { id: string; store: CaseStore; caseId: string; actorId: string | null; kind: CaseEvent['kind']; body?: string | null; data?: Record<string, unknown> | null; createdAt: number }
 interface DAction { id: string; moderatorId: string | null; targetId: string | null; action: string; guideline?: string | null; note?: string | null; internal?: string | null; endsAt?: number; reversedAt?: number; acknowledgedAt?: number; decisionId?: string | null; reportStore?: string | null; reportId?: string | null; contentType?: string | null; contentPreview?: string | null; createdAt: number }
 interface DAppeal { id: string; decisionId: string; userId: string; body: string; status: string; createdAt: number }
-export interface AdminDemoState { v: 1; users: DUser[]; staff: { userId: string; role: StaffRole; createdAt: number; addedBy?: string | null }[]; cases: DCase[]; events: DEvent[]; actions: DAction[]; appeals: DAppeal[]; session: string | null; imported: string[] }
+export interface AdminDemoState { v: 1; users: DUser[]; staff: { userId: string; role: StaffRole; createdAt: number; addedBy?: string | null }[]; cases: DCase[]; events: DEvent[]; actions: DAction[]; appeals: DAppeal[]; session: string | null; imported: string[]; risk?: RiskDemoState }
 export interface AdminDemoDeps {
   load(): AdminDemoState | null; save(s: AdminDemoState): void; now?: () => number;
   /** Cases filed with Help › Report a problem / Misconduct claim on this device (demo). */
@@ -201,6 +203,112 @@ export class DemoAdmin implements AdminBackend {
     writeHelpDemo(this.hkv(), s);
   }
 
+  // ---------- Bot & scam watch (demo) ----------
+  private risk(): RiskDemoState {
+    if (this.s.risk?.v === 1) return this.s.risk;
+    const now = this.now();
+    for (const u of RISK_DEMO_USERS) if (!this.s.users.some((x) => x.id === u.id)) this.s.users.push({ id: u.id, username: u.username, displayName: u.displayName, email: u.email, verified: false, createdAt: now - u.ago, bio: u.bio, friends: u.friends, posts: u.posts });
+    if (!this.s.actions.some((a) => a.id === 'ma-demo-giftcard')) {
+      this.s.actions.push({ id: 'ma-demo-giftcard', moderatorId: 'demo-owner', targetId: 'b-giftcard', action: 'terminate', guideline: 'spam', note: 'Your account was removed for sending gift-card scam messages to members.', internal: 'Same gift-card message to 12 strangers, 4 reports', createdAt: now - 4 * DAY });
+      this.s.actions.push({ id: 'ma-demo-giftcard-rm', moderatorId: 'demo-owner', targetId: 'b-giftcard', action: 'risk_remove', decisionId: 'ma-demo-giftcard', internal: 'Bot & scam watch clean-up: 3 pending friend requests cancelled, 9 message requests hidden, 1 sessions signed out, email blocked from signing up again.', createdAt: now - 4 * DAY });
+    }
+    // Sample member reports behind b-amy's "Reported for spam, scam or a fake account" signal (2 people), so the case page and Content reports agree.
+    if (!this.s.cases.some((c) => c.id === 'rp-amy-1')) {
+      this.s.cases.push(
+        { store: 'messages', id: 'rp-amy-1', kind: 'report', category: 'scam', title: 'Message report', targetType: 'conversation', targetUserId: 'b-amy', reporterId: 's-maya', priority: 1, status: 'open', createdAt: now - 20 * H, snapshot: { messages: [{ body: 'Hi dear, I turned $500 into $5k with my BTC plan. Add me on Telegram @amytrades and I will show you how.' }] }, contentRemoved: false },
+        { store: 'messages', id: 'rp-amy-2', kind: 'report', category: 'fake', title: 'Message report', targetType: 'conversation', targetUserId: 'b-amy', reporterId: 's-quiet', priority: 1, status: 'open', createdAt: now - 6 * H, snapshot: { messages: [{ body: 'Hi dear, I turned $500 into $5k with my BTC plan. Add me on Telegram @amytrades and I will show you how.' }] }, contentRemoved: false },
+      );
+    }
+    this.s.risk = seedRiskDemo(now);
+    this.commit();
+    return this.s.risk;
+  }
+  private riskFacts(p: Partial<RiskFacts>): RiskFacts {
+    return { ageDays: 0, newAccount: false, textSignals: this.risk().settings.dmScan !== 'off', friendRequests24h: 0, friendRequests14d: 0, friendRequestsAnswered14d: 0, friendRequestsAccepted14d: 0,
+      messageRequests24h: 0, messageRequests30d: 0, messageRequestsDeleted30d: 0, patternPeople: { contact: 0, payment: 0, crypto: 0, link: 0 }, sameMessagePeople: 0, workouts: 0, friends: 0,
+      spamReporters60d: 0, otherReporters60d: 0, ...p };
+  }
+  private riskSigs(f: RiskDemoFlag) { const off = this.risk().settings.dmScan === 'off'; return f.signals.filter((x) => !(off && /^(dm_|same_message)/.test(x.key))); }
+  private riskRow(f: RiskDemoFlag): RiskRow {
+    const sig = this.riskSigs(f); const score = sumPoints(sig); const u = this.s.users.find((x) => x.id === f.userId);
+    return { user: this.person(f.userId) || { id: f.userId, name: 'Deleted account' }, score, level: levelOf(score, this.risk().settings), status: f.status, signals: sig, firstFlaggedAt: f.firstFlaggedAt, lastScoredAt: f.lastScoredAt,
+      reviewedAt: f.reviewedAt, reviewedBy: this.person(f.reviewedBy), reopenedAt: f.reopenedAt, reopenReason: f.reopenReason ?? null, joinedAt: u?.createdAt, userStatus: this.ustatus(f.userId) };
+  }
+  private riskAfterLift(userId: string | null, decisionId: string, terminated: boolean) {
+    const r = this.risk(); if (!userId) return;
+    if (terminated) r.blocked = r.blocked.filter((x) => x !== userId);
+    const f = r.flags.find((x) => x.userId === userId);
+    if (f && f.status === 'actioned' && f.decisionId === decisionId) { f.status = 'cleared'; f.clearedScore = sumPoints(f.signals); f.reviewedAt = this.now(); f.reviewedBy = this.s.session; f.decisionId = null; }
+  }
+  async riskCounts(): Promise<RiskCounts> {
+    this.me(); const rows = this.risk().flags.map((f) => this.riskRow(f)); const since = this.now() - 30 * DAY;
+    return { open: rows.filter((r) => r.status === 'open').length, high: rows.filter((r) => r.status === 'open' && r.level === 'high').length,
+      cleared30d: rows.filter((r) => r.status === 'cleared' && (r.reviewedAt || 0) > since).length, actioned30d: rows.filter((r) => r.status === 'actioned' && (r.reviewedAt || 0) > since).length,
+      lastScoredAt: Math.max(...rows.map((r) => r.lastScoredAt)) };
+  }
+  async riskQueue(f: { status: RiskFilter; q?: string; refresh?: boolean }): Promise<RiskQueue> {
+    this.me(); const q = (f.q || '').trim().toLowerCase();
+    const rows = this.risk().flags.map((x) => this.riskRow(x))
+      .filter((r) => f.status === 'all' || (f.status === 'high' ? r.status === 'open' && r.level === 'high' : r.status === f.status))
+      .filter((r) => !q || r.user.name.toLowerCase().includes(q) || (r.user.username || '').includes(q))
+      .sort((a, b) => b.score - a.score || b.firstFlaggedAt - a.firstFlaggedAt);
+    return { refreshed: this.risk().flags.length, at: this.now(), rows };
+  }
+  async riskCase(userId: string): Promise<RiskCase> {
+    const m = this.me(); const u = this.s.users.find((x) => x.id === userId); if (!u) throw err('admin_not_found', 'account not found');
+    const r = this.risk(); const f = r.flags.find((x) => x.userId === userId); const sig = f ? this.riskSigs(f) : []; const score = sumPoints(sig);
+    return {
+      user: this.person(userId)!, userStatus: this.ustatus(userId), staffRole: this.role(userId), email: can(m.role, 'emails') ? u.email : null, emailDomain: u.email.split('@')[1] || '',
+      joinedAt: u.createdAt, lastSignInAt: this.now() - 3 * H, publicBio: u.bio || null, profileFlags: textFlags((u.bio || '') + ' ' + (u.displayName || '')),
+      score, level: levelOf(score, r.settings), signals: sig, facts: this.riskFacts({ friends: u.friends, ...(f?.facts || {}) }),
+      flag: f ? { status: f.status, firstFlaggedAt: f.firstFlaggedAt, reviewedAt: f.reviewedAt, reviewedBy: this.person(f.reviewedBy), clearedScore: f.clearedScore ?? null, decisionId: f.decisionId ?? null, reopenedAt: f.reopenedAt, reopenReason: f.reopenReason ?? null } : null,
+      signupBlocked: r.blocked.includes(userId),
+      reports: this.s.cases.filter((c) => (c.store === 'social' || c.store === 'messages') && c.targetUserId === userId)
+        .map((c) => ({ store: c.store as 'social' | 'messages', id: c.id, reason: c.category, targetType: c.targetType || 'user', status: c.status, createdAt: c.createdAt })),
+      decisions: this.s.actions.filter((a) => a.targetId === userId).slice(0, 30)
+        .map((a) => ({ id: a.id, action: a.action, guideline: a.guideline, note: a.note, internal: a.internal, endsAt: a.endsAt, reversedAt: a.reversedAt, createdAt: a.createdAt, moderator: this.person(a.moderatorId) })),
+    };
+  }
+  async riskAct(i: RiskActInput): Promise<RiskActResult> {
+    const m = this.me(); const u = this.s.users.find((x) => x.id === i.userId); if (!u) throw err('admin_not_found', 'account not found');
+    const bad = validateRiskAct(i, m.role, m.userId, { staffRole: this.role(i.userId) });
+    if (bad) throw err(i.userId === m.userId ? 'mod_self' : this.role(i.userId) ? 'staff_target' : i.action === 'remove' && m.role !== 'owner' ? 'owner_only' : 'admin_note', bad);
+    const r = this.risk(); const now = this.now();
+    let f = r.flags.find((x) => x.userId === i.userId);
+    if (!f) { f = { userId: i.userId, signals: [], status: 'open', firstFlaggedAt: now, lastScoredAt: now, facts: {} }; r.flags.push(f); }
+    if (i.action === 'clear' || i.action === 'reopen') {
+      if (i.action === 'clear') { f.status = 'cleared'; f.clearedScore = sumPoints(f.signals); f.reopenedAt = undefined; f.reopenReason = null; }
+      else { f.status = 'open'; f.reopenedAt = now; f.reopenReason = 'Re-opened by staff'; }
+      f.reviewedAt = now; f.reviewedBy = m.userId;
+      const a = this.act({ targetId: i.userId, action: i.action === 'clear' ? 'risk_clear' : 'risk_reopen', internal: i.internal?.trim() || null });
+      this.commit(); return { decisionId: a.id };
+    }
+    const g = i.guideline || RISK_ACTIONS[i.action].guideline || 'spam';
+    const res: RiskActResult = { decisionId: '' };
+    if (i.action === 'remove') {
+      res.decisionId = await this.enforce({ userId: i.userId, action: 'terminate', guideline: g, note: i.note || '', internal: i.internal });
+      const p = f.pending || { friendRequests: 0, messageRequests: 0, sessions: 1 };
+      res.friendRequestsCancelled = p.friendRequests; res.messageRequestsHidden = p.messageRequests; res.sessionsRevoked = p.sessions; res.emailBlocked = i.blockEmail !== false;
+      f.pending = { friendRequests: 0, messageRequests: 0, sessions: 0 };
+      if (res.emailBlocked && !r.blocked.includes(i.userId)) r.blocked.push(i.userId);
+      this.act({ targetId: i.userId, action: 'risk_remove', decisionId: res.decisionId, internal: 'Bot & scam watch clean-up: ' + p.friendRequests + ' pending friend requests cancelled, ' + p.messageRequests + ' message requests hidden, ' + p.sessions + ' sessions signed out' + (res.emailBlocked ? ', email blocked from signing up again' : '') + '.' });
+    } else {
+      res.decisionId = await this.enforce({ userId: i.userId, action: i.action, guideline: g, note: i.note || '', internal: i.internal, days: i.days });
+    }
+    f.status = 'actioned'; f.decisionId = res.decisionId; f.reviewedAt = this.now(); f.reviewedBy = m.userId;
+    this.commit(); return res;
+  }
+  async riskSettings(): Promise<RiskSettings> { this.me(); const r = this.risk(); return { ...r.settings, signupBlocks: r.blocked.length, updatedBy: this.person(r.settings.updatedBy?.id) }; }
+  async setRiskSettings(s: RiskSettings): Promise<RiskSettings> {
+    const m = this.need('staff'); const bad = validateRiskSettings(s); if (bad) throw err('admin_invalid', 'those settings are out of range');
+    const r = this.risk(); const before = r.settings;
+    const keys = ['queueThreshold', 'highThreshold', 'newAccountDays', 'newRequestsPerHour', 'newRequestsPerDay', 'newFriendRequestsPerHour', 'newFriendRequestsPerDay', 'throttleHighRisk', 'dmScan'] as const;
+    const diff = keys.filter((k) => before[k] !== s[k]).map((k) => k + ' ' + before[k] + ' → ' + s[k]).join(', ') || 'no change';
+    r.settings = { ...before, ...Object.fromEntries(keys.map((k) => [k, s[k]])), updatedAt: this.now(), updatedBy: this.person(m.userId) } as RiskSettings;
+    this.act({ targetId: null, action: 'risk_settings', internal: 'Bot & scam watch settings changed: ' + diff });
+    this.commit(); return this.riskSettings();
+  }
+
   async restore() { if (!this.s.session) return null; return this.meOut(); }
   async signIn(email: string, password: string) {
     const acc = DEMO_ACCOUNTS.find((a) => a.email === email.trim().toLowerCase());
@@ -282,6 +390,7 @@ export class DemoAdmin implements AdminBackend {
     if (reason.trim().length < 5 || reason.length > 500) throw err('admin_note', 'give a reason (5 to 500 characters)');
     d.reversedAt = this.now();
     this.act({ targetId: d.targetId, action: d.action === 'terminate' ? 'reinstate' : 'lift', decisionId: d.id, note: reason.trim() });
+    this.riskAfterLift(d.targetId, d.id, d.action === 'terminate');
     this.commit();
   }
   private urow(u: DUser, own: boolean): UserRow {

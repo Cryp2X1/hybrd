@@ -2,7 +2,7 @@
 // by the UI, the on-device demo backend and (mirrored in SQL) supabase/schema.sql. Tested in tools/test-safety.ts.
 
 // ---------------------------------------------------------------- report reasons
-export type ReportReason = 'spam' | 'harassment' | 'hate' | 'sexual' | 'minor' | 'self_harm' | 'impersonation' | 'scam' | 'violence' | 'other';
+export type ReportReason = 'spam' | 'harassment' | 'hate' | 'sexual' | 'minor' | 'self_harm' | 'impersonation' | 'scam' | 'fake' | 'violence' | 'other';
 export interface ReasonInfo { v: ReportReason; label: string; sub: string; guideline: GuidelineId }
 export const REPORT_REASONS: ReasonInfo[] = [
   { v: 'spam', label: 'Spam', sub: 'Ads, repeated junk, fake engagement', guideline: 'spam' },
@@ -13,6 +13,7 @@ export const REPORT_REASONS: ReasonInfo[] = [
   { v: 'self_harm', label: 'Self-harm or suicide', sub: 'Someone may be at risk, or content promotes self-harm or disordered eating', guideline: 'self_harm' },
   { v: 'impersonation', label: 'Impersonation', sub: 'Pretending to be someone else or a brand', guideline: 'authentic' },
   { v: 'scam', label: 'Scam or fraud', sub: 'Fake offers, phishing, asking for money or passwords', guideline: 'spam' },
+  { v: 'fake', label: 'Fake account or bot', sub: 'Not a real person: automated, mass messages or a fake profile', guideline: 'authentic' },
   { v: 'violence', label: 'Violence or threats', sub: 'Threats, graphic violence, dangerous acts', guideline: 'violence' },
   { v: 'other', label: 'Something else', sub: 'Tell us more in the details', guideline: 'respect' },
 ];

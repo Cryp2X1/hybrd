@@ -23,7 +23,7 @@ const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'ut
 const DAY = 86_400_000;
 
 // ---------- reasons ----------
-const want = ['spam', 'harassment', 'hate', 'sexual', 'minor', 'self_harm', 'impersonation', 'scam', 'violence', 'other'];
+const want = ['spam', 'harassment', 'hate', 'sexual', 'minor', 'self_harm', 'impersonation', 'scam', 'fake', 'violence', 'other'];
 check('10 report reasons in the requested order', JSON.stringify(REASON_KEYS) === JSON.stringify(want));
 check('every reason has a label, a description and a real guideline', REPORT_REASONS.every((r) => r.label && r.sub && GUIDELINES.some((g) => g.id === r.guideline)));
 check('legacy reasons map: nudity→sexual, underage→minor, misinformation→other', normalizeReason('nudity') === 'sexual' && normalizeReason('underage') === 'minor' && normalizeReason('misinformation') === 'other' && normalizeReason('???') === 'other');

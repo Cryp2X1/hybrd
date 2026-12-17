@@ -413,6 +413,16 @@ Migration: `supabase/migrations/20261216150000_owner_code_section.sql` (also app
 - **Getting drafts live:** Code › Drafts › "Drafts (.json)" → `node tools/apply-code-drafts.mjs <file>` (dry run, flags conflicts) → `--write` → build, test, preview → owner approves → deploy → SQL editor: `select public.code_drafts_mark_deployed(array['<id>', …]::uuid[]);`
 - **Privacy note:** the GitHub repo is public, so the code itself isn't secret; the lock protects editing and the draft history. The snapshot is never precached by the service worker for app users.
 
+## 20. Bot & scam watch (v2.1) — `schema.sql` BOT & SCAM WATCH section
+Migration: `supabase/migrations/20261217090000_bot_scam_watch.sql` (also appended to `schema.sql`). Safe to re-run. **Not applied to the live project yet** — it needs the owner's go-ahead.
+- **What it is:** HYBRD Staff › **Bot & scam watch** (`/hybrd/admin/bots`). The database adds up signals (member reports, mass friend/message requests to strangers, requests ignored or deleted, off-app/payment/crypto/link patterns in message requests, the same text to many people, throwaway email domains, look-alike usernames joining together, no training activity) minus trust signals (verified, logs workouts, has friends, established account). Accounts at the **queue score (default 30)** appear in the queue; **60+ is High**. Scores are signals for a person to review — not proof; nothing is removed automatically.
+- **Automatic soft limits (no staff needed):** new accounts (first 7 days) get 5 message requests an hour / 15 a day and 10 friend requests an hour / 30 a day; open High accounts get the same limits (owner can switch that off). Verified accounts and staff are never limited. The wording never says an account is flagged.
+- **Actions:** Real person (clear), Warn, Restrict messaging, Suspend (moderators + owners), **Ban & remove** (owners): terminates through the existing ban system, cancels pending friend requests, hides unanswered message requests, signs the account out everywhere and (by default) blocks the email — Gmail dots/+tags included — from signing up again. Everything is in the moderation log; reinstating or an accepted appeal clears the row and lifts the email block.
+- **Privacy:** only message requests (someone who isn't your friend, before you accept) are checked, inside the database; we store pattern categories, never words, and delete them after 90 days. Friend and accepted chats are never checked. Owners can turn checks off in *Limits & settings* (stored categories are deleted). Moderators see an email's domain only. The email block stores a SHA-256 of the normalised email (a hash of an email can be guessed by someone who already has the email — it is not encryption).
+- **Signup block note:** the block is a trigger on `auth.users`; Supabase Auth shows it as "Database error saving new user", which the app turns into "We couldn't use this email for a HYBRD account."
+- **Upkeep:** the queue re-checks recent activity when staff open it (*Re-check now*). Optional: schedule `select public.botguard_refresh();` hourly if you enable pg_cron.
+- **Tests:** `bash tools/test-social-sql.sh` (includes `tools/sql/test-botguard.sql`), `tools/test-botguard.ts`, previews `tools/shoot-botguard.mjs`.
+
 ## Local development
 ```bash
 npm install

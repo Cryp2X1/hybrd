@@ -1398,3 +1398,22 @@ Fixes:
 - Checks: tsc -b clean; 32 tools/test-*.ts: only the 3 known failures (test-legal, test-safety theme tokens; test-share "/a opens without onboarding"). APP_BUILD unchanged (2026.12.16-avatars). Backup: /workspace/hybrd-work/codenav/backup-before/.
 - Previews (demo preview build, local mode): /workspace/hybrd-previews/codenav-overview-desktop-dark.png, codenav-file-desktop-dark.png, codenav-after-back-desktop-dark.png, codenav-file-desktop-light-1280.png, codenav-after-back-desktop-light-1280.png, codenav-file-phone-dark.png, codenav-after-back-phone-dark.png, codenav-file-phone-light.png, codenav-after-back-phone-light.png, codenav-unsaved-guard-desktop-dark.png.
 - Not deployed, nothing pushed, live Supabase untouched. Waiting for Jose's review.
+
+## Deploy: Build 2026.12.16-codenav (Back and Forward in HYBRD Staff › Code), live 16 Dec 2026, ~11:55 PM ET
+- Jose approved "Deploy live now" (frontend only, no database changes).
+- Build: APP_BUILD 2026.12.16-avatars → 2026.12.16-codenav. tsc -b clean; 32 tools/test-*.ts: only the 3 known failures (test-legal + test-safety theme tokens, test-share "/a opens without onboarding"); production npm run build without VITE_ADMIN_DEMO (no demo staff accounts or demo chunk in dist); dist 318 files.
+- Packages: /workspace/hybrd-releases/hybrd-dist-codenav.zip (318 files), hybrd-source-codenav.tar.gz (no node_modules, dist, screenshots, .env* except .env.example, or tools/usda).
+- Pushes: source be4d5af → fa48345; main 4e18ff8 → a52525c (fast-forward, README.md and .nojekyll kept). .git backup: /workspace/hybrd-deploy/git-backup-before-codenav.
+- Pages run 49979388620: success (04:54:45–04:55:07 UTC = 11:54–11:55 PM ET).
+- Live: version.json build 2026.12.16-codenav; 318/318 dist files byte-identical; /hybrd/, admin/, train/, fuel/, record/, social/, messages/, burn/, score/, me/, settings/, legal/, a/, help/requests/, help/report-problem/, help/misconduct/ and others 200; admin/code/, code/, unknown route: 404 with SPA shell (expected); all 6 media/*.mp4 200 and Range 206; config.js points at mlewgbvdwkvmajsigphz.
+- Note: this deploy entry was appended after the source push, so the source branch notes end at the "Local, not deployed" codenav entry.
+- Jose: refresh / Cmd+Shift+R, check Settings shows Build 2026.12.16-codenav.
+
+## Bot & scam watch (HYBRD Staff › Bot & scam watch, v2.1) — Local, not deployed, 17 Dec 2026
+- Jose asked for a staff feature to detect and remove bots and scammers. Built locally only: nothing pushed, migration NOT applied to live Supabase (hybrd-beta was only read).
+- Migration: supabase/migrations/20261217090000_bot_scam_watch.sql (+ schema.sql section, SETUP.md §20). Tables botguard_settings, risk_flags, risk_events (categories only, 90-day retention), signup_blocks (sha256 of normalised email), disposable_email_domains. Throttle triggers on friend_requests + message-request members; message-request text scan (categories only; friend/accepted chats never scanned); report trigger; undo trigger; auth.users signup guard. Staff RPCs admin_risk_counts/queue/case/act/settings/set_settings (remove + settings owner-only).
+- Member side: new report reason "Fake account or bot" (fake → authentic guideline), accepted by reports + message_reports. Friendly signup-block message in src/lib/auth.tsx.
+- Console: src/admin/riskCore.ts, riskDemo.ts, botwatch.tsx, admin-bots.css; routes /bots, /bots/:id; nav "Bot & scam watch" with badge.
+- Tests: SQL suite green incl. 81 botguard checks (also migration-on-old-schema check, applied twice); tools/test-botguard.ts 69/69; tsc -b clean; all tools/test-*.ts only the 3 known failures. Browser checks tools/shoot-botguard.mjs all pass; previews /workspace/hybrd-previews/botguard-*.png.
+- Note: local dist currently holds a VITE_ADMIN_DEMO preview build; rebuild with plain npm run build before any deploy.
+- Waiting on Jose: thresholds/limits, message-request text checks on/off, auto-limit High accounts, signup email block, disposable list, then approval to apply the migration + deploy.

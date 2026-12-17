@@ -30,6 +30,8 @@ const friendly = (e: { message?: string } | null) => {
   const m = e.message || 'Something went wrong';
   if (/invalid login/i.test(m)) throw new Error('Email or password is incorrect.');
   if (/email not confirmed/i.test(m)) throw new Error('Confirm your email first — check your inbox for the link.');
+  // Bot & scam watch: emails of removed accounts are blocked by a database check (Supabase reports it as a database error).
+  if (/signup_blocked|database error (saving new|updating) user/i.test(m)) throw new Error('We couldn’t use this email for a HYBRD account. Try a different email.');
   throw new Error(m);
 };
 
