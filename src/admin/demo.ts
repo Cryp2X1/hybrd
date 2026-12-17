@@ -6,6 +6,7 @@ import type { DemoCase as SupportDemoCase } from '../lib/support';
 import type { AdminBackend } from './api';
 import { DemoCode, type CodeDemoState } from './codeDemo';
 import { demoId, demoUnreadForStaff, HELP_STATUSES, nextDemoNumber, parseTicketNumber, readHelpDemo, ticketCode, writeHelpDemo, type DemoHelpMessage, type DemoHelpTicket, type HelpDemoState, type HelpStatus, type KV as HelpKV } from '../lib/help';
+import { artUrl } from '../lib/socialArt';
 import {
   can, canActOn, filterCases, liftable, userStatusFrom, validateEnforce, ENFORCE,
   type AppealRow, type CaseDetail, type CaseEvent, type CaseFilter, type CaseKind, type CaseRow, type CaseStatus, type CaseStore, type Dashboard, type Decision,
@@ -125,7 +126,10 @@ export class DemoAdmin implements AdminBackend {
   private need(p: Parameters<typeof can>[1]) { const m = this.me(); if (!can(m.role, p)) throw err('owner_only', 'only an owner can do this'); return m; }
   private person(id: string | null | undefined): Person | null {
     const u = this.s.users.find((x) => x.id === id); if (!u) return null;
-    return { id: u.id, name: u.displayName || u.email.split('@')[0], username: u.username, verified: u.verified };
+    // Local mode: drawn sample profile pictures (no real photos) so the chat avatars can be previewed; s-quiet has none → initials.
+    const hue = [...u.id].reduce((a, c) => a + c.charCodeAt(0) * 7, 0) % 360;
+    const ini = (u.displayName || u.email).split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+    return { id: u.id, name: u.displayName || u.email.split('@')[0], username: u.username, verified: u.verified, avatarUrl: u.id === 's-quiet' || u.id === DEMO_ME_ID ? undefined : artUrl('av:' + ini + ':' + hue) };
   }
   private ustatus(id: string): UserStatus { return this.s.users.find((u) => u.id === id)?.paused ? 'paused' : userStatusFrom(this.s.actions.filter((a) => a.targetId === id), this.now()); }
   private row(c: DCase): CaseRow {

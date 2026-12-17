@@ -139,3 +139,18 @@ html.hc-lock, html.hc-lock body { overflow: hidden; }
 .hc-send:disabled { opacity: .45; cursor: default; }
 .hc-resolved { margin: 0; }
 .hc-closed p { margin: 0 0 10px; }
+
+/* Chat profile pictures (Messenger style): small circle beside the bubble, once per run of messages from the same side. */
+.chat-av { display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; flex: none; background: linear-gradient(135deg, var(--line2), var(--card)); color: var(--ya); font-family: var(--head); font-weight: 700; border: 1px solid var(--line2); line-height: 1; }
+.chat-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.chat-av.staff { background: #0a0a0a; border-color: rgba(255, 230, 0, .55); }
+.chat-av.ghost { visibility: hidden; }
+.hc-msg { flex-direction: row; align-items: flex-end; gap: 6px; max-width: 90%; }
+.hc-msg.me { flex-direction: row-reverse; }
+.hc-msg.run-mid { margin-bottom: -6px; }
+.hc-av-slot { display: flex; flex: none; padding-bottom: 17px; }
+.hc-msg-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hc-msg.me .hc-msg-col { align-items: flex-end; }
+.hc-msg.staff .hc-msg-col { align-items: flex-start; }
+.hc-from.me { margin-right: 4px; }
+.hc-msg.staff .hc-from { margin-left: 4px; }

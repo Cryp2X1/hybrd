@@ -12,6 +12,7 @@ import {
   type HelpBackend, type HelpTopic, type MyThread, type MyTicket,
 } from '../lib/help';
 import { closeHelp, setHelpStatus, showHelpView, useHelpCenter } from '../lib/helpCenter';
+import { ChatAvatar, lastOfRun, useMyChatAvatar } from './ChatAvatar';
 
 const supportEmail = () => window.HYBRD_CONFIG?.supportEmail || window.HYBRD_CONFIG?.contactEmail || '';
 const when = (t: number, now = Date.now()) => {
@@ -182,6 +183,13 @@ function NewChat({ backend, available }: { backend: HelpBackend; available: bool
   );
 }
 
+/** Index of the first message of the run of consecutive messages from the same side that message i belongs to. */
+function runStart(list: MyThread['messages'], i: number) {
+  let k = i;
+  while (k > 0 && list[k - 1].kind !== 'status' && list[k - 1].fromStaff === list[i].fromStaff) k--;
+  return k;
+}
+
 function Thread({ backend, id }: { backend: HelpBackend; id: string }) {
   const [t, setT] = useState<MyThread | null>(null);
   const [err, setErr] = useState('');
@@ -191,6 +199,7 @@ function Thread({ backend, id }: { backend: HelpBackend; id: string }) {
   const [created] = useState(() => { try { const v = sessionStorage.getItem('hybrd:help-created') === id; if (v) sessionStorage.removeItem('hybrd:help-created'); return v; } catch { return false; } });
   const listRef = useRef<HTMLDivElement>(null);
   const ta = useAutoGrow(msg, 140);
+  const myAv = useMyChatAvatar();
   const lastStaff = useMemo(() => (t ? Math.max(0, ...t.messages.filter((m) => m.fromStaff).map((m) => m.createdAt)) : 0), [t]);
   useEffect(() => {
     let alive = true;
@@ -228,12 +237,18 @@ function Thread({ backend, id }: { backend: HelpBackend; id: string }) {
       <div className="hc-body hc-thread" ref={listRef} data-testid="help-thread">
         {created && <div className="hc-created" role="status" data-testid="help-created"><Icon name="check" size={16} /><span>Ticket <b className="mono">{t.code}</b> created. HYBRD Staff will reply in this chat, and the Help button shows a dot when they do.</span></div>}
         <div className="hc-sys">Ticket {t.code} opened · {when(t.createdAt)}</div>
-        {t.messages.map((m) => m.kind === 'status'
+        {t.messages.map((m, i) => m.kind === 'status'
           ? <div key={m.id} className="hc-sys">{m.body} · {when(m.createdAt)}</div>
-          : <div key={m.id} className={'hc-msg ' + (m.fromStaff ? 'staff' : 'me')}>
-              {m.fromStaff && <span className="hc-from"><span className="hc-mark sm" aria-hidden="true">H</span>HYBRD Staff</span>}
-              <div className="hc-bubble">{m.body}</div>
-              <span className="hc-at muted">{when(m.createdAt)}</span>
+          : <div key={m.id} className={'hc-msg ' + (m.fromStaff ? 'staff' : 'me') + (lastOfRun(t.messages, i, (a, b) => a.fromStaff === b.fromStaff, (x) => x.kind === 'status') ? ' run-end' : ' run-mid')}>
+              <span className="hc-av-slot">{lastOfRun(t.messages, i, (a, b) => a.fromStaff === b.fromStaff, (x) => x.kind === 'status')
+                ? (m.fromStaff ? <ChatAvatar staff /> : <ChatAvatar url={myAv.url} name={myAv.name} />)
+                : <ChatAvatar hidden />}</span>
+              <div className="hc-msg-col">
+                {m.fromStaff && <span className="hc-from">HYBRD Staff</span>}
+                {!m.fromStaff && i === runStart(t.messages, i) && myAv.name && <span className="hc-from me">{myAv.name}</span>}
+                <div className="hc-bubble">{m.body}</div>
+                <span className="hc-at muted">{when(m.createdAt)}</span>
+              </div>
             </div>)}
         {!t.messages.some((m) => m.fromStaff) && !closed && <div className="hc-sys soft">{HELP_STATUS[t.status].sub}</div>}
       </div>

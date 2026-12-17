@@ -92,7 +92,8 @@ function BubbleImpl(p: BubbleProps) {
   const onlyMedia = media && !m.body;
   return (
     <div className={`dm-row ${m.mine ? 'mine' : 'theirs'} ${p.first ? 'first' : ''} ${p.last ? 'last' : ''}`} id={`m-${m.id}`} data-testid="dm-msg">
-      {!m.mine && p.group && <span className="dm-row-av">{p.last ? <SAvatar p={m.sender} size={28} /> : null}</span>}
+      {/* Messenger style: the other person's picture beside their messages, in 1:1 chats and groups, once per run (last bubble). */}
+      {!m.mine && <span className="dm-row-av">{p.last ? <SAvatar p={m.sender} size={28} /> : null}</span>}
       <div className="dm-col">
         {!m.mine && p.group && p.first && <div className="dm-sender">{m.sender.displayName}<Verified p={m.sender} />{m.sender.sample && <SampleTag />}</div>}
         {m.forwarded && !unsent && <div className="dm-fwd"><Icon name="forward" size={12} /> Forwarded</div>}

@@ -28,3 +28,18 @@
 .ahc-other:hover { border-color: var(--line2); }
 .ahc-other-s { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .ahc-msg { max-width: 92%; } .ahc-thread { max-height: none; } }
+
+/* Chat profile pictures (Messenger style), same as the member Help Center chat. */
+.ahc-msg { flex-direction: row; align-items: flex-end; gap: 6px; max-width: 84%; }
+.ahc-msg.staff, .ahc-msg.note { flex-direction: row-reverse; }
+.ahc-msg.run-mid { margin-bottom: -6px; }
+.ahc-av-slot { display: flex; flex: none; padding-bottom: 17px; }
+.ahc-msg-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: flex-start; }
+.ahc-msg.staff .ahc-msg-col, .ahc-msg.note .ahc-msg-col { align-items: flex-end; }
+.ahc-from { margin-left: 4px; }
+.ahc-msg.staff .ahc-from, .ahc-msg.note .ahc-from { margin-left: 0; margin-right: 4px; }
+@media (max-width: 640px) { .ahc-msg { max-width: 96%; } }
+.adm-split-main { min-width: 0; }
+/* Phones: keep the ticket page inside the screen (grid columns otherwise grow to the widest message row). */
+@media (max-width: 980px) { .adm-split { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .adm-split-main, .adm-split-side, .ahc-conv { min-width: 0; max-width: 100%; } .ahc-compose textarea { width: 100%; box-sizing: border-box; } }

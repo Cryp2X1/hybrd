@@ -6,7 +6,7 @@ import { getBackendConfig } from '../lib/config';
 import {
   mapCaseDetail, mapCaseRow, mapDashboard, mapLog, mapStaff, mapUserDetail, mapUserRow,
   type AppealRow, type CaseDetail, type CaseFilter, type CaseRow, type CaseStatus, type CaseStore, type Dashboard, type EnforceInput, type LogEntry, type Me, type StaffMember,
-  type StaffRole, type UserDetail, type UserFilter, type UserRow,
+  type Person, type StaffRole, type UserDetail, type UserFilter, type UserRow,
   mapHelpCounts, mapHelpDetail, mapHelpRow, type HelpCounts, type HelpQuery, type HelpTicketDetail, type HelpTicketRow,
 } from './core';
 import type { HelpStatus } from '../lib/help';
@@ -175,7 +175,20 @@ export class LiveAdmin implements AdminBackend {
   async decideAppeal(id: string, status: 'under_review' | 'upheld' | 'reversed', note?: string) { await this.rpc('mod_decide_appeal', { p_appeal: id, p_status: status, p_note: note || null }); }
   async helpCounts() { return mapHelpCounts(await this.rpc<J>('admin_help_counts')); }
   async helpTickets(q: HelpQuery) { return ((await this.rpc<J[]>('admin_help_tickets', { p_status: q.status, p_q: q.q?.trim() || null, p_assignee: q.assignee || null, p_limit: 300 })) || []).map(mapHelpRow); }
-  async helpTicket(id: string) { return mapHelpDetail(await this.rpc<J>('admin_help_ticket', { p_id: id })); }
+  async helpTicket(id: string) {
+    const d = mapHelpDetail(await this.rpc<J>('admin_help_ticket', { p_id: id }));
+    // Profile pictures (needs migration 20261217010000_help_chat_avatars.sql; without it avatarPath is missing → initials).
+    const people = [d.user, ...d.messages.map((m) => m.author)].filter((x): x is Person => !!x && !!x.avatarPath);
+    const paths = [...new Set(people.map((x) => x.avatarPath as string))];
+    if (paths.length) {
+      try {
+        const { data } = await this.sb.storage.from('social-media').createSignedUrls(paths, 3600);
+        const urls = new Map((data || []).filter((x) => x.signedUrl && x.path).map((x) => [x.path as string, x.signedUrl]));
+        for (const x of people) x.avatarUrl = urls.get(x.avatarPath as string) || undefined;
+      } catch { /* photo unavailable → initials */ }
+    }
+    return d;
+  }
   async helpReply(id: string, body: string, internal = false) { await this.rpc('admin_help_reply', { p_id: id, p_body: body.trim(), p_internal: internal }); }
   async helpUpdate(id: string, p: { status?: HelpStatus; assignee?: string | null }) { await this.rpc('admin_help_update', { p_id: id, p_status: p.status ?? null, p_assignee: p.assignee || null, p_unassign: p.assignee === null }); }
 }

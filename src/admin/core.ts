@@ -18,7 +18,7 @@ export const ROLE_SUB: Record<StaffRole, string> = {
   moderator: 'Review cases, add notes, warn, restrict messaging, suspend and lift suspensions',
 };
 
-export interface Person { id: string; name: string; username?: string | null; verified?: boolean }
+export interface Person { id: string; name: string; username?: string | null; verified?: boolean; avatarPath?: string | null; avatarUrl?: string }
 export interface Me { userId: string; role: StaffRole; email: string; person: Person | null }
 
 /** Who may act on whom. Mirrors admin_enforce(): never yourself; moderators never on staff; nobody on an owner. */
@@ -148,7 +148,7 @@ export interface AppealRow { id: string; userId: string; userName?: string; text
 // ---------- server JSON → types ----------
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ts = (s?: string | null) => (s ? Date.parse(s) : undefined);
-export const mapPerson = (p: J | null | undefined): Person | null => (p && p.id ? { id: p.id, name: p.name || 'HYBRD user', username: p.username || null, verified: !!p.verified } : null);
+export const mapPerson = (p: J | null | undefined): Person | null => (p && p.id ? { id: p.id, name: p.name || 'HYBRD user', username: p.username || null, verified: !!p.verified, avatarPath: p.avatar_path || null } : null);
 export const mapCaseRow = (r: J): CaseRow => ({
   store: r.store, id: r.id, kind: r.kind, category: r.category, title: r.title, targetType: r.target_type || null, targetUser: mapPerson(r.target_user), reporter: mapPerson(r.reporter),
   status: normStatus(r.store, r.status), priority: Math.max(0, Math.min(2, Number(r.priority ?? 2))) as 0 | 1 | 2, assignee: mapPerson(r.assignee), createdAt: ts(r.created_at) || 0,

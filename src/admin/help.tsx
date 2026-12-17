@@ -10,7 +10,9 @@ import { topicLabel, type HelpStatus } from '../lib/help';
 import { friendlyAdminError, HELP_FILTERS, HELP_REPLY_MAX, HELP_STAFF_STATUS, PRIORITY, USER_STATUS, type HelpFilter, type HelpTicketRow, type UserStatus } from './core';
 import { ago, Chip, fmtDT, PersonName, useAdmin, useLoad } from './AdminApp';
 import { Empty, Loading, PageHead } from './pages';
+import { ChatAvatar, lastOfRun } from '../components/ChatAvatar';
 import '../admin-help.css';
+import '../help.css';
 
 const PRI_TONE = ['bad', 'warn', 'mut'];
 const CTX_LABEL: Record<string, string> = { build: 'App build', platform: 'Device', browser: 'Browser', installed: 'Installed app', online: 'Online', screen: 'Screen', theme: 'Theme' };
@@ -103,11 +105,20 @@ export function HelpTicketPage() {
               <div className="ahc-sys">{t.user?.name || 'Member'} opened {t.code} · {fmtDT(t.createdAt)}</div>
               {t.messages.map((m) => m.kind === 'status'
                 ? <div key={m.id} className={'ahc-sys' + (m.internal ? ' internal' : '')}>{m.body}{m.author ? ' by ' + m.author.name : ''} · {fmtDT(m.createdAt)}{m.internal ? ' · staff only' : ''}</div>
-                : <div key={m.id} className={'ahc-msg ' + (m.internal ? 'note' : m.fromStaff ? 'staff' : 'member')}>
-                    <span className="ahc-from">{m.internal ? <><Icon name="lock" size={12} />Internal note · {m.author?.name || 'Staff'}</> : m.fromStaff ? <>HYBRD Staff · {m.author?.name || 'Staff'}</> : (t.user?.name || 'Member')}</span>
-                    <div className="ahc-bubble">{m.body}</div>
-                    <span className="ahc-at muted">{fmtDT(m.createdAt)}</span>
-                  </div>)}
+                : (() => {
+                  const end = lastOfRun(t.messages, t.messages.indexOf(m), (a, b) => a.fromStaff === b.fromStaff && !!a.internal === !!b.internal && a.author?.id === b.author?.id, (x) => x.kind === 'status');
+                  const who = m.fromStaff ? 'staff' : 'member';
+                  return <div key={m.id} className={'ahc-msg ' + (m.internal ? 'note' : who) + (end ? ' run-end' : ' run-mid')}>
+                    <span className="ahc-av-slot">{end
+                      ? (m.fromStaff ? <ChatAvatar staff /> : <ChatAvatar url={t.user?.avatarUrl} name={t.user?.name || 'Member'} />)
+                      : <ChatAvatar hidden />}</span>
+                    <div className="ahc-msg-col">
+                      <span className="ahc-from">{m.internal ? <><Icon name="lock" size={12} />Internal note · {m.author?.name || 'Staff'}</> : m.fromStaff ? <>HYBRD Staff · {m.author?.name || 'Staff'}</> : (t.user?.name || 'Member')}</span>
+                      <div className="ahc-bubble">{m.body}</div>
+                      <span className="ahc-at muted">{fmtDT(m.createdAt)}</span>
+                    </div>
+                  </div>;
+                })())}
             </div>
             <div className="ahc-compose">
               <div className="adm-seg" role="tablist" aria-label="Message type">
