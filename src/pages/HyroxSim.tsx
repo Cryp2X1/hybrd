@@ -58,7 +58,7 @@ export default function HyroxSim() {
     const splits = s.marks.map((m, i) => ({ label: SIM_SEGMENTS[i].label, sec: Math.round((m - (s.marks[i - 1] || 0)) / 1000) }));
     const w: Workout = { id: uid(), updatedAt: Date.now(), date: new Date(s.startedAt).toISOString(), type: 'hyrox', title: done ? 'HYROX Simulation' : `HYROX Sim (partial, ${s.marks.length}/16)`, durationSec: Math.round((s.marks[s.marks.length - 1] || el) / 1000), rpe: 9, splits, source: 'hyrox-sim', notes: `Division: ${div.label}` };
     attachHr(w, profile, s.startedAt);
-    upsert<Workout>('workouts', w); setS(fresh(s.targetMin)); toast('Simulation saved'); nav(`/train/workout/${w.id}`);
+    upsert<Workout>('workouts', w); setS(fresh(s.targetMin)); toast('Simulation saved'); nav(`/train/workout/${w.id}?saved=1`);
   };
 
   if (!s.startedAt) return (

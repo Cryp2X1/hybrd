@@ -1417,3 +1417,26 @@ Fixes:
 - Tests: SQL suite green incl. 81 botguard checks (also migration-on-old-schema check, applied twice); tools/test-botguard.ts 69/69; tsc -b clean; all tools/test-*.ts only the 3 known failures. Browser checks tools/shoot-botguard.mjs all pass; previews /workspace/hybrd-previews/botguard-*.png.
 - Note: local dist currently holds a VITE_ADMIN_DEMO preview build; rebuild with plain npm run build before any deploy.
 - Waiting on Jose: thresholds/limits, message-request text checks on/off, auto-limit High accounts, signup email block, disposable list, then approval to apply the migration + deploy.
+## Deploy: Bot & scam watch (build 2026.12.17-botwatch), live 17 Dec 2026, ~4:51 AM ET
+- Jose approved "Apply database changes and deploy live" at 4:46 AM ET, with the default settings (queue 30, High 60, message-request checks on, auto-limit High on, signup block on, 46 disposable domains).
+- Database: applied supabase/migrations/20261217090000_bot_scam_watch.sql to hybrd-beta (mlewgbvdwkvmajsigphz) via apply_migration. Recorded as version 20261217094757 bot_scam_watch. Checked: 5 tables with RLS, 46 domains, default settings row, 21 functions, 7 triggers (auth.users now has botguard_signup_guard + on_auth_user_created, both enabled), table grants only postgres/service_role, internal functions not executable by anon/authenticated, admin_risk_* authenticated only. Signed-out REST: all 5 tables and all tested RPCs return 401 / 42501. 2 users unchanged, 0 risk flags.
+- Advisors delta: security +6 WARN authenticated_security_definer_function_executable (the 6 admin_risk_* RPCs; same pattern as existing admin_* RPCs, gated by staff_require); performance +8 INFO unused_index on the new tables (new, empty). No new ERRORs or RLS warnings.
+- Build: APP_BUILD 2026.12.16-codenav to 2026.12.17-botwatch. tsc -b clean; 33 tools/test-*.ts: only the 3 known failures; production npm run build without VITE_ADMIN_DEMO (no demo logins in dist); dist 320 files.
+- Packages: /workspace/hybrd-releases/hybrd-dist-botwatch.zip, hybrd-source-botwatch.tar.gz (.env.example kept; no node_modules, dist, screenshots, other .env*, tools/usda). .git backup: /workspace/hybrd-deploy/git-backup-before-botwatch.
+- Pushes: source fa48345 to 16667b2; main a52525c to d8d49ec (fast-forward, README.md and .nojekyll kept).
+- Pages run 50024909413: success (09:51:14 to 09:51:43 UTC = 4:51 AM ET). GitHub lists its head SHA as a52525c, but the live site serves the new build.
+- Live: version.json build 2026.12.17-botwatch; 320/320 dist files byte-identical; main routes 200; admin/bots/, bots/, admin/code/, code/, unknown route: 404 with SPA shell (no static copy; same as earlier admin deep routes); all 6 media/*.mp4 200 and Range 206; config.js points at mlewgbvdwkvmajsigphz.
+- Jose: refresh or Cmd+Shift+R, then check Settings shows Build 2026.12.17-botwatch.
+
+## 2026-12-17 — Roadmap build (6 features) — LOCAL ONLY, NOT DEPLOYED
+Built locally in /workspace/hybrid-fit-app; nothing pushed to GitHub, nothing applied to Supabase (hybrd-beta). Awaiting Jose's go-live approval after previews.
+- Progressive overload: src/lib/overload.ts, TrendChart/Sparkline in components/charts.tsx, ExerciseDetail Progress card, components/StrengthProgress.tsx on Progress. Epley e1RM helpers in calc.ts.
+- PR badges + post-workout celebration: src/lib/prs.ts, components/PostWorkout.tsx (WorkoutDetail ?saved=1). Firsts = "Baselines set", milestones are exact facts only, confetti hidden under prefers-reduced-motion.
+- Template library (11 HYROX/hybrid/recovery sessions): src/data/workoutLibrary.ts, components/TemplateLibrary.tsx; Train tab "My workouts" renamed "Templates". HYROX stations moved to src/data/hyrox.ts.
+- Recovery prompts: src/lib/cooldown.ts (breathing / Post-Workout Downshift / stretch) on the post-workout screen. General wellness only.
+- Training calendar: src/lib/trainingCalendar.ts, lib/useCalendar.ts, pages/TrainingCalendar.tsx (/train/calendar), components/TodayTraining.tsx on Home. Suggestions only, with reasons; general wellness, not medical advice.
+- Hybrid Score monthly view: src/lib/scorePeriods.ts, ScorePage Week/Month toggle (/score?view=month): month average of daily scores, pillar averages + deltas, same-dates comparison, 6-month bars, last 4 weeks vs 4 before, strength-progress signal (shown beside the score, NOT added into hs-2).
+- Styles: src/train-progress.css (theme tokens only). Demo data extended to 12 weeks (sample.ts).
+- No migration needed (all derived client-side; library copies use existing templates table).
+- Tests: tools/test-overload.ts, tools/test-prs.ts, tools/test-calendar.ts. Suite: 33 pass + the 3 known failures (legal/safety theme tokens, share /a).
+- dist = production (non-demo) build from npm run build; /workspace/hybrd-work/roadmap/preview-dist = local-mode copy used for previews. Previews: /workspace/hybrd-previews/roadmap-*.png. Pre-work backup: /workspace/hybrd-work/roadmap/backup-before/.

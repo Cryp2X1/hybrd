@@ -66,7 +66,7 @@ export function BackyardTimer({ goal: goal0 = 12, lap: lap0 = 50 }: { goal?: num
       source: 'byu',
       laps: s.laps.map((l) => ({ sec: Math.round(l / 1000), distanceM: Math.round(YARD_M) })),
     };
-    upsert<Workout>('workouts', w); toast('Saved to history'); reset(); nav(`/train/workout/${w.id}`);
+    upsert<Workout>('workouts', w); toast('Saved to history'); reset(); nav(`/train/workout/${w.id}?saved=1`);
   };
   const avg = s.laps.length ? s.laps.reduce((a, b) => a + b, 0) / s.laps.length : 0;
   const dist = (y: number) => fmtByuDist(y, unit);

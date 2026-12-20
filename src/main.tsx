@@ -9,6 +9,7 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/700.css';
 import './styles.css';
 import './moderation.css';
+import './train-progress.css';
 import { App } from './App';
 import { AuthProvider } from './lib/auth';
 import { StoreProvider } from './lib/store';

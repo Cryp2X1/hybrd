@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 export function ScoreRing({ score, size = 200, label, sub, display, numSize }: { score: number | null; size?: number; label?: string; sub?: ReactNode; display?: ReactNode; numSize?: number }) {
   const r = 84, C = 2 * Math.PI * r, v = score ?? 0;
@@ -85,4 +85,70 @@ export function MacroBar({ label, value, target, unit = 'g', color }: { label: s
       <div className="pillar-track"><div className="pillar-fill" style={{ width: `${pct}%`, background: color }} /></div>
     </div>
   );
+}
+
+function useWidth<T extends HTMLElement>(fallback = 320) {
+  const ref = useRef<T>(null);
+  const [w, setW] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const set = () => setW(Math.max(120, Math.round(el.getBoundingClientRect().width)));
+    set();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+
+export interface TrendPoint { x: number; y: number; label: string; sub?: string }
+/**
+ * Time-scaled trend line with real dots (x = date, so gaps between sessions show as gaps). Tap or hover to read a point;
+ * arrow keys step through points. lower = smaller is better (times): the axis flips so "up" always means better.
+ */
+export function TrendChart({ points, fmt, lower, height = 170, label, bestIdx }: { points: TrendPoint[]; fmt: (v: number) => string; lower?: boolean; height?: number; label: string; bestIdx?: number }) {
+  const gid = 'tc' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const [ref, W] = useWidth<HTMLDivElement>();
+  const [sel, setSel] = useState<number | null>(null);
+  if (points.length < 2) return <div ref={ref} className="chart-empty muted">{points.length ? 'One session so far — log it again to see a trend.' : 'Not enough data yet — keep logging.'}</div>;
+  const padL = 8, padR = 8, top = 14, bottom = 22;
+  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), xr = x1 - x0 || 1;
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  const padY = (hi - lo) * 0.12 || Math.max(1, hi * 0.05); lo -= padY; hi += padY;
+  const yr = hi - lo || 1;
+  const X = (x: number) => padL + ((x - x0) / xr) * (W - padL - padR);
+  const Y = (y: number) => { const t = (y - lo) / yr; return top + (lower ? t : 1 - t) * (height - top - bottom); };
+  const pts = points.map((p) => [X(p.x), Y(p.y)] as const);
+  const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+  const area = path + 'L' + pts[pts.length - 1][0].toFixed(1) + ',' + (height - bottom) + 'L' + pts[0][0].toFixed(1) + ',' + (height - bottom) + 'Z';
+  const cur = sel ?? points.length - 1;
+  const pick = (clientX: number) => { const r = ref.current?.getBoundingClientRect(); if (!r) return; const x = clientX - r.left; let bi = 0; pts.forEach((p, i) => { if (Math.abs(p[0] - x) < Math.abs(pts[bi][0] - x)) bi = i; }); setSel(bi); };
+  const first = points[0], last = points[points.length - 1];
+  const aria = `${label}: ${points.length} sessions, from ${fmt(first.y)} on ${first.label} to ${fmt(last.y)} on ${last.label}.`;
+  return (
+    <div className="trend" ref={ref}>
+      <div className="trend-read" aria-live="polite"><b>{fmt(points[cur].y)}</b><span className="muted small">{points[cur].label}{points[cur].sub ? ' · ' + points[cur].sub : ''}{bestIdx === cur ? ' · best' : ''}</span></div>
+      <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} role="img" aria-label={aria} tabIndex={0}
+        onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)}
+        onKeyDown={(e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); setSel(Math.max(0, cur - 1)); } if (e.key === 'ArrowRight') { e.preventDefault(); setSel(Math.min(points.length - 1, cur + 1)); } }}>
+        <defs><linearGradient id={gid} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--yc)" stopOpacity=".28" /><stop offset="1" stopColor="var(--yc)" stopOpacity="0" /></linearGradient></defs>
+        {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={padL} x2={W - padR} y1={top + g * (height - top - bottom)} y2={top + g * (height - top - bottom)} stroke="var(--line)" strokeWidth="1" />)}
+        <path d={area} fill={`url(#${gid})`} />
+        <path d={path} fill="none" stroke="var(--yc)" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
+        <line x1={pts[cur][0]} x2={pts[cur][0]} y1={top - 6} y2={height - bottom} stroke="var(--line3)" strokeWidth="1" strokeDasharray="3 3" />
+        {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={i === cur ? 5.5 : bestIdx === i ? 4.5 : 3.2} fill={i === cur || bestIdx === i ? 'var(--yc)' : 'var(--card)'} stroke="var(--yc)" strokeWidth="2" />)}
+      </svg>
+      <div className="chart-labels spread"><span>{first.label}</span><span>{last.label}</span></div>
+    </div>
+  );
+}
+
+/** Tiny inline trend for list rows (decorative: the row text carries the numbers). */
+export function Sparkline({ values, lower, width = 72, height = 24 }: { values: number[]; lower?: boolean; width?: number; height?: number }) {
+  if (values.length < 2) return <svg width={width} height={height} aria-hidden="true" />;
+  const lo = Math.min(...values), hi = Math.max(...values), r = hi - lo || 1;
+  const pts = values.map((v, i) => [2 + (i / (values.length - 1)) * (width - 4), 3 + (lower ? (v - lo) / r : 1 - (v - lo) / r) * (height - 6)]);
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+  const l = pts[pts.length - 1];
+  return <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true"><path d={d} fill="none" stroke="var(--yc)" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" /><circle cx={l[0]} cy={l[1]} r="2.6" fill="var(--yc)" /></svg>;
 }

@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import type { BodyLog } from '../lib/types';
 import { Link } from 'react-router-dom';
 import { burnGoalOf, rangeBurn } from '../lib/burn';
+import { StrengthProgressCard } from '../components/StrengthProgress';
 
 export default function Progress() {
   const { data, profile, upsert, setProfile } = useStore();
@@ -48,7 +49,8 @@ export default function Progress() {
       </div>
       <div className="desk-grid">
         <div>
-          <Card><div className="card-head"><h3>Hybrid Score · 28 days</h3></div><LineChart data={scoreTrend} min={0} max={100} /></Card>
+          <Card><div className="card-head"><h3>Hybrid Score · 28 days</h3><Link className="link" to="/score?view=month">Monthly view →</Link></div><LineChart data={scoreTrend} min={0} max={100} /></Card>
+          <StrengthProgressCard />
           <Card className="steps-progress">
             <div className="card-head"><h3>Steps · {stepN} days</h3><Segmented small value={stepRange} onChange={setStepRange} options={[{ v: '7', label: '7 days' }, { v: '30', label: '30 days' }]} /></div>
             <BarChart data={stepSeries} goal={goal} fmt={(v) => `${Math.round(v / 1000)}k`} />

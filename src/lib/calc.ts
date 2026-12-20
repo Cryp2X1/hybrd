@@ -413,19 +413,27 @@ export function hybridScore(d: DataState, p: Profile, asOf = todayKey()): Hybrid
 }
 
 // ---------- personal records ----------
-export interface PR { key: string; label: string; value: string; date: string; raw: number }
+/** Estimated one-rep max (Epley 1985): weight × (1 + reps / 30). Only meaningful for sets of about 12 reps or fewer. */
+export const epley1RM = (kg: number, reps: number) => (reps <= 1 ? kg : kg * (1 + reps / 30));
+/** Rep-max estimates are only shown for sets of 1–12 reps and never for added-load bodyweight moves (weighted pull-up / dip). */
+export const e1rmOk = (exId: string, reps: number) => reps > 0 && reps <= 12 && !exId.startsWith('weighted-');
+/** wid = the workout that set it; lower = smaller is better (times, paces). */
+export interface PR { key: string; label: string; value: string; date: string; raw: number; wid?: string; lower?: boolean }
 export function personalRecords(d: DataState, u: Units, wU: Units = u): PR[] {
   const out: Record<string, PR> = {};
+  let wid = '';
   const better = (key: string, label: string, raw: number, value: string, date: string, lowerIsBetter = false) => {
     const cur = out[key];
-    if (!cur || (lowerIsBetter ? raw < cur.raw : raw > cur.raw)) out[key] = { key, label, raw, value, date };
+    if (!cur || (lowerIsBetter ? raw < cur.raw : raw > cur.raw)) out[key] = { key, label, raw, value, date, wid, ...(lowerIsBetter ? { lower: true } : {}) };
   };
   for (const w of d.workouts) {
+    if (w.deleted) continue;
+    wid = w.id;
     for (const ex of w.exercises || []) for (const s of ex.sets) {
       if (s.weightKg && s.reps) {
         better(`w:${ex.exId}`, `${ex.name} — heaviest`, s.weightKg, `${fmtW(s.weightKg, wU)} × ${s.reps}`, w.date);
-        if (s.reps <= 12 && !ex.exId.startsWith('weighted-')) { // added-load lifts: no 1RM estimate
-          const e = s.weightKg * (1 + s.reps / 30); better(`e:${ex.exId}`, `${ex.name} — est. 1RM`, e, fmtW(e, wU), w.date); }
+        if (e1rmOk(ex.exId, s.reps)) { // added-load lifts: no 1RM estimate
+          const e = epley1RM(s.weightKg, s.reps); better(`e:${ex.exId}`, `${ex.name} — est. 1RM`, e, fmtW(e, wU), w.date); }
       } else if (s.reps) better(`r:${ex.exId}`, `${ex.name} — most reps`, s.reps, `${s.reps} reps`, w.date);
       if (s.timeSec && !s.reps && !s.distanceM) better(`t:${ex.exId}`, `${ex.name} — longest hold`, s.timeSec, fmtTime(s.timeSec), w.date);
     }

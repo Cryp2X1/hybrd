@@ -53,6 +53,7 @@ const MeditateSession = lazy(() => import('./pages/MeditateSession'));
 const MeditateLesson = lazy(() => import('./pages/MeditateLesson'));
 const UltraSetup = lazy(() => import('./pages/UltraSetup'));
 const Progress = lazy(() => import('./pages/Progress'));
+const TrainingCalendar = lazy(() => import('./pages/TrainingCalendar'));
 const Burn = lazy(() => import('./pages/Burn'));
 const Me = lazy(() => import('./pages/Me'));
 const Challenges = lazy(() => import('./pages/Challenges'));
@@ -202,6 +203,7 @@ export function App() {
             <Route path="/train/program/:id" element={<ProgramDetail />} />
             <Route path="/train/exercise/:id" element={<ExerciseDetail />} />
             <Route path="/train/log" element={<Logger />} />
+            <Route path="/train/calendar" element={<TrainingCalendar />} />
             <Route path="/train/workout/:id" element={<WorkoutDetail />} />
             <Route path="/record" element={<ConsentGate kind="location" skip={/[?&](type=indoor-cycle|kind=indoor)\b/.test(loc.search)} title="Record" declined={<Card><h3>GPS recording is off</h3><p className="muted small">You chose not to share precise location, so Record can’t draw routes or measure distance. You can still log any workout without GPS.</p><div className="row gap8 wrap"><NavLink className="btn y" to="/train/log">Log a workout</NavLink><NavLink className="btn" to="/timers">Timers</NavLink></div></Card>}><Record /></ConsentGate>} />
             <Route path="/routes" element={<RoutesPage />} />

@@ -13,6 +13,7 @@ import { activityLabel, fmtDist, fmtTime, isBikeType, isGpsType, typeLabel, WORK
 import { PHASE_LABEL, activeUltra, currentWeekIdx, daysBetween, fmtByuWorkoutDist, isByuWorkout, planOf, resolveByuUnit } from '../lib/ultra';
 import { SourceBadge } from '../components/SourceBadge';
 import MeditateHub from '../components/MeditateHub';
+import { TemplateLibrary } from '../components/TemplateLibrary';
 import { isMedLog, medStats } from '../lib/meditate';
 
 type Tab = 'programs' | 'meditate' | 'library' | 'templates' | 'history';
@@ -66,8 +67,8 @@ export default function Train() {
           <UltraCard id="ultra-entry" />
         </>;
   return (
-    <Page title="Train" kicker="Programs · Library · Log" wide actions={<Link className="btn sm y" to="/train/log"><Icon name="plus" size={18} />Log</Link>}>
-      <Segmented value={tab} onChange={(v) => setSp({ tab: v })} options={[{ v: 'programs', label: 'Programs' }, { v: 'meditate', label: 'Meditate' }, { v: 'library', label: 'Exercises' }, { v: 'templates', label: 'My workouts' }, { v: 'history', label: 'History' }]} />
+    <Page title="Train" kicker="Programs · Library · Log" wide actions={<><Link className="icon-btn" to="/train/calendar" aria-label="Training calendar" title="Training calendar" data-testid="train-calendar"><Icon name="calendar" size={18} /></Link><Link className="btn sm y" to="/train/log"><Icon name="plus" size={18} />Log</Link></>}>
+      <Segmented value={tab} onChange={(v) => setSp({ tab: v })} options={[{ v: 'programs', label: 'Programs' }, { v: 'meditate', label: 'Meditate' }, { v: 'library', label: 'Exercises' }, { v: 'templates', label: 'Templates' }, { v: 'history', label: 'History' }]} />
 
       {tab === 'programs' && <>
         <CoachCard where="train" />
@@ -102,13 +103,15 @@ export default function Train() {
       </>}
 
       {tab === 'templates' && <>
-        <p className="muted small">Build any session — a calisthenics circuit, a run + burpee brick, a HYROX station day — in the logger and tap “Save as template”.</p>
+        <TemplateLibrary />
+        <div className="tier-head"><h2>My templates</h2></div>
+        <p className="muted small">Build any session — a calisthenics circuit, a run + burpee brick, a HYROX station day — in the logger and tap “Save as template”, or save one from the library above.</p>
         <Card>
           {data.templates.length ? data.templates.map((t) => (
             <div key={t.id} className="row" style={{ borderBottom: '1px solid var(--line)', padding: '10px 0' }}>
               <Link to={`/train/log?template=${t.id}`} className="row-main" style={{ flex: 1 }}><span className="row-title">{t.name}</span><span className="row-sub">{typeLabel(t.type)} · {t.exercises.length} exercises</span></Link>
               <Link className="btn sm y" to={`/train/log?template=${t.id}`}>Start</Link>
-              <button className="icon-btn" aria-label="Delete template" onClick={async () => { if (await askConfirm({ title: 'Delete this template?', body: `“${t.name}” will be removed from My workouts. Workouts you already logged with it stay in your history.`, facts: compactFacts([countFact(t.exercises.length, 'exercise')]), confirmLabel: 'Delete template', cancelLabel: 'Keep it', permanent: true, icon: 'trash' })) remove('templates', t.id); }}><Icon name="trash" size={18} /></button>
+              <button className="icon-btn" aria-label="Delete template" onClick={async () => { if (await askConfirm({ title: 'Delete this template?', body: `“${t.name}” will be removed from My templates. Workouts you already logged with it stay in your history.`, facts: compactFacts([countFact(t.exercises.length, 'exercise')]), confirmLabel: 'Delete template', cancelLabel: 'Keep it', permanent: true, icon: 'trash' })) remove('templates', t.id); }}><Icon name="trash" size={18} /></button>
             </div>)) : <Empty title="No saved workouts yet" icon="layers"><Link className="link" to="/train/log">Open the workout builder →</Link></Empty>}
         </Card>
       </>}

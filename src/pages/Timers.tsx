@@ -30,7 +30,7 @@ function useSaveTimed() {
   return (title: string, type: WorkoutType, sec: number, notes?: string, extra?: Partial<Workout>) => {
     const w: Workout = { id: uid(), updatedAt: Date.now(), date: new Date(Date.now() - sec * 1000).toISOString(), type, title, durationSec: Math.round(sec), rpe: 8, notes, source: 'timer', ...(type === 'indoor-cycle' ? { bikeKind: 'indoor' as const } : {}), ...extra };
     attachHr(w, profile, Date.now() - sec * 1000);
-    upsert<Workout>('workouts', w); toast('Saved to history'); nav(`/train/workout/${w.id}`);
+    upsert<Workout>('workouts', w); toast('Saved to history'); nav(`/train/workout/${w.id}?saved=1`);
   };
 }
 

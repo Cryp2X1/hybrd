@@ -21,6 +21,7 @@ import { YARD_EXPLAIN, fmtByuDist, fmtByuEquals, fmtByuPace, fmtByuWorkoutDist, 
 import { Icon } from '../components/Icon';
 import { HrSummary } from '../components/HeartRate';
 import { SourceBadge } from '../components/SourceBadge';
+import { PostWorkout, WorkoutPRStrip } from '../components/PostWorkout';
 const MapView = lazy(() => import('../components/MapView').then((m) => ({ default: m.MapView })));
 
 export default function WorkoutDetail() {
@@ -89,13 +90,14 @@ export default function WorkoutDetail() {
 
   return (
     <Page title={w.title} kicker={`${activityLabel(w)} · ${new Date(w.date).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`} back actions={<><button className="icon-btn" aria-label="Edit activity" onClick={() => setEditOpen(true)} data-testid="act-edit"><Icon name="edit" size={18} /></button><button className="icon-btn" aria-label="Delete" onClick={del}><Icon name="trash" size={18} /></button></>}>
-      {saved && <div className="card act-saved" data-testid="act-saved"><div className="act-saved-t"><Icon name="check" size={20} /><div><b>Activity saved</b><div className="muted small">Share it with friends, post it to your feed, or send it to other apps.</div></div></div><div className="row gap8"><button className="btn y" onClick={() => setShareOpen(true)} data-testid="act-share-cta"><Icon name="share" size={18} />Share</button><button className="btn ghost" onClick={() => setSp({}, { replace: true })}>Done</button></div></div>}
+      {saved && <PostWorkout w={w} onShare={() => setShareOpen(true)} onDone={() => setSp({}, { replace: true })} />}
       <div className="act-meta" data-testid="act-meta">
         <span className={`pill ${w.visibility && w.visibility !== 'only-me' ? 'yellow' : ''}`}><Icon name={w.visibility === 'public' ? 'globe' : w.visibility === 'friends' ? 'users' : 'lock'} size={13} />{visibilityLabel(w.visibility)}</span>
         {route && <span className="pill"><Icon name={mp.hideMap ? 'eyeoff' : 'shield'} size={13} />{mp.hideMap ? 'Map hidden' : mp.hideEnds ? 'Start & end hidden' : 'Full route shown'}</span>}
         {gearName && <span className="pill"><Icon name={isBikeType(w.type) ? 'bike' : 'run'} size={13} />{gearName}</span>}
         <button className="btn sm y act-share" onClick={() => setShareOpen(true)} data-testid="act-share"><Icon name="share" size={16} />Share</button>
       </div>
+      {!saved && <WorkoutPRStrip w={w} />}
       {w.description && <p className="act-desc" data-testid="act-desc">{w.description}</p>}
       {photoItems.length > 0 && <div className="act-photos" data-testid="act-photos">{photoItems.map((it) => <ActPhoto key={it.id} it={it} />)}</div>}
       {w.source === 'file' && <div className="row gap8 wrap" style={{ marginBottom: 12, alignItems: 'center' }} data-testid="source-row"><SourceBadge w={w} /></div>}

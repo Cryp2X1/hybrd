@@ -123,7 +123,7 @@ export default function Onboarding() {
           </div>
           <p className="muted small">Not medical advice. If you have a health condition, are pregnant, or have a history of disordered eating, talk to a doctor or registered dietitian before changing how you eat.</p>
           <button className="btn block" disabled={busy} onClick={() => finish(true)}>{busy ? 'Building demo near you…' : 'Explore with sample data first'}</button>
-          <p className="muted small" style={{ marginTop: 6 }}>Adds 4 weeks of clearly-marked demo workouts and meals, with demo routes drawn around your area (we may ask for location once). Remove them in Me › Data.</p>
+          <p className="muted small" style={{ marginTop: 6 }}>Adds 12 weeks of clearly-marked demo workouts and a week of meals, with demo routes drawn around your area (we may ask for location once). Remove them in Me › Data.</p>
         </>}
       </div>
       <div className="onb-foot">

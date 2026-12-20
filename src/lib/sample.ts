@@ -40,6 +40,15 @@ export function buildSample(weightKg: number, center: [number, number]): Partial
     [-4, 'strength', 'Lower Strength', 55, 8], [-3, 'cycle', '4 × 4 min Intervals', 50, 8, 21.8], [-2, 'run', 'Long Run', 70, 5, 12.0], [-1, 'calisthenics', 'Calisthenics A · Push + Legs', 40, 7],
     [0, 'run', 'Easy Run', 31, 4, 5.2],
   ];
+  // Eight earlier weeks (a lighter base block) so progress charts, the monthly Hybrid Score and period comparisons have history.
+  const early: typeof plan = [];
+  for (let wk = 0; wk < 8; wk++) {
+    const b = -84 + wk * 7;
+    early.push([b, 'calisthenics', wk % 2 ? 'Calisthenics B · Pull + Core' : 'Calisthenics A · Push + Legs', 38, 7], [b + 1, 'run', 'Easy Run', 30, 4, 4.4 + wk * 0.1],
+      [b + 2, 'strength', wk % 2 ? 'Upper Strength' : 'Lower Strength', 50, 7], [b + 4, 'hyrox', 'Station Strength', 55, 8], [b + 5, 'rest', 'Rest day', 0, 0]);
+    if (wk % 2 === 1) early.push([b + 6, 'run', 'Long Run', 55 + wk, 5, 8.2 + wk * 0.25]);
+  }
+  plan.unshift(...early);
   plan.forEach(([off, type, title, min, rpe, km], i) => {
     const day = addDays(today, off);
     const start = new Date(`${day}T${off === 0 ? '06' : String(6 + (i % 3) * 5).padStart(2, '0')}:30:00`);
@@ -66,22 +75,24 @@ export function buildSample(weightKg: number, center: [number, number]): Partial
         w.steps = Math.round(cad * min); w.cadence = cad; w.stepsSource = 'sensor';
       }
     }
+    const wk = Math.floor((off + 84) / 7); // 0 (12 weeks ago) → 12 (this week): gentle, realistic progression
     if (type === 'calisthenics') w.exercises = [
-      { exId: 'push-up', name: 'Push-up', sets: [15, 14, 12, 12].map((r) => ({ reps: r + Math.floor((27 + off) / 7), done: true })) },
-      { exId: 'pull-up', name: 'Pull-up', sets: [8, 7, 6].map((r) => ({ reps: r + Math.floor((27 + off) / 9), done: true })) },
+      { exId: 'push-up', name: 'Push-up', sets: [11, 10, 9, 9].map((r) => ({ reps: r + Math.floor(wk * 0.6), done: true })) },
+      { exId: 'pull-up', name: 'Pull-up', sets: [5, 4, 4].map((r) => ({ reps: r + Math.floor(wk / 3), done: true })) },
       { exId: 'air-squat', name: 'Air squat', sets: [20, 20, 20].map((r) => ({ reps: r, done: true })) },
-      { exId: 'plank', name: 'Plank', sets: [60, 60].map((s) => ({ timeSec: s + (27 + off) * 2, done: true })) },
+      { exId: 'plank', name: 'Plank', sets: [45, 45].map((s) => ({ timeSec: s + wk * 4, done: true })) },
     ];
     if (type === 'strength') w.exercises = title.startsWith('Lower') ? [
-      { exId: 'back-squat', name: 'Back squat', sets: [1, 2, 3, 4].map(() => ({ reps: 5, weightKg: 100 + Math.round((27 + off) / 7) * 5, done: true })) },
-      { exId: 'rdl', name: 'Romanian deadlift', sets: [1, 2, 3].map(() => ({ reps: 8, weightKg: 80 + Math.round((27 + off) / 7) * 2.5, done: true })) },
+      { exId: 'back-squat', name: 'Back squat', sets: [1, 2, 3, 4].map(() => ({ reps: 5, weightKg: 85 + wk * 2.5, done: true })) },
+      { exId: 'rdl', name: 'Romanian deadlift', sets: [1, 2, 3].map(() => ({ reps: 8, weightKg: 70 + Math.round(wk / 2) * 2.5, done: true })) },
     ] : [
-      { exId: 'bench', name: 'Bench press', sets: [1, 2, 3, 4].map(() => ({ reps: 6, weightKg: 80 + Math.round((27 + off) / 7) * 2.5, done: true })) },
-      { exId: 'pull-up', name: 'Pull-up', sets: [1, 2, 3, 4].map(() => ({ reps: 8, weightKg: 5, done: true })) },
+      { exId: 'bench', name: 'Bench press', sets: [1, 2, 3, 4].map(() => ({ reps: 6, weightKg: 65 + Math.round(wk / 2) * 2.5, done: true })) },
+      { exId: 'weighted-pull-up', name: 'Weighted pull-up', sets: [1, 2, 3, 4].map(() => ({ reps: 5, weightKg: 2.5 + Math.floor(wk / 3) * 2.5, done: true })) },
     ];
     if (type === 'hyrox' || type === 'hybrid') w.exercises = [
-      { exId: 'wall-ball', name: 'Wall balls', sets: [25, 25, 25, 25].map((r) => ({ reps: r, weightKg: 6, done: true })) },
-      { exId: 'sb-lunge', name: 'Sandbag lunges', sets: [1, 2].map(() => ({ distanceM: 50, weightKg: 20, done: true })) },
+      { exId: 'wall-ball', name: 'Wall balls', sets: [20, 20, 20, 20].map((r) => ({ reps: r + Math.floor(wk / 2), weightKg: 6, done: true })) },
+      { exId: 'sled-push', name: 'Sled push', sets: [1, 2].map(() => ({ distanceM: 25, timeSec: 100 - wk * 2, weightKg: 120 + Math.floor(wk / 3) * 5, done: true })) },
+      { exId: 'sb-lunge', name: 'Sandbag lunges', sets: [1, 2].map(() => ({ distanceM: 50, timeSec: 150 - wk * 2, weightKg: 20, done: true })) },
       { exId: 'run-intervals', name: 'Run intervals', sets: [1, 2, 3, 4].map(() => ({ distanceM: 1000, timeSec: 285, done: true })) },
     ];
     w.kcal = estKcal(w, weightKg);
@@ -90,6 +101,10 @@ export function buildSample(weightKg: number, center: [number, number]): Partial
   // A full HYROX simulation
   const simSplits = [292, 318, 205, 248, 301, 229, 322, 268, 312, 101, 309, 204, 318, 275, 334, 412].map((sec, k) => ({ label: k % 2 === 0 ? `Run ${k / 2 + 1}` : ['SkiErg', 'Sled Push', 'Sled Pull', 'Burpee Broad Jumps', 'Rowing', 'Farmers Carry', 'Sandbag Lunges', 'Wall Balls'][(k - 1) / 2], sec }));
   const simDay = addDays(today, -10);
+  // An earlier sim (about 6% slower) so HYROX station trends have a race-distance comparison
+  const earlySplits = simSplits.map((s) => ({ ...s, sec: Math.round(s.sec * 1.06) }));
+  const earlyDay = addDays(today, -52);
+  workouts.push({ id: `${SAMPLE_TAG}-sim0`, updatedAt: Date.now(), date: new Date(`${earlyDay}T09:00:00`).toISOString(), type: 'hyrox', title: 'HYROX Simulation', durationSec: earlySplits.reduce((a, s) => a + s.sec, 0), rpe: 9, splits: earlySplits, source: 'hyrox-sim', kcal: estKcal({ type: 'hyrox', durationSec: 4715, rpe: 9 }, weightKg) });
   workouts.push({ id: `${SAMPLE_TAG}-sim`, updatedAt: Date.now(), date: new Date(`${simDay}T09:00:00`).toISOString(), type: 'hyrox', title: 'HYROX Simulation', durationSec: simSplits.reduce((a, s) => a + s.sec, 0), rpe: 9, splits: simSplits, source: 'hyrox-sim', kcal: estKcal({ type: 'hyrox', durationSec: 4448, rpe: 9 }, weightKg) });
 
   type R = { id: string; name: string; perServing: { kcal: number; protein: number; carbs: number; fat: number } };

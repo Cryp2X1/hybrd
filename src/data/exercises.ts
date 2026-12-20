@@ -91,3 +91,7 @@ export const exById = (id: string) => EXERCISES.find((x) => x.id === id);
 export const CATS: { v: ExCat; label: string }[] = [
   { v: 'calisthenics', label: 'Calisthenics' }, { v: 'strength', label: 'Strength' }, { v: 'core', label: 'Core' }, { v: 'hyrox', label: 'HYROX stations' }, { v: 'cardio', label: 'Cardio' },
 ];
+
+/** Program sessions and library templates share one block shape: N empty sets pre-filled with the targets. */
+export const blocksToExercises = (blocks: { exId: string; sets: number; reps?: number; timeSec?: number; distanceM?: number; note?: string }[]): import('../lib/types').ExerciseEntry[] =>
+  blocks.map((b) => ({ exId: b.exId, name: exById(b.exId)?.name || b.exId, note: b.note, sets: Array.from({ length: b.sets }, () => ({ reps: b.reps, timeSec: b.timeSec, distanceM: b.distanceM })) }));
