@@ -1,0 +1,743 @@
+/* ======================================================================
+   HYBRD Visual Polish & Tactile Micro-Interactions
+   Theme tokens only (Dark & Light), zero raw hex colours, GPU-composited motion.
+   ====================================================================== */
+
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-fast: 140ms;
+  --t-med: 220ms;
+}
+
+/* ---------- Typography, Optical Tracking & Tabular Numerals ---------- */
+body {
+  text-rendering: optimizeLegibility;
+  -moz-osx-font-smoothing: grayscale;
+}
+h1 {
+  letter-spacing: 0.015em;
+  line-height: 1.00;
+}
+h2, h3 {
+  letter-spacing: 0.018em;
+}
+.kicker {
+  font-weight: 600;
+  letter-spacing: 0.15em;
+}
+.stat-v,
+.sr-num,
+.pillar-top b,
+.row-right,
+.big-num,
+.pw-pr-v,
+.ovl-chip,
+.trend-read b,
+.hc-code {
+  font-variant-numeric: tabular-nums;
+}
+.card-head {
+  margin-bottom: 14px;
+}
+.card-head a,
+.link {
+  transition: opacity var(--t-fast) ease, transform var(--t-fast) var(--ease-spring);
+}
+@media (hover: hover) {
+  .card-head a:hover,
+  .link:hover {
+    opacity: 0.85;
+  }
+}
+
+/* ---------- Crisp Layered Surfaces & Specular Hairlines ---------- */
+.card {
+  box-shadow:
+    inset 0 1px 0 rgba(var(--ovrgb), 0.065),
+    0 12px 30px -20px var(--shadow);
+  transition:
+    border-color var(--t-fast) var(--ease-spring),
+    box-shadow var(--t-med) var(--ease-spring),
+    transform var(--t-fast) var(--ease-spring),
+    background-color var(--t-fast) ease;
+}
+.card.hero {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(var(--yrgb), 0.12), transparent 58%),
+    linear-gradient(180deg, color-mix(in srgb, var(--card2) 48%, var(--card)), var(--card));
+  border-color: var(--line2);
+  box-shadow:
+    inset 0 1px 0 rgba(var(--ovrgb), 0.10),
+    0 18px 42px -24px var(--shadow);
+}
+.card.y {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--y2) 85%, transparent),
+    0 12px 30px -16px rgba(var(--yrgb), 0.45);
+}
+
+[data-theme="light"] .card {
+  box-shadow:
+    0 1px 2px rgba(var(--ovrgb), 0.045),
+    0 10px 26px -16px rgba(var(--ovrgb), 0.10);
+}
+[data-theme="light"] .card.hero {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(var(--yrgb), 0.10), transparent 58%),
+    linear-gradient(180deg, var(--card), var(--card));
+  box-shadow:
+    0 2px 4px rgba(var(--ovrgb), 0.05),
+    0 14px 34px -18px rgba(var(--ovrgb), 0.14);
+}
+
+.stat {
+  box-shadow: inset 0 1px 0 rgba(var(--ovrgb), 0.05);
+  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease;
+}
+[data-theme="light"] .stat {
+  box-shadow: 0 1px 2px rgba(var(--ovrgb), 0.035);
+}
+.stat.accent {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--y2) 85%, transparent),
+    0 10px 24px -14px rgba(var(--yrgb), 0.48);
+}
+
+.banner {
+  box-shadow: inset 0 1px 0 rgba(var(--ovrgb), 0.05);
+}
+[data-theme="light"] .banner {
+  box-shadow: 0 1px 3px rgba(var(--ovrgb), 0.04);
+}
+
+.pill {
+  box-shadow: inset 0 1px 0 rgba(var(--ovrgb), 0.04);
+}
+
+/* Clickable cards */
+.card.click {
+  position: relative;
+}
+@media (hover: hover) {
+  .card.click:hover {
+    border-color: var(--line3);
+    transform: translateY(-1.5px);
+    box-shadow:
+      inset 0 1px 0 rgba(var(--ovrgb), 0.10),
+      0 16px 36px -18px var(--shadow);
+  }
+  [data-theme="light"] .card.click:hover {
+    box-shadow:
+      0 2px 6px rgba(var(--ovrgb), 0.06),
+      0 16px 34px -16px rgba(var(--ovrgb), 0.14);
+  }
+}
+.card.click:active,
+.card.click.hy-pressed {
+  transform: scale(0.988) translateY(0);
+}
+
+/* ---------- Unified Interactive Anchoring & Focus Ring ---------- */
+.btn,
+.icon-btn,
+.chip,
+.seg button,
+.unit-tog button,
+.stepper button,
+.side-nav a,
+.bottom-nav a,
+.bottom-nav a.rec .rec-btn,
+.top-dm,
+.top-coach,
+.top-help,
+.top-set,
+.top-av,
+.desk-dm,
+.desk-help,
+.side-help,
+.hc-ic,
+.hc-ticket,
+.row-link,
+.pw-opt,
+.cal-day,
+.cal-mini-day,
+.tpl-card,
+.cf-btn {
+  position: relative;
+  transition:
+    transform var(--t-fast) var(--ease-spring),
+    background-color var(--t-fast) ease,
+    border-color var(--t-fast) ease,
+    box-shadow var(--t-med) var(--ease-spring),
+    color var(--t-fast) ease,
+    opacity var(--t-fast) ease;
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.chip:focus-visible,
+.seg button:focus-visible,
+.unit-tog button:focus-visible,
+.stepper button:focus-visible,
+.side-nav a:focus-visible,
+.bottom-nav a:focus-visible,
+.top-dm:focus-visible,
+.top-coach:focus-visible,
+.top-help:focus-visible,
+.top-set:focus-visible,
+.desk-dm:focus-visible,
+.desk-help:focus-visible,
+.row-link:focus-visible,
+.pw-opt:focus-visible,
+.hc-ticket:focus-visible {
+  outline: 2px solid var(--ya);
+  outline-offset: 2px;
+}
+
+/* ---------- Premium Button System & Tactile Press Physics ---------- */
+.btn:not(.y):not(.ghost):not(.danger) {
+  box-shadow:
+    inset 0 1px 0 rgba(var(--ovrgb), 0.07),
+    0 2px 8px -4px var(--shadow);
+}
+[data-theme="light"] .btn:not(.y):not(.ghost):not(.danger) {
+  background: var(--card);
+  box-shadow:
+    0 1px 2px rgba(var(--ovrgb), 0.05),
+    0 4px 12px -6px rgba(var(--ovrgb), 0.08);
+}
+
+.btn.y,
+.side-nav .side-cta {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--y2) 85%, transparent),
+    0 6px 18px -8px rgba(var(--yrgb), 0.50);
+}
+
+@media (hover: hover) {
+  .btn:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+  .btn:not(.y):not(.ghost):not(.danger):not(:disabled):hover {
+    background: var(--hov);
+    border-color: var(--line3);
+    box-shadow:
+      inset 0 1px 0 rgba(var(--ovrgb), 0.10),
+      0 8px 20px -10px var(--shadow);
+  }
+  [data-theme="light"] .btn:not(.y):not(.ghost):not(.danger):not(:disabled):hover {
+    background: var(--hov);
+    box-shadow:
+      0 2px 4px rgba(var(--ovrgb), 0.06),
+      0 8px 18px -8px rgba(var(--ovrgb), 0.12);
+  }
+  .btn.y:not(:disabled):hover,
+  .side-nav .side-cta:hover {
+    transform: translateY(-1.5px);
+    background: var(--y2);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--y2) 95%, transparent),
+      0 10px 26px -8px rgba(var(--yrgb), 0.62);
+  }
+  .btn.ghost:not(:disabled):hover {
+    background: rgba(var(--ovrgb), 0.05);
+    border-color: var(--line3);
+  }
+}
+
+.btn:not(:disabled):active,
+.btn:not(:disabled).hy-pressed,
+.side-nav .side-cta:active,
+.side-nav .side-cta.hy-pressed {
+  transform: scale(0.962) translateY(0.5px);
+}
+.btn.y:not(:disabled):active,
+.btn.y:not(:disabled).hy-pressed,
+.side-nav .side-cta:active,
+.side-nav .side-cta.hy-pressed {
+  box-shadow:
+    inset 0 1px 2px color-mix(in srgb, var(--ink) 18%, transparent),
+    0 2px 8px -3px rgba(var(--yrgb), 0.35);
+}
+
+/* Compact icon buttons & topbar controls */
+.icon-btn,
+.hc-ic,
+.stepper button {
+  box-shadow: inset 0 1px 0 rgba(var(--ovrgb), 0.06);
+}
+[data-theme="light"] .icon-btn,
+[data-theme="light"] .hc-ic,
+[data-theme="light"] .stepper button {
+  box-shadow: 0 1px 2px rgba(var(--ovrgb), 0.05);
+}
+@media (hover: hover) {
+  .icon-btn:not(:disabled):hover,
+  .hc-ic:not(:disabled):hover,
+  .stepper button:not(:disabled):hover,
+  .top-coach:hover,
+  .top-help:hover,
+  .top-set:hover,
+  .desk-help:hover,
+  .desk-dm:hover,
+  .side-help:hover {
+    transform: translateY(-1px);
+    border-color: var(--line3);
+  }
+  .topbar .top-dm:hover {
+    transform: translateY(-1px) scale(1.03);
+    box-shadow: 0 6px 18px -4px rgba(var(--yrgb), 0.55);
+  }
+}
+.icon-btn:not(:disabled):active,
+.icon-btn:not(:disabled).hy-pressed,
+.hc-ic:not(:disabled):active,
+.hc-ic:not(:disabled).hy-pressed,
+.stepper button:not(:disabled):active,
+.stepper button:not(:disabled).hy-pressed,
+.top-coach:active,
+.top-coach.hy-pressed,
+.top-help:active,
+.top-help.hy-pressed,
+.top-set:active,
+.top-set.hy-pressed,
+.top-av:active,
+.top-av.hy-pressed,
+.topbar .top-dm:active,
+.topbar .top-dm.hy-pressed {
+  transform: scale(0.91);
+}
+.desk-help:active,
+.desk-help.hy-pressed,
+.desk-dm:active,
+.desk-dm.hy-pressed,
+.side-help:active,
+.side-help.hy-pressed,
+.cf-btn:active,
+.cf-btn.hy-pressed {
+  transform: scale(0.96);
+}
+
+/* Segmented controls & unit toggles */
+.seg,
+.unit-tog {
+  box-shadow: inset 0 1px 2px rgba(var(--ovrgb), 0.05);
+}
+.seg button.on,
+.unit-tog button.on {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--y2) 80%, transparent),
+    0 3px 12px -4px rgba(var(--yrgb), 0.50);
+}
+@media (hover: hover) {
+  .seg button:not(.on):hover,
+  .unit-tog button:not(.on):hover {
+    color: var(--fg);
+    background: rgba(var(--ovrgb), 0.04);
+  }
+}
+.seg button:active,
+.seg button.hy-pressed,
+.unit-tog button:active,
+.unit-tog button.hy-pressed {
+  transform: scale(0.96);
+}
+
+/* Chips */
+.chip {
+  box-shadow: inset 0 1px 0 rgba(var(--ovrgb), 0.05);
+}
+[data-theme="light"] .chip:not(.on) {
+  box-shadow: 0 1px 2px rgba(var(--ovrgb), 0.04);
+}
+.chip.on {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--y2) 80%, transparent),
+    0 4px 14px -6px rgba(var(--yrgb), 0.48);
+}
+@media (hover: hover) {
+  .chip:not(.on):hover {
+    transform: translateY(-1px);
+    border-color: var(--line3);
+    background: var(--hov);
+  }
+}
+.chip:active,
+.chip.hy-pressed {
+  transform: scale(0.95);
+}
+
+/* Row links & interactive tiles */
+.row-link {
+  border-radius: 12px;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin-left: -4px;
+  margin-right: -4px;
+}
+@media (hover: hover) {
+  .row-link:hover {
+    background: rgba(var(--ovrgb), 0.035);
+  }
+  .pw-opt:hover,
+  .hc-ticket:hover,
+  .tpl-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--line3);
+  }
+}
+.row-link:active,
+.row-link.hy-pressed,
+.pw-opt:active,
+.pw-opt.hy-pressed,
+.hc-ticket:active,
+.hc-ticket.hy-pressed,
+.tpl-card:active,
+.tpl-card.hy-pressed,
+.cal-day:active,
+.cal-day.hy-pressed,
+.cal-mini-day:active,
+.cal-mini-day.hy-pressed {
+  transform: scale(0.985);
+}
+
+/* Spring toggle switch */
+.switch {
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+.switch::after {
+  box-shadow: 0 1px 4px var(--shadow);
+  transition: transform 240ms var(--ease-pop), background-color 180ms ease;
+}
+.switch:active::after {
+  transform: scale(0.92);
+}
+.switch.on:active::after {
+  transform: translateX(20px) scale(0.92);
+}
+
+/* ---------- Inputs & Form Polish ---------- */
+.input,
+.field input,
+.field select,
+.field textarea {
+  transition: border-color var(--t-fast) ease, box-shadow var(--t-fast) ease, background-color var(--t-fast) ease;
+}
+.input:focus,
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: var(--y);
+  box-shadow: 0 0 0 3px rgba(var(--yrgb), 0.18);
+}
+
+/* ---------- Progress Bars & Score Polish ---------- */
+.pillar-track {
+  box-shadow: inset 0 1px 2px rgba(var(--ovrgb), 0.08);
+}
+.pillar-fill {
+  transition: width 700ms var(--ease-spring);
+}
+
+/* ---------- Elevated Navigation Chrome ---------- */
+.brand-mark {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--y2) 85%, transparent),
+    0 4px 12px -4px rgba(var(--yrgb), 0.50);
+}
+
+/* Mobile bottom nav */
+.bottom-nav {
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  box-shadow: 0 -8px 28px -16px var(--shadow);
+}
+.bottom-nav a:not(.rec)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 24px;
+  height: 3px;
+  border-radius: 0 0 99px 99px;
+  background: var(--y);
+  transform: translateX(-50%) scaleX(0);
+  opacity: 0;
+  transition: transform 220ms var(--ease-spring), opacity 180ms ease;
+}
+.bottom-nav a.active:not(.rec)::before {
+  transform: translateX(-50%) scaleX(1);
+  opacity: 1;
+}
+.bottom-nav a svg {
+  transition: transform var(--t-fast) var(--ease-spring), color var(--t-fast) ease;
+}
+.bottom-nav a.active:not(.rec) svg {
+  transform: translateY(-1px);
+}
+.bottom-nav a:not(.rec):active svg,
+.bottom-nav a:not(.rec).hy-pressed svg {
+  transform: scale(0.86);
+}
+.bottom-nav a.rec .rec-btn {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--y2) 90%, transparent),
+    0 8px 26px -4px rgba(var(--yrgb), 0.38),
+    0 0 0 5px var(--bg);
+}
+.bottom-nav a.rec:active .rec-btn,
+.bottom-nav a.rec .rec-btn.hy-pressed {
+  transform: scale(0.90);
+}
+
+/* Desktop Mac sidebar */
+@media (min-width: 960px) {
+  .side-nav {
+    box-shadow: inset -1px 0 0 var(--line);
+  }
+  .side-nav a:not(.side-cta) {
+    transition:
+      transform var(--t-fast) var(--ease-spring),
+      background-color var(--t-fast) ease,
+      color var(--t-fast) ease,
+      box-shadow var(--t-fast) ease;
+  }
+  .side-nav a:not(.side-cta):not(.side-legal a)::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 3px;
+    height: 18px;
+    border-radius: 0 99px 99px 0;
+    background: var(--y);
+    transform: translateY(-50%) scaleY(0);
+    opacity: 0;
+    transition: transform 220ms var(--ease-spring), opacity 180ms ease;
+  }
+  .side-nav a.active:not(.side-cta) {
+    box-shadow:
+      inset 0 0 0 1px var(--line2),
+      0 4px 14px -8px var(--shadow);
+  }
+  .side-nav a.active:not(.side-cta)::before {
+    transform: translateY(-50%) scaleY(1);
+    opacity: 1;
+  }
+  .side-nav a:not(.side-cta):active,
+  .side-nav a:not(.side-cta).hy-pressed {
+    transform: scale(0.975);
+  }
+}
+
+/* ---------- Modals, Sheets & Toasts ---------- */
+.sheet-wrap {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.sheet {
+  box-shadow: 0 -14px 48px -12px var(--shadow);
+  animation: hy-sheet-up 260ms var(--ease-spring);
+}
+@keyframes hy-sheet-up {
+  from {
+    transform: translateY(28px) scale(0.99);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.toast {
+  animation: hy-toast-in 240ms var(--ease-spring);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--y2) 80%, transparent),
+    0 14px 36px -8px var(--shadow);
+}
+@keyframes hy-toast-in {
+  from {
+    transform: translate(-50%, 16px) scale(0.96);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* ---------- Pointer-Origin Ripple Layer ---------- */
+.hy-ripple-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.hy-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--fg) 28%, transparent) 0%,
+    color-mix(in srgb, var(--fg) 12%, transparent) 58%,
+    transparent 74%
+  );
+  animation: hy-ripple 520ms var(--ease-spring) forwards;
+  will-change: transform, opacity;
+}
+/* Yellow primary surfaces get a crisp dark-ink ripple */
+.btn.y > .hy-ripple-layer .hy-ripple,
+.side-cta > .hy-ripple-layer .hy-ripple,
+.top-dm > .hy-ripple-layer .hy-ripple,
+.rec-btn > .hy-ripple-layer .hy-ripple,
+.seg button.on > .hy-ripple-layer .hy-ripple,
+.unit-tog button.on > .hy-ripple-layer .hy-ripple,
+.chip.on > .hy-ripple-layer .hy-ripple,
+.card.y > .hy-ripple-layer .hy-ripple {
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ink) 32%, transparent) 0%,
+    color-mix(in srgb, var(--ink) 14%, transparent) 58%,
+    transparent 74%
+  );
+}
+@keyframes hy-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.9;
+  }
+  55% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+/* ---------- Strict Reduced Motion Support ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .hy-ripple-layer,
+  .hy-ripple {
+    display: none !important;
+    animation: none !important;
+  }
+  .btn,
+  .icon-btn,
+  .chip,
+  .seg button,
+  .unit-tog button,
+  .stepper button,
+  .side-nav a,
+  .bottom-nav a,
+  .bottom-nav a svg,
+  .bottom-nav a::before,
+  .bottom-nav a.rec .rec-btn,
+  .top-dm,
+  .top-coach,
+  .top-help,
+  .top-set,
+  .top-av,
+  .desk-dm,
+  .desk-help,
+  .side-help,
+  .hc-ic,
+  .hc-ticket,
+  .card,
+  .card.click,
+  .row-link,
+  .pw-opt,
+  .cal-day,
+  .cal-mini-day,
+  .tpl-card,
+  .cf-btn,
+  .switch,
+  .switch::after,
+  .pillar-fill,
+  .sheet,
+  .toast {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+  .btn:hover,
+  .btn:active,
+  .btn.hy-pressed,
+  .icon-btn:hover,
+  .icon-btn:active,
+  .icon-btn.hy-pressed,
+  .chip:hover,
+  .chip:active,
+  .chip.hy-pressed,
+  .seg button:active,
+  .seg button.hy-pressed,
+  .unit-tog button:active,
+  .unit-tog button.hy-pressed,
+  .stepper button:hover,
+  .stepper button:active,
+  .stepper button.hy-pressed,
+  .side-nav a:hover,
+  .side-nav a:active,
+  .side-nav a.hy-pressed,
+  .bottom-nav a:active svg,
+  .bottom-nav a.hy-pressed svg,
+  .bottom-nav a.rec:active .rec-btn,
+  .bottom-nav a.rec .rec-btn.hy-pressed,
+  .top-dm:hover,
+  .top-dm:active,
+  .top-dm.hy-pressed,
+  .top-coach:hover,
+  .top-coach:active,
+  .top-coach.hy-pressed,
+  .top-help:hover,
+  .top-help:active,
+  .top-help.hy-pressed,
+  .top-set:hover,
+  .top-set:active,
+  .top-set.hy-pressed,
+  .top-av:active,
+  .top-av.hy-pressed,
+  .desk-dm:hover,
+  .desk-dm:active,
+  .desk-dm.hy-pressed,
+  .desk-help:hover,
+  .desk-help:active,
+  .desk-help.hy-pressed,
+  .side-help:hover,
+  .side-help:active,
+  .side-help.hy-pressed,
+  .card.click:hover,
+  .card.click:active,
+  .card.click.hy-pressed,
+  .row-link:active,
+  .row-link.hy-pressed,
+  .pw-opt:hover,
+  .pw-opt:active,
+  .pw-opt.hy-pressed,
+  .hc-ticket:hover,
+  .hc-ticket:active,
+  .hc-ticket.hy-pressed,
+  .tpl-card:hover,
+  .tpl-card:active,
+  .tpl-card.hy-pressed,
+  .cal-day:active,
+  .cal-day.hy-pressed,
+  .cal-mini-day:active,
+  .cal-mini-day.hy-pressed,
+  .cf-btn:active,
+  .cf-btn.hy-pressed {
+    transform: none !important;
+  }
+  .btn:not(:disabled):active,
+  .icon-btn:not(:disabled):active,
+  .chip:active,
+  .card.click:active,
+  .row-link:active {
+    opacity: 0.82;
+  }
+}

@@ -10,6 +10,8 @@ import '@fontsource/jetbrains-mono/700.css';
 import './styles.css';
 import './moderation.css';
 import './train-progress.css';
+import './polish.css';
+import { initPressFeedback } from './lib/pressFeedback';
 import { App } from './App';
 import { AuthProvider } from './lib/auth';
 import { StoreProvider } from './lib/store';
@@ -34,6 +36,7 @@ captureSpotifyCallback();
 clearLegacyData();
 // Private beta: ?invite=CODE unlocks this browser and is removed from the address bar.
 captureInvite();
+initPressFeedback();
 
 // Staff console (/hybrd/admin/...): its own login, layout and routes, none of the consumer app shell or beta gate.
 const isAdmin = /^\/admin(\/|$)/.test(location.pathname.slice(basename.length));

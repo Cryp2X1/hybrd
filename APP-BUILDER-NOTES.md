@@ -1440,3 +1440,25 @@ Built locally in /workspace/hybrid-fit-app; nothing pushed to GitHub, nothing ap
 - No migration needed (all derived client-side; library copies use existing templates table).
 - Tests: tools/test-overload.ts, tools/test-prs.ts, tools/test-calendar.ts. Suite: 33 pass + the 3 known failures (legal/safety theme tokens, share /a).
 - dist = production (non-demo) build from npm run build; /workspace/hybrd-work/roadmap/preview-dist = local-mode copy used for previews. Previews: /workspace/hybrd-previews/roadmap-*.png. Pre-work backup: /workspace/hybrd-work/roadmap/backup-before/.
+
+## Deploy: Roadmap (6 features) (build 2026.12.20-roadmap), live 20 Dec 2026, ~11:20 AM ET
+- Jose approved "Deploy live now" at 11:13 AM ET, 20 Dec 2026. No Supabase migration needed; live Supabase (hybrd-beta) not touched.
+- Build: APP_BUILD 2026.12.17-botwatch to 2026.12.20-roadmap. node_modules was missing on the box (reinstalled with npm ci). tsc -b clean; 36 tools/test-*.ts: 33 pass, only the 3 known failures (legal/safety theme tokens, share /a). Plain production npm run build without VITE_ADMIN_DEMO; dist 324 files.
+- Packages: /workspace/hybrd-releases/hybrd-dist-roadmap.zip, hybrd-source-roadmap.tar.gz (.env.example kept; no node_modules, dist, screenshots, other .env*, tools/usda). .git backup: /workspace/hybrd-deploy/git-backup-before-roadmap.
+- Pushes: source 16667b2 to fcd9e70 (includes the botwatch deploy note); main d8d49ec to dbd7fb6 (fast-forward, README.md and .nojekyll kept).
+- Pages run 50649389414: success (16:19:26 to 16:20:06 UTC = 11:19 to 11:20 AM ET).
+- Live: version.json build 2026.12.20-roadmap; 324/324 dist files byte-identical; main routes 200 incl. train/calendar/; help/ and unknown routes 404 with SPA shell (no static copy, expected); all 6 media/*.mp4 200 and Range 206; config.js points at mlewgbvdwkvmajsigphz.
+- Jose: refresh or Cmd+Shift+R, then check Settings shows Build 2026.12.20-roadmap.
+
+
+## Local-only: UI Polish & Tactile Button Animations (20 Dec 2026)
+- Goal: Sharper, cleaner premium surfaces (dark + light themes) and GPU-composited button click/tap animations with pointer-origin ripple and spring press physics.
+- Added `src/polish.css` (100% theme tokens, zero raw hex colours, imported after `train-progress.css` in `src/main.tsx`):
+  - Layered card/stat/banner elevation with top-edge specular highlights in dark mode and soft ambient shadows in light mode; hover lift on pointer devices (`@media (hover: hover)`).
+  - Optical typography & `font-variant-numeric: tabular-nums` on key numeric readouts (stats, score ring, pillars, PRs, trends).
+  - Elevated navigation chrome: frosted mobile bottom bar with yellow active indicator pill, desktop Mac sidebar with left-edge yellow active indicator bar, crisp focus rings, spring switch thumb, and spring sheet/toast entrances.
+  - Tactile spring press physics (`:active` + `.hy-pressed`) and `.hy-ripple-layer` / `.hy-ripple` radial wave with strict `@media (prefers-reduced-motion: reduce)` fallback.
+- Added `src/lib/pressFeedback.ts` (initialized once in `src/main.tsx`): passive `pointerdown` + keyboard Enter/Space handler that spawns GPU-composited pointer-origin ripples inside a dedicated clipped `.hy-ripple-layer` (never clipping overflowing badges like `.s-badge` / `.hc-dot`), skips disabled and map controls, respects `prefers-reduced-motion: reduce`, and cleans up nodes on `animationend` + fallback timer.
+- Added `tools/test-polish.ts` (13/13 pass). Full suite: 34/37 pass (only the 3 known failures: `test-legal.ts`, `test-safety.ts`, `test-share.ts`). `npx tsc -b` clean.
+- Verified in headless Chrome across dark & light themes, 1440px desktop & 390px iPhone viewports: zero horizontal overflow across Home, Train, Score, Progress, Fuel, Mind, Settings; zero console/page errors; ripple spawn/cleanup and reduced-motion verified.
+- Previews saved in `/workspace/hybrd-previews/polish-*.png`. Backup in `/workspace/hybrd-work/ui-polish/backup-before/`. `dist` is a clean production (non-demo) build; `/workspace/hybrd-work/ui-polish/preview-dist` is the local-mode preview copy. Not pushed or deployed.
