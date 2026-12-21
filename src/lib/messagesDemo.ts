@@ -15,6 +15,7 @@ import type { ReactorView } from './socialApi';
 import { UNKNOWN_PROFILE, type ConvView, type DmBackend, type DmEvent, type DownloadSource, type Draft, type EligibilityView, type MemberView, type MessageView, type NewDmReport, type SearchResult } from './messagesApi';
 import { dlFileName } from './dmDownload';
 import { artUrl } from './socialArt';
+import { resolveDemoVoiceUrl } from './voiceMessage';
 import type { CallHistoryItem, CallLog } from './calls';
 
 export const DM_ME = 'me';
@@ -83,6 +84,8 @@ export function seedDm(now: number): DmDemoState {
   m('m5', 'c-maya', 's1', 1.2, 'Hill loop this morning. Joining next week?', { kind: 'image', media: { url: 'art:trail', w: 800, h: 1000, mime: 'image/svg+xml' } });
   m('m6', 'c-maya', DM_ME, 1.0, 'I’m in. Saturday 7 AM?', { replyTo: 'm5' });
   m('m7', 'c-maya', 's1', 0.8, 'Saturday works. Bring gels 😆', { editedAt: t(0.78) });
+  m('m8a', 'c-maya', 's1', 0.65, '', { kind: 'audio', media: { url: 'demo:voice:18:220', w: 0, h: 0, mime: 'audio/wav', duration: 18, peaks: [22, 38, 62, 74, 48, 86, 94, 68, 42, 30, 56, 82, 90, 64, 44, 28, 52, 78, 88, 72, 46, 60, 84, 66, 38, 54, 70, 58, 34, 42, 26, 18] } });
+  m('m8b', 'c-maya', DM_ME, 0.58, '', { kind: 'audio', media: { url: 'demo:voice:9:294', w: 0, h: 0, mime: 'audio/wav', duration: 9, peaks: [18, 44, 72, 88, 60, 36, 64, 92, 78, 50, 32, 68, 84, 62, 40, 26, 54, 76, 86, 58, 42, 70, 80, 52, 34, 48, 66, 44, 28, 36, 22, 16] } });
   m('m8', 'c-maya', DM_ME, 0.5, 'Deal. See you there 💪');
   sys('m9', 'c-maya', 0.3, { type: 'dl_request', actor: 's1', targets: [DM_ME], request: 'dl-seed-1', message: 'm3', item: 'workout', purpose: 'download' });
   sys('m10', 'c-maya', 0.25, { type: 'dl_request', actor: 's1', targets: [DM_ME], request: 'fw-seed-1', message: 'm3', item: 'workout', purpose: 'forward' });
@@ -102,6 +105,7 @@ export function seedDm(now: number): DmDemoState {
   // 4 · Ana (friend, muted by me, her read receipts are off → "Delivered")
   m('a1', 'c-ana', 's3', 74, 'Thanks for the bike playlist! 🎧');
   m('a2', 'c-ana', DM_ME, 73, 'Anytime. The second half is all tempo.');
+  m('a3', 'c-ana', 's3', 72.5, '', { kind: 'audio', media: { url: 'demo:voice:14:262', w: 0, h: 0, mime: 'audio/wav', duration: 14, peaks: [20, 34, 58, 80, 66, 42, 74, 90, 62, 38, 52, 78, 86, 54, 30, 46, 72, 84, 68, 44, 60, 82, 56, 36, 64, 76, 48, 32, 40, 28, 20, 14] } });
   // 5 · Requests from non-friends
   m('j1', 'r-jordan', 's6', 5, 'Hey! Saw your HYROX sim post. Do you train at a gym in the city?');
   m('j2', 'r-jordan', 's6', 4.9, 'This is my setup', { kind: 'image', media: { url: 'art:kettlebell', w: 800, h: 1000, mime: 'image/svg+xml' } });
@@ -161,6 +165,7 @@ export class DemoDm implements DmBackend {
   private url(u: string | undefined): string {
     if (!u) return '';
     if (u.startsWith('art:')) return artUrl(u.slice(4));
+    if (u.startsWith('demo:voice:')) return resolveDemoVoiceUrl(u);
     if (u.startsWith('idb:')) {
       const hit = this.urls.get(u); if (hit) return hit;
       const b = this.s?.blobs[u.slice(4)]; if (!b) return '';
@@ -377,7 +382,7 @@ export class DemoDm implements DmBackend {
     if (d.media) {
       s.blobs[m.id] = d.media.blob;
       if (d.media.poster) s.blobs[m.id + '-p'] = d.media.poster;
-      m.media = { url: `idb:${m.id}`, w: d.media.w, h: d.media.h, mime: d.media.mime, size: d.media.blob.size, duration: d.media.duration, poster: d.media.poster ? `idb:${m.id}-p` : undefined };
+      m.media = { url: `idb:${m.id}`, w: d.media.w, h: d.media.h, mime: d.media.mime, size: d.media.blob.size, duration: d.media.duration, poster: d.media.poster ? `idb:${m.id}-p` : undefined, peaks: d.media.peaks };
     } else if (src?.media) m.media = { ...src.media };
     s.messages.push(m);
     c.lastMessageAt = now;

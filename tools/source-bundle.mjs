@@ -17,7 +17,7 @@ export const ROOT_FILES = ['index.html', 'package.json', 'vite.config.ts', 'tsco
 export const ROOT_DIRS = ['src', 'supabase', 'public', 'tools'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'target', 'screenshots', 'usda', 'fixtures', 'calls-harness', 'calls-xbrowser', 'tmp']);
 const TEXT_EXT = new Set(['ts', 'tsx', 'js', 'mjs', 'cjs', 'jsx', 'css', 'html', 'json', 'md', 'sql', 'sh', 'py', 'txt', 'toml', 'yml', 'yaml', 'webmanifest']);
-export const MAX_TEXT = 400 * 1024;
+export const MAX_TEXT = 512 * 1024;
 
 /** Paths never included, whatever their contents. */
 export function excludedByName(p) {

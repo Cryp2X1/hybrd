@@ -432,3 +432,6 @@ node tools/serve.mjs   # serves dist at http://localhost:4173/hybrd/
 ```
 Env alternative to config.js: copy `.env.example` → `.env` and set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, optionally `VITE_BASE`.
 Key precedence: keys saved on the device > `config.js` > `.env` build values.
+
+### Voice messages migration
+Run `supabase/migrations/20261220220000_dm_voice_messages.sql` (already folded into `supabase/schema.sql`) to allow `kind = 'audio'` on `public.messages`, enforce the 5 MB / 2-minute voice caps in `messages_before_insert`, prevent text editing on voice messages, and add audio MIME types (`audio/mp4`, `audio/webm`, `audio/ogg`, `audio/mpeg`, `audio/aac`, `audio/wav`) to the private `message-media` bucket.

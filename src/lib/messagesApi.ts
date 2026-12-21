@@ -45,10 +45,10 @@ export interface MessageView extends Message {
   pending?: 'sending' | 'failed';
   error?: string;
 }
-export interface DraftMedia { blob: Blob; poster?: Blob; w: number; h: number; mime: string; duration?: number; preview?: string }
+export interface DraftMedia { blob: Blob; poster?: Blob; w: number; h: number; mime: string; duration?: number; preview?: string; peaks?: number[] }
 export interface Draft {
   clientId: string;
-  kind: 'text' | 'image' | 'video' | 'workout';
+  kind: 'text' | 'image' | 'video' | 'audio' | 'workout';
   body: string;
   replyTo?: string;
   workout?: WorkoutCard;

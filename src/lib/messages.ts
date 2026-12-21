@@ -8,6 +8,7 @@ import { callPreview, defaultCallWho, normalizeCallWho, type CallLog, type CallW
 import { areFriends, cleanText, friendIds, isBlocked, maskProfanity, rateCheck, summarizeReactions, REACTION_TYPES, type Graph, type Limit, type PublicProfile, type ReactionSummary, type ReactionType, type WorkoutCard } from './social';
 import { crisisInText } from './mind';
 import { UNSEND_WINDOW_MS, UNSEND_WINDOW_LABEL } from './safety';
+import { VOICE_ALLOWED_MIMES, VOICE_MAX_BYTES, VOICE_MAX_SECONDS, voicePreviewLabel } from './voiceMessage';
 export { UNSEND_WINDOW_MS };
 
 export { crisisInText };
@@ -24,6 +25,9 @@ export const MSG_IMG_MAX_BYTES = 8 * 1024 * 1024;
 /** Same as the Supabase Free plan's global per-file cap and the message-media bucket limit. */
 export const MSG_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 export const MSG_VIDEO_MAX_SECONDS = 180;
+export const MSG_AUDIO_MAX_BYTES = VOICE_MAX_BYTES;
+export const MSG_AUDIO_MAX_SECONDS = VOICE_MAX_SECONDS;
+export const MSG_AUDIO_TYPES = [...VOICE_ALLOWED_MIMES];
 export const MSG_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm'];
 export const TYPING_TTL_MS = 6000;
 export const MAX_AUTO_ATTEMPTS = 6;
@@ -83,8 +87,8 @@ export interface Member {
   addedBy?: string;
 }
 export interface Conversation { id: string; kind: ConvKind; title?: string; createdBy: string; createdAt: number; lastMessageAt: number; members: Member[] }
-export type MsgKind = 'text' | 'image' | 'video' | 'workout' | 'system';
-export interface MsgMedia { url: string; path?: string; w: number; h: number; mime: string; size?: number; duration?: number; poster?: string; posterPath?: string }
+export type MsgKind = 'text' | 'image' | 'video' | 'audio' | 'workout' | 'system';
+export interface MsgMedia { url: string; path?: string; w: number; h: number; mime: string; size?: number; duration?: number; poster?: string; posterPath?: string; peaks?: number[] }
 export type SystemType = 'created' | 'renamed' | 'added' | 'removed' | 'left' | 'admin' | 'accepted' | 'call' | 'dl_request' | 'downloaded' | 'forwarded' | 'screenshot';
 export interface SystemEvent {
   type: SystemType; actor: string; targets?: string[]; title?: string; call?: CallLog;
@@ -263,6 +267,7 @@ export function validateDraft(d: { kind: MsgKind; body: string; hasMedia?: boole
   if ([...(d.body || '')].length > MSG_MAX) return `Messages are limited to ${MSG_MAX.toLocaleString()} characters.`;
   if (d.kind === 'text' && !d.body.trim()) return 'Write something first.';
   if ((d.kind === 'image' || d.kind === 'video') && !d.hasMedia) return 'Attach a photo or video.';
+  if (d.kind === 'audio' && !d.hasMedia) return 'Record a voice message first.';
   if (d.kind === 'workout' && !d.hasWorkout) return 'Pick a workout to share.';
   return null;
 }
@@ -277,7 +282,7 @@ export function checkMessageMedia(f: { type: string; size: number; duration?: nu
 
 // ---------- edit / unsend / delete for me ----------
 export const canEdit = (m: Pick<Message, 'senderId' | 'kind' | 'createdAt' | 'deletedAt'>, me: string, now = Date.now()) =>
-  m.senderId === me && !m.deletedAt && m.kind !== 'system' && m.kind !== 'workout' && now - m.createdAt <= EDIT_WINDOW_MS;
+  m.senderId === me && !m.deletedAt && m.kind !== 'system' && m.kind !== 'workout' && m.kind !== 'audio' && now - m.createdAt <= EDIT_WINDOW_MS;
 /** "Unsend for everyone" works for 24 hours; after that "Delete for me" is still available. */
 export const canUnsend = (m: Pick<Message, 'senderId' | 'kind' | 'deletedAt'> & { createdAt?: number }, me: string, now = Date.now()) =>
   m.senderId === me && !m.deletedAt && m.kind !== 'system' && (m.createdAt === undefined || now - m.createdAt <= UNSEND_WINDOW_MS);
@@ -489,7 +494,7 @@ export function chatItems<M extends Pick<Message, 'id' | 'senderId' | 'createdAt
 }
 
 // ---------- previews, names ----------
-export function mediaLabel(m: Pick<Message, 'kind'>): string { return m.kind === 'image' ? '📷 Photo' : m.kind === 'video' ? '🎥 Video' : m.kind === 'workout' ? '🏋️ Workout' : ''; }
+export function mediaLabel(m: Pick<Message, 'kind'> & { media?: Pick<MsgMedia, 'duration'> }): string { return m.kind === 'image' ? '📷 Photo' : m.kind === 'video' ? '🎥 Video' : m.kind === 'audio' ? voicePreviewLabel(m.media?.duration) : m.kind === 'workout' ? '🏋️ Workout' : ''; }
 export function systemText(e: SystemEvent, name: (id: string) => string, me: string): string {
   const who = e.actor === me ? 'You' : name(e.actor);
   const list = (e.targets || []).map((t) => (t === me ? 'you' : name(t))).join(', ');
@@ -519,7 +524,7 @@ export function systemText(e: SystemEvent, name: (id: string) => string, me: str
     case 'screenshot': return `${who} took a screenshot of the chat`;
   }
 }
-export function previewText(m: Pick<Message, 'kind' | 'body' | 'senderId' | 'deletedAt' | 'system'> | null | undefined, me: string, name: (id: string) => string, group = false): string {
+export function previewText(m: (Pick<Message, 'kind' | 'body' | 'senderId' | 'deletedAt' | 'system'> & { media?: Pick<MsgMedia, 'duration'> }) | null | undefined, me: string, name: (id: string) => string, group = false): string {
   if (!m) return '';
   if (m.kind === 'system' && m.system) return systemText(m.system, name, me);
   const who = m.senderId === me ? 'You: ' : group ? `${name(m.senderId).split(' ')[0]}: ` : '';

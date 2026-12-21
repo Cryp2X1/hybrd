@@ -29,6 +29,8 @@ import {
 import type { ConvView, DraftMedia, EligibilityView, MessageView, SearchResult } from '../lib/messagesApi';
 import type { PublicProfile, ReactionType, WorkoutCard } from '../lib/social';
 import { Verified } from '../components/VerifiedBadge';
+import { VoiceRecorderBar } from '../components/VoiceMessage';
+import { friendlyMicError, normalizePeaks, pickVoiceMime, stripMimeParams, validateVoiceBlob, VOICE_MAX_SECONDS } from '../lib/voiceMessage';
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)));
 const EMOJI = ['😀', '😂', '😍', '🔥', '💪', '👏', '🙌', '🏃', '🏋️', '🚴', '🏊', '😅', '🙏', '❤️', '👍', '🎉', '😮', '😢'];
@@ -130,7 +132,7 @@ function ConvRow({ c, active, meId, typing, onMenu }: { c: ConvView; active: boo
           <span className="dm-conv-top"><b className="dm-conv-n">{c.title}{c.kind !== 'group' && <Verified p={c.others[0]?.profile} />}</b>{isSampleConv(c) && <SampleTag />}{c.kind === 'group' && c.others.some((o) => o.profile.sample) && <SampleTag />}
             {c.pinned && <Icon name="pin" size={13} className="dm-ic-dim" />}{c.muted && <Icon name="mute" size={13} className="dm-ic-dim" />}
             <span className="dm-conv-t">{timeLabel(c.lastMessageAt)}</span></span>
-          <span className={`dm-conv-prev ${typing.length ? 'typing' : ''}`}>{prev || (c.request === 'outgoing' ? 'Request sent' : '')}</span>
+          <span className={`dm-conv-prev ${typing.length ? 'typing' : ''}`}>{!typing.length && c.last?.kind === 'audio' && !c.last.deletedAt && <Icon name="mic" size={13} className="dm-prev-ic" />}{prev || (c.request === 'outgoing' ? 'Request sent' : '')}</span>
         </span>
         {c.unread > 0 && <span className={`dm-unread ${c.muted ? 'muted' : ''}`} aria-hidden="true">{c.unread > 9 ? '9+' : c.unread}</span>}
       </Link>
@@ -216,6 +218,21 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
   const [uploading, setUploading] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const sendLock = useRef(false);
+  const [recPhase, setRecPhase] = useState<'idle' | 'recording' | 'preview'>('idle');
+  const [recElapsed, setRecElapsed] = useState(0);
+  const [recBars, setRecBars] = useState<number[]>(() => Array.from({ length: 24 }, () => 18));
+  const [recErr, setRecErr] = useState<string | null>(null);
+  const [recReady, setRecReady] = useState<{ blob: Blob; url: string; mime: string; duration: number; peaks: number[] } | null>(null);
+  const mediaRecRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const recChunksRef = useRef<Blob[]>([]);
+  const recSamplesRef = useRef<number[]>([]);
+  const recRafRef = useRef<number | null>(null);
+  const recTimerRef = useRef<number | null>(null);
+  const recStartRef = useRef<number>(0);
+  const recModeRef = useRef<'preview' | 'send' | 'cancel'>('preview');
+  const recReadyUrlRef = useRef<string | null>(null);
   const stick = useRef(true);
   const typingSent = useRef(0);
   const meId = me?.id || '';
@@ -367,6 +384,215 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
       sendLock.current = false; setUploading(false); setSendingId(null); releaseAppReload('dm-send');
     }
   };
+  const stopRecResources = useCallback(() => {
+    if (recRafRef.current !== null) { cancelAnimationFrame(recRafRef.current); recRafRef.current = null; }
+    if (recTimerRef.current !== null) { window.clearInterval(recTimerRef.current); recTimerRef.current = null; }
+    if (mediaStreamRef.current) {
+      for (const track of mediaStreamRef.current.getTracks()) { try { track.stop(); } catch { /* ignore */ } }
+      mediaStreamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      const ctx = audioCtxRef.current;
+      audioCtxRef.current = null;
+      ctx.close().catch(() => {});
+    }
+  }, []);
+
+  const clearRecPreview = useCallback(() => {
+    if (recReadyUrlRef.current) {
+      URL.revokeObjectURL(recReadyUrlRef.current);
+      recReadyUrlRef.current = null;
+    }
+    setRecReady(null);
+  }, []);
+
+  const cancelRecording = useCallback(() => {
+    recModeRef.current = 'cancel';
+    const mr = mediaRecRef.current;
+    mediaRecRef.current = null;
+    if (mr && mr.state !== 'inactive') {
+      try { mr.stop(); } catch { /* ignore */ }
+    }
+    stopRecResources();
+    clearRecPreview();
+    setRecPhase('idle');
+    setRecElapsed(0);
+    setRecBars(Array.from({ length: 24 }, () => 18));
+  }, [stopRecResources, clearRecPreview]);
+
+  useEffect(() => {
+    return () => { cancelRecording(); };
+  }, [cid, cancelRecording]);
+
+  const sendVoiceReady = useCallback(async (ready: { blob: Blob; url: string; mime: string; duration: number; peaks: number[] }) => {
+    if (!backend || disabledMsg) return;
+    let id = cid;
+    if (!id && target?.p) {
+      try { id = await backend.openDirect(target.p.id); } catch (e) { toast(friendlyDmError(e)); return; }
+    }
+    if (!id || uploading || sendLock.current) return;
+    const cleanMime = stripMimeParams(ready.mime || ready.blob.type || 'audio/mp4') || 'audio/mp4';
+    const clientId = uuid();
+    const draft = {
+      clientId,
+      kind: 'audio' as const,
+      body: '',
+      replyTo: replyTo?.id,
+      media: { blob: ready.blob, w: 0, h: 0, mime: cleanMime, duration: Math.max(1, Math.round(ready.duration)), peaks: ready.peaks },
+    };
+    backend.setTyping(id, false); typingSent.current = 0;
+    stick.current = true;
+    sendLock.current = true; setUploading(true); setSendingId(clientId); setAttMenu(false);
+    holdAppReload('dm-send');
+    try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        void send(id, draft);
+        toast('You’re offline. Your voice message will send when you’re back online.');
+      } else {
+        await send(id, draft);
+      }
+      clearRecPreview();
+      setRecPhase('idle');
+      setRecElapsed(0);
+      setReplyTo(null);
+      if (!cid) nav(`/messages/chat?c=${encodeURIComponent(id)}`, { replace: true });
+    } catch (e) {
+      toast(friendlyDmError(e) || 'Couldn’t send voice message. Try again.');
+      discard(clientId);
+    } finally {
+      sendLock.current = false; setUploading(false); setSendingId(null); releaseAppReload('dm-send');
+    }
+  }, [backend, disabledMsg, cid, target, uploading, replyTo, send, clearRecPreview, nav, toast, discard]);
+
+  const startRecording = async () => {
+    if (!can.ok) { if (can.why) toast(can.why); return; }
+    setRecErr(null);
+    setAttMenu(false);
+    setEmoji(false);
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setRecErr('Voice recording isn’t supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      mediaStreamRef.current = stream;
+      const pickedMime = pickVoiceMime();
+      const recorder = pickedMime ? new MediaRecorder(stream, { mimeType: pickedMime }) : new MediaRecorder(stream);
+      mediaRecRef.current = recorder;
+      recChunksRef.current = [];
+      recSamplesRef.current = [];
+      recModeRef.current = 'preview';
+      recStartRef.current = Date.now();
+      setRecElapsed(0);
+      setRecPhase('recording');
+
+      // Live waveform via AudioContext + AnalyserNode when available; smooth fallback otherwise
+      let analyser: AnalyserNode | null = null;
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioCtxRef.current = ctx;
+          const src = ctx.createMediaStreamSource(stream);
+          analyser = ctx.createAnalyser();
+          analyser.fftSize = 128;
+          src.connect(analyser);
+        }
+      } catch {
+        analyser = null;
+      }
+
+      const data = analyser ? new Uint8Array(analyser.frequencyBinCount) : null;
+      let lastBarAt = 0;
+      const tickWave = (now: number) => {
+        if (!mediaStreamRef.current) return;
+        if (now - lastBarAt >= 75) {
+          lastBarAt = now;
+          let level = 0.25;
+          if (analyser && data) {
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sum += v * v;
+            }
+            level = Math.min(1, Math.sqrt(sum / data.length) * 3.4);
+          } else {
+            const t = (Date.now() - recStartRef.current) / 300;
+            level = 0.22 + 0.35 * Math.abs(Math.sin(t)) + 0.2 * Math.abs(Math.cos(t * 1.7));
+          }
+          recSamplesRef.current.push(level);
+          const barH = Math.max(16, Math.min(100, Math.round(16 + level * 84)));
+          setRecBars((prev) => [...prev.slice(1), barH]);
+        }
+        recRafRef.current = requestAnimationFrame(tickWave);
+      };
+      recRafRef.current = requestAnimationFrame(tickWave);
+
+      recTimerRef.current = window.setInterval(() => {
+        const sec = (Date.now() - recStartRef.current) / 1000;
+        setRecElapsed(Math.min(VOICE_MAX_SECONDS, Math.floor(sec)));
+        if (sec >= VOICE_MAX_SECONDS && mediaRecRef.current && mediaRecRef.current.state === 'recording') {
+          recModeRef.current = 'preview';
+          try { mediaRecRef.current.stop(); } catch { /* ignore */ }
+          toast('Reached the 2-minute limit — preview or send.');
+        }
+      }, 200);
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recChunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = () => {
+        const mode = recModeRef.current;
+        const duration = Math.max(0, (Date.now() - recStartRef.current) / 1000);
+        const rawMime = recorder.mimeType || pickedMime || recChunksRef.current[0]?.type || 'audio/mp4';
+        const blob = new Blob(recChunksRef.current, { type: stripMimeParams(rawMime) || 'audio/mp4' });
+        const peaks = normalizePeaks(recSamplesRef.current);
+        mediaRecRef.current = null;
+        stopRecResources();
+        if (mode === 'cancel') return;
+        const err = validateVoiceBlob({ type: blob.type || rawMime, size: blob.size, duration });
+        if (err) {
+          setRecErr(err);
+          setRecPhase('idle');
+          setRecElapsed(0);
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        clearRecPreview();
+        recReadyUrlRef.current = url;
+        const ready = { blob, url, mime: blob.type || rawMime, duration, peaks };
+        if (mode === 'send') {
+          setRecReady(ready);
+          setRecPhase('preview');
+          void sendVoiceReady(ready);
+        } else {
+          setRecReady(ready);
+          setRecPhase('preview');
+        }
+      };
+
+      recorder.start(250);
+    } catch (e) {
+      stopRecResources();
+      setRecPhase('idle');
+      setRecErr(friendlyMicError(e));
+    }
+  };
+
+  const stopRecording = (mode: 'preview' | 'send') => {
+    recModeRef.current = mode;
+    const mr = mediaRecRef.current;
+    if (mr && mr.state === 'recording') {
+      try { mr.stop(); } catch { cancelRecording(); }
+    } else if (mode === 'send' && recReady) {
+      void sendVoiceReady(recReady);
+    }
+  };
+
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     setPrep(true);
@@ -606,21 +832,48 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
                   </button>
                 </div>
               )}
-              <div className="dm-compose">
-                {!editing && <>
-                  <button type="button" className="dm-cbtn" aria-label="Add photo or video" aria-expanded={attMenu} disabled={prep || uploading} data-testid="dm-attach"
-                    onPointerDown={(e) => { if (e.button && e.button !== 0) return; ta.current?.blur(); }}
-                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleAttMenu(); }}><Icon name={prep ? 'refresh' : 'image'} size={21} /></button>
-                  <button type="button" className="dm-cbtn" aria-label="Share a workout" onClick={() => setPickW(true)} disabled={uploading} data-testid="dm-workout"><Icon name="bolt" size={21} /></button>
-                </>}
-                <div className="dm-input">
-                  <textarea ref={ta} rows={1} value={text} onChange={(e) => onType(e.target.value)} placeholder={att || workout ? 'Add a caption…' : 'Message…'} aria-label="Message" maxLength={MSG_MAX} data-testid="dm-input"
-                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); doSend(); } }}
-                    onBlur={() => { if (cid && typingSent.current) { backend?.setTyping(cid, false); typingSent.current = 0; } }} />
-                  <button className={`dm-cbtn sm ${emoji ? 'on' : ''}`} aria-label="Emoji" aria-pressed={emoji} onClick={() => setEmoji((x) => !x)}><Icon name="smile" size={20} /></button>
+              {recErr && (
+                <div className="dm-rec-err" role="alert" data-testid="dm-rec-err">
+                  <Icon name="micoff" size={16} />
+                  <span>{recErr}</span>
+                  <button type="button" className="icon-btn sm" aria-label="Dismiss microphone error" onClick={() => setRecErr(null)}><Icon name="x" size={14} /></button>
                 </div>
-                <button type="button" className="dm-send" aria-label={editing ? 'Save edit' : uploading ? 'Sending' : 'Send'} onClick={doSend} disabled={uploading || prep || !(text.trim() || att || workout)} data-testid="dm-send" aria-busy={uploading}><Icon name={editing ? 'check' : uploading ? 'refresh' : 'send'} size={20} /></button>
-              </div>
+              )}
+              {recPhase !== 'idle' ? (
+                <VoiceRecorderBar
+                  phase={recPhase}
+                  elapsed={recElapsed}
+                  liveBars={recBars}
+                  previewUrl={recReady?.url || null}
+                  previewPeaks={recReady?.peaks || []}
+                  previewDuration={recReady?.duration || recElapsed}
+                  uploading={uploading}
+                  onCancel={cancelRecording}
+                  onStop={() => stopRecording('preview')}
+                  onSend={() => recReady && void sendVoiceReady(recReady)}
+                  onSendNow={() => stopRecording('send')}
+                />
+              ) : (
+                <div className="dm-compose">
+                  {!editing && <>
+                    <button type="button" className="dm-cbtn" aria-label="Add photo or video" aria-expanded={attMenu} disabled={prep || uploading} data-testid="dm-attach"
+                      onPointerDown={(e) => { if (e.button && e.button !== 0) return; ta.current?.blur(); }}
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleAttMenu(); }}><Icon name={prep ? 'refresh' : 'image'} size={21} /></button>
+                    <button type="button" className="dm-cbtn" aria-label="Share a workout" onClick={() => setPickW(true)} disabled={uploading} data-testid="dm-workout"><Icon name="bolt" size={21} /></button>
+                  </>}
+                  <div className="dm-input">
+                    <textarea ref={ta} rows={1} value={text} onChange={(e) => onType(e.target.value)} placeholder={att || workout ? 'Add a caption…' : 'Message…'} aria-label="Message" maxLength={MSG_MAX} data-testid="dm-input"
+                      onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); doSend(); } }}
+                      onBlur={() => { if (cid && typingSent.current) { backend?.setTyping(cid, false); typingSent.current = 0; } }} />
+                    <button className={`dm-cbtn sm ${emoji ? 'on' : ''}`} aria-label="Emoji" aria-pressed={emoji} onClick={() => setEmoji((x) => !x)}><Icon name="smile" size={20} /></button>
+                  </div>
+                  {!editing && !(text.trim() || att || workout) ? (
+                    <button type="button" className="dm-mic" aria-label="Record voice message" onClick={startRecording} disabled={uploading || prep} data-testid="dm-mic"><Icon name="mic" size={20} /></button>
+                  ) : (
+                    <button type="button" className="dm-send" aria-label={editing ? 'Save edit' : uploading ? 'Sending' : 'Send'} onClick={doSend} disabled={uploading || prep || !(text.trim() || att || workout)} data-testid="dm-send" aria-busy={uploading}><Icon name={editing ? 'check' : uploading ? 'refresh' : 'send'} size={20} /></button>
+                  )}
+                </div>
+              )}
               {/* Keep file inputs out of the composer flex row. On some Android Chrome/Samsung builds a
                   hidden <input type="file"> next to the image button steals the tap and opens the system
                   Photo Picker instead of the in-app Library / Take photo / Record video menu. */}

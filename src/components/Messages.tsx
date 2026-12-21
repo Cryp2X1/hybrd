@@ -18,6 +18,7 @@ import type { ConvView, MessageView } from '../lib/messagesApi';
 import { isCallEvent } from '../lib/calls';
 import { CallLogCard } from './Call';
 import { Verified } from './VerifiedBadge';
+import { VoiceMessageBubble } from './VoiceMessage';
 
 // ---------- avatars ----------
 export function ConvAvatar({ c, size = 52 }: { c: ConvView; size?: number }) {
@@ -89,6 +90,7 @@ function BubbleImpl(p: BubbleProps) {
   const unsent = !!m.deletedAt;
   const blurred = p.blurMedia && !reveal && (m.kind === 'image' || m.kind === 'video');
   const media = !unsent && m.media && (m.kind === 'image' || m.kind === 'video');
+  const audio = !unsent && m.kind === 'audio' && !!m.media;
   const onlyMedia = media && !m.body;
   return (
     <div className={`dm-row ${m.mine ? 'mine' : 'theirs'} ${p.first ? 'first' : ''} ${p.last ? 'last' : ''}`} id={`m-${m.id}`} data-testid="dm-msg">
@@ -104,7 +106,7 @@ function BubbleImpl(p: BubbleProps) {
           </button>
         )}
         <div
-          className={`dm-bubble ${unsent ? 'unsent' : ''} ${onlyMedia ? 'media-only' : ''} ${m.kind === 'workout' ? 'workout' : ''} ${m.pending ? `pending ${m.pending}` : ''}`}
+          className={`dm-bubble ${unsent ? 'unsent' : ''} ${onlyMedia ? 'media-only' : ''} ${audio ? 'voice' : ''} ${m.kind === 'workout' ? 'workout' : ''} ${m.pending ? `pending ${m.pending}` : ''}`}
           tabIndex={0}
           role="group"
           aria-label={`${m.mine ? 'You' : m.sender.displayName}, ${clockTime(m.createdAt)}${m.editedAt ? ', edited' : ''}. Press and hold for reactions and options.`}
@@ -120,6 +122,7 @@ function BubbleImpl(p: BubbleProps) {
                   {blurred && <button className="dm-reveal" onClick={(e) => { e.stopPropagation(); setReveal(true); }} data-testid="dm-reveal"><Icon name="eyeoff" size={18} /><span>Tap to view {m.kind === 'video' ? 'video' : 'photo'}</span></button>}
                 </div>
               )}
+              {audio && <VoiceMessageBubble id={m.id} url={m.media!.url} duration={m.media!.duration} peaks={m.media!.peaks} mine={m.mine} pending={m.pending} />}
               {m.kind === 'workout' && m.workout && <WorkoutCardView w={m.workout} compactView />}
               {m.body && <div className="dm-text"><LinkText text={m.body} careful={p.careful} /></div>}
             </>

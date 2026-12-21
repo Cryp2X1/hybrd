@@ -1237,7 +1237,7 @@ create table if not exists public.messages (
   deleted_at       timestamptz                            -- unsent for everyone (body + media wiped, placeholder stays)
 );
 alter table public.messages drop constraint if exists messages_kind_chk;
-alter table public.messages add constraint messages_kind_chk check (kind in ('text', 'image', 'video', 'workout', 'system'));
+alter table public.messages add constraint messages_kind_chk check (kind in ('text', 'image', 'video', 'audio', 'workout', 'system'));
 alter table public.messages drop constraint if exists messages_body_len;
 alter table public.messages add constraint messages_body_len check (char_length(body) <= 2000);
 create index if not exists messages_conv_created_idx on public.messages (conversation_id, created_at desc);
@@ -1468,10 +1468,18 @@ begin
   perform public.social_rate_check((select count(*) from public.messages x where x.sender_id = new.sender_id and x.created_at > now() - interval '1 hour'), 400, 'messages an hour');
   if new.kind = 'text' and btrim(new.body) = '' then raise exception 'dm_empty: write something first' using errcode = 'P0001'; end if;
   if new.kind = 'workout' and new.workout is null then raise exception 'dm_invalid: workout missing' using errcode = 'P0001'; end if;
-  if new.kind in ('image', 'video') then
+  if new.kind in ('image', 'video', 'audio') then
     if new.media is null or coalesce(new.media->>'path', '') not like new.conversation_id::text || '/' || new.sender_id::text || '/%'
        or (new.media ? 'poster_path' and coalesce(new.media->>'poster_path', '') not like new.conversation_id::text || '/' || new.sender_id::text || '/%') then
       raise exception 'dm_media_path: media must be uploaded to this chat''s folder' using errcode = 'P0001';
+    end if;
+    if new.kind = 'audio' then
+      if nullif(new.media->>'size', '')::bigint is not null and (nullif(new.media->>'size', '')::bigint <= 0 or nullif(new.media->>'size', '')::bigint > 5242880) then
+        raise exception 'dm_audio_size: voice messages can be up to 5 MB' using errcode = 'P0001';
+      end if;
+      if nullif(new.media->>'duration', '')::numeric is not null and (nullif(new.media->>'duration', '')::numeric <= 0 or nullif(new.media->>'duration', '')::numeric > 125) then
+        raise exception 'dm_audio_duration: voice messages can be up to 2 minutes' using errcode = 'P0001';
+      end if;
     end if;
   else
     new.media := null;
@@ -1517,7 +1525,7 @@ begin
   end if;
   new.media := old.media; new.workout := old.workout;
   if new.body is distinct from old.body then
-    if old.kind in ('system', 'workout') then raise exception 'dm_not_editable: this message can''t be edited' using errcode = 'P0001'; end if;
+    if old.kind in ('system', 'workout', 'audio') then raise exception 'dm_not_editable: this message can''t be edited' using errcode = 'P0001'; end if;
     if now() - old.created_at > interval '15 minutes' then raise exception 'dm_edit_window: messages can only be edited for 15 minutes' using errcode = 'P0001'; end if;
     if old.kind = 'text' and btrim(new.body) = '' then raise exception 'dm_empty: write something first' using errcode = 'P0001'; end if;
     new.edited_at := now();
@@ -1975,7 +1983,7 @@ end $$;
 -- ---------- Storage: message-media bucket (photos + videos sent in chats) ----------
 -- Private. Path: <conversation id>/<sender id>/<message id>.<ext>. Readable only by members who can read the message that uses it.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('message-media', 'message-media', false, 52428800, array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm'])
+values ('message-media', 'message-media', false, 52428800, array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm', 'audio/mp4', 'audio/webm', 'audio/ogg', 'audio/mpeg', 'audio/aac', 'audio/wav'])
 on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "message_media_select" on storage.objects;
@@ -3159,10 +3167,18 @@ begin
   perform public.social_rate_check((select count(*) from public.messages x where x.sender_id = new.sender_id and x.created_at > now() - interval '1 hour'), 400, 'messages an hour');
   if new.kind = 'text' and btrim(new.body) = '' then raise exception 'dm_empty: write something first' using errcode = 'P0001'; end if;
   if new.kind = 'workout' and new.workout is null then raise exception 'dm_invalid: workout missing' using errcode = 'P0001'; end if;
-  if new.kind in ('image', 'video') then
+  if new.kind in ('image', 'video', 'audio') then
     if new.media is null or coalesce(new.media->>'path', '') not like new.conversation_id::text || '/' || new.sender_id::text || '/%'
        or (new.media ? 'poster_path' and coalesce(new.media->>'poster_path', '') not like new.conversation_id::text || '/' || new.sender_id::text || '/%') then
       raise exception 'dm_media_path: media must be uploaded to this chat''s folder' using errcode = 'P0001';
+    end if;
+    if new.kind = 'audio' then
+      if nullif(new.media->>'size', '')::bigint is not null and (nullif(new.media->>'size', '')::bigint <= 0 or nullif(new.media->>'size', '')::bigint > 5242880) then
+        raise exception 'dm_audio_size: voice messages can be up to 5 MB' using errcode = 'P0001';
+      end if;
+      if nullif(new.media->>'duration', '')::numeric is not null and (nullif(new.media->>'duration', '')::numeric <= 0 or nullif(new.media->>'duration', '')::numeric > 125) then
+        raise exception 'dm_audio_duration: voice messages can be up to 2 minutes' using errcode = 'P0001';
+      end if;
     end if;
   else
     new.media := null;
@@ -3208,7 +3224,7 @@ begin
   end if;
   new.media := old.media; new.workout := old.workout;
   if new.body is distinct from old.body then
-    if old.kind in ('system', 'workout') then raise exception 'dm_not_editable: this message can''t be edited' using errcode = 'P0001'; end if;
+    if old.kind in ('system', 'workout', 'audio') then raise exception 'dm_not_editable: this message can''t be edited' using errcode = 'P0001'; end if;
     if now() - old.created_at > interval '15 minutes' then raise exception 'dm_edit_window: messages can only be edited for 15 minutes' using errcode = 'P0001'; end if;
     if old.kind = 'text' and btrim(new.body) = '' then raise exception 'dm_empty: write something first' using errcode = 'P0001'; end if;
     new.edited_at := now();

@@ -14,13 +14,23 @@ import type { SupabaseSocial } from './socialSupabase';
 import { UNKNOWN_PROFILE, type ConvView, type DmBackend, type DmEvent, type DownloadSource, type Draft, type EligibilityView, type MemberView, type MessageView, type NewDmReport, type SearchResult } from './messagesApi';
 import { DND_FOREVER } from './calls';
 import { dlFileName } from './dmDownload';
+import { stripMimeParams, voiceExtension } from './voiceMessage';
 
 export const DM_BUCKET = 'message-media';
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const MSG_COLS = 'id, conversation_id, sender_id, kind, body, media, workout, meta, reply_to, forwarded, created_at, edited_at, deleted_at';
 const ts = (s?: string | null) => (s ? Date.parse(s) : 0);
 const iso = (n: number) => new Date(n).toISOString();
-const ext = (mime: string) => ({ 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' } as Record<string, string>)[mime] || 'bin';
+const ext = (mime: string) => {
+  const m = stripMimeParams(mime);
+  if (m === 'image/jpeg') return 'jpg';
+  if (m === 'image/png') return 'png';
+  if (m === 'image/webp') return 'webp';
+  if (m === 'video/mp4') return 'mp4';
+  if (m === 'video/quicktime') return 'mov';
+  if (m === 'video/webm') return 'webm';
+  return voiceExtension(m);
+};
 const rid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)));
 const DL_COLS = 'id, message_id, conversation_id, requester_id, owner_id, item_kind, purpose, status, auto, created_at, decided_at, downloaded_at, download_count, forwarded_at, forward_count';
 const toReq = (r: Row): DownloadReq => ({
@@ -74,7 +84,7 @@ export class SupabaseDm implements DmBackend {
   private toMsg(r: Row): Message {
     return {
       id: r.id, conversationId: r.conversation_id, senderId: r.sender_id || '', kind: r.kind as MsgKind, body: r.body || '',
-      media: r.media ? { url: '', path: r.media.path, w: r.media.w || 1, h: r.media.h || 1, mime: r.media.mime || '', size: r.media.size, duration: r.media.duration, posterPath: r.media.poster_path } : undefined,
+      media: r.media ? { url: '', path: r.media.path, w: r.media.w || 1, h: r.media.h || 1, mime: r.media.mime || '', size: r.media.size, duration: r.media.duration, posterPath: r.media.poster_path, peaks: Array.isArray(r.media.peaks) ? r.media.peaks : undefined } : undefined,
       workout: r.workout || undefined, replyTo: r.reply_to || undefined, forwarded: r.forwarded || undefined,
       system: r.kind === 'system' && r.meta ? (r.meta as SystemEvent) : undefined,
       createdAt: ts(r.created_at), editedAt: r.edited_at ? ts(r.edited_at) : undefined, deletedAt: r.deleted_at ? ts(r.deleted_at) : undefined,
@@ -242,8 +252,8 @@ export class SupabaseDm implements DmBackend {
 
   // ---------- sending ----------
   private async upload(convId: string, blob: Blob, mime: string): Promise<string> {
-    const type = mime || blob.type || '';
-    if (!type || ext(type) === 'bin') throw new Error('This video format couldn’t be uploaded. Try an MP4, or trim it in Photos and send it again.');
+    const type = stripMimeParams(mime || blob.type || '');
+    if (!type || ext(type) === 'bin') throw new Error(type.startsWith('audio/') ? 'This audio format couldn’t be uploaded. Try recording again.' : 'This video format couldn’t be uploaded. Try an MP4, or trim it in Photos and send it again.');
     const path = `${convId}/${this.myId}/${rid()}.${ext(type)}`;
     const { error } = await this.sb.storage.from(DM_BUCKET).upload(path, blob, { contentType: type, upsert: false, cacheControl: '3600' });
     if (error) throw new Error(error.message || 'Upload failed');
@@ -264,8 +274,10 @@ export class SupabaseDm implements DmBackend {
     const err = validateDraft({ kind: d.kind, body, hasMedia: !!d.media || !!media, hasWorkout: !!d.workout });
     if (err) throw new DmError('dm_invalid', err);
     if (d.media) {
-      media = { path: await this.upload(conversationId, d.media.blob, d.media.mime), w: d.media.w, h: d.media.h, mime: d.media.mime, size: d.media.blob.size };
+      const cleanMime = stripMimeParams(d.media.mime || d.media.blob.type || '');
+      media = { path: await this.upload(conversationId, d.media.blob, cleanMime), w: d.media.w, h: d.media.h, mime: cleanMime || d.media.mime, size: d.media.blob.size };
       if (d.media.duration) media.duration = Math.round(d.media.duration);
+      if (d.media.peaks?.length) media.peaks = d.media.peaks;
       if (d.media.poster) media!.poster_path = await this.upload(conversationId, d.media.poster, d.media.poster.type || 'image/webp');
     }
     const row: Record<string, unknown> = { id: d.clientId, conversation_id: conversationId, kind: d.kind, body, media, workout: d.workout || null, reply_to: d.replyTo || null, forwarded: !!d.forwarded };
