@@ -196,6 +196,8 @@ p { margin: 0 0 10px; }
 .input, .field input, .field select, .field textarea { width: 100%; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line2); outline: none; }
 .field textarea { height: auto; min-height: 80px; padding: 12px 14px; resize: vertical; }
 .input:focus, .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--y); }
+.field .field-hint { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.35; color: var(--bad-t); text-transform: none; letter-spacing: 0; font-weight: 500; }
+.field input[aria-invalid='true'] { border-color: var(--bad); }
 .form-err { color: var(--bad-t); font-size: 13.5px; margin: 6px 0 10px; }
 .form-ok { color: var(--ok-t); font-size: 13.5px; margin: 6px 0 10px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }

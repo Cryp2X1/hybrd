@@ -32,6 +32,7 @@ import { THEME_OPTIONS, prefLabel, useTheme, type ThemePref } from '../lib/theme
 import type { Goal, Profile } from '../lib/types';
 import { BetaTag } from '../components/BetaGate';
 import { APP_VERSION, APP_BUILD } from '../lib/version';
+import { DraftNumberInput } from '../components/DraftNumber';
 
 const Account = lazy(() => import('./Account'));
 const Devices = lazy(() => import('./Devices'));
@@ -159,6 +160,14 @@ const Row = ({ title, sub, children, id }: { title: ReactNode; sub?: ReactNode; 
   <div className="unit-row" id={id}><span><b>{title}</b>{sub && <span className="muted small">{sub}</span>}</span>{children}</div>
 );
 
+const AGE_RULES = { integer: true, min: 1, max: 119 };
+const HEIGHT_IN_RULES = { min: 20, max: 108, decimals: 1 };
+const HEIGHT_CM_RULES = { min: 50, max: 275, decimals: 1 };
+const WEIGHT_LB_RULES = { min: 40, max: 1100, decimals: 1 };
+const WEIGHT_KG_RULES = { min: 18, max: 500, decimals: 1 };
+const fmtInt = (v: number) => String(Math.round(v));
+const fmt1 = (v: number) => String(Math.round(v * 10) / 10);
+
 // ---------------------------------------------------------------- Profile
 function ProfileSettings() {
   const { profile: p, setProfile } = useStore();
@@ -174,9 +183,9 @@ function ProfileSettings() {
         <label className="field"><span>Name</span><input value={p.name} maxLength={60} onChange={(e) => setProfile({ name: e.target.value })} data-testid="set-name" /></label>
         <div className="grid2">
           <label className="field"><span>Sex</span><select value={p.sex} onChange={(e) => setProfile({ sex: e.target.value as Profile['sex'] })}><option value="male">Male</option><option value="female">Female</option></select></label>
-          <label className="field"><span>Age</span><input inputMode="numeric" value={p.age || ''} onChange={(e) => { const v = parseInt(e.target.value, 10); if (v > 0 && v < 120) setProfile({ age: v }); }} /></label>
-          <label className="field"><span>Height ({imp ? 'in' : 'cm'})</span><input inputMode="decimal" defaultValue={imp ? Math.round(p.heightCm / 2.54) : Math.round(p.heightCm)} onChange={(e) => { const v = parseFloat(e.target.value); if (v > 0) setProfile({ heightCm: imp ? v * 2.54 : v }); }} /></label>
-          <label className="field"><span>Weight ({wUnit(wu(p))})</span><input inputMode="decimal" defaultValue={Math.round(toW(p.weightKg, wu(p)) * 10) / 10} onChange={(e) => { const v = parseFloat(e.target.value); if (v > 0) setProfile({ weightKg: fromW(v, wu(p)) }); }} /></label>
+          <label className="field"><span>Age</span><DraftNumberInput value={p.age} format={fmtInt} rules={AGE_RULES} inputMode="numeric" onCommit={(v) => setProfile({ age: v })} hint="Enter an age from 1 to 119. Your previous age was kept." testid="set-age" /></label>
+          <label className="field"><span>Height ({imp ? 'in' : 'cm'})</span><DraftNumberInput key={imp ? 'h-in' : 'h-cm'} value={imp ? p.heightCm / 2.54 : p.heightCm} format={fmtInt} rules={imp ? HEIGHT_IN_RULES : HEIGHT_CM_RULES} inputMode="decimal" onCommit={(v) => setProfile({ heightCm: imp ? v * 2.54 : v })} hint={imp ? 'Enter a height in inches. Your previous height was kept.' : 'Enter a height in centimetres. Your previous height was kept.'} testid="set-height" /></label>
+          <label className="field"><span>Weight ({wUnit(wu(p))})</span><DraftNumberInput key={wu(p)} value={toW(p.weightKg, wu(p))} format={fmt1} rules={wu(p) === 'imperial' ? WEIGHT_LB_RULES : WEIGHT_KG_RULES} inputMode="decimal" onCommit={(v) => setProfile({ weightKg: fromW(v, wu(p)) })} hint={wu(p) === 'imperial' ? 'Enter a weight in lb. Your previous weight was kept.' : 'Enter a weight in kg. Your previous weight was kept.'} testid="set-weight" /></label>
         </div>
         <label className="field"><span>Activity level</span><select value={p.activity} onChange={(e) => setProfile({ activity: +e.target.value as Profile['activity'] })}>{ACTIVITY_LEVELS.map((a) => <option key={a.v} value={a.v}>{a.label} — {a.hint}</option>)}</select></label>
         <label className="field"><span>Goal</span><select value={p.goal} onChange={(e) => setProfile({ goal: e.target.value as Goal })}><option value="lose">Lose fat</option><option value="maintain">Maintain / performance</option><option value="gain">Build muscle</option></select></label>
