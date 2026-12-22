@@ -9,11 +9,15 @@ import { ageGate, badgeCount, type AgeGate, type PublicProfile } from './social'
 import type { GraphView, NotifView, SocialBackend } from './socialApi';
 import { DemoBackend, type DemoState } from './socialDemo';
 import { SupabaseSocial } from './socialSupabase';
+import type { LiveBackend } from './liveApi';
+import { DemoLiveBackend } from './liveDemo';
+import { SupabaseLiveBackend } from './liveSupabase';
 
 export type SocialMode = 'loading' | 'underage' | 'connect' | 'signin' | 'demo' | 'live';
 interface SocialCtx {
   mode: SocialMode;
   backend: SocialBackend | null;
+  liveBackend: LiveBackend | null;
   me: PublicProfile | null;
   meReady: boolean;
   graph: GraphView | null;
@@ -42,7 +46,10 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   const { profile, ready } = useStore();
   const [demo, setDemo] = useState(demoOn);
   const [backend, setBackend] = useState<SocialBackend | null>(null);
+  const [liveBackend, setLiveBackend] = useState<LiveBackend | null>(null);
   const [me, setMe] = useState<PublicProfile | null>(null);
+  const meRef = useRef<PublicProfile | null>(null);
+  meRef.current = me;
   const [meReady, setMeReady] = useState(false);
   const [graph, setGraph] = useState<GraphView | null>(null);
   const [notifs, setNotifs] = useState<NotifView[]>([]);
@@ -55,9 +62,22 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     setMeReady(false); setMe(null); setGraph(null); setNotifs([]);
-    if (mode === 'demo') { setBackend(makeDemo()); return; }
-    if (mode === 'live' && user) { getSupabase().then((sb) => { if (alive) setBackend(sb ? new SupabaseSocial(sb, user.id) : null); }); return () => { alive = false; }; }
+    if (mode === 'demo') {
+      setBackend(makeDemo());
+      setLiveBackend(new DemoLiveBackend(() => meRef.current));
+      return;
+    }
+    if (mode === 'live' && user) {
+      getSupabase().then((sb) => {
+        if (alive) {
+          setBackend(sb ? new SupabaseSocial(sb, user.id) : null);
+          setLiveBackend(sb ? new SupabaseLiveBackend(sb, user.id) : null);
+        }
+      });
+      return () => { alive = false; };
+    }
     setBackend(null);
+    setLiveBackend(null);
     return () => { alive = false; };
   }, [mode, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -82,14 +102,20 @@ export function SocialProvider({ children }: { children: ReactNode }) {
   }, [backend, me?.id, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo<SocialCtx>(() => ({
-    mode, backend, me, meReady, graph, notifs, age,
+    mode, backend, liveBackend, me, meReady, graph, notifs, age,
     badge: me ? badgeCount(graph?.incoming.length || 0, notifs) : 0,
     refresh, setMe,
     enterDemo: () => { localStorage.setItem(DEMO_FLAG, '1'); setDemo(true); },
     exitDemo: () => { localStorage.removeItem(DEMO_FLAG); setDemo(false); },
-    resetDemo: async () => { await del(DEMO_KEY); sessionStorage.removeItem(SEEN_KEY); setSeen(new Set()); setBackend(makeDemo()); },
+    resetDemo: async () => {
+      await del(DEMO_KEY);
+      sessionStorage.removeItem(SEEN_KEY);
+      setSeen(new Set());
+      setBackend(makeDemo());
+      setLiveBackend(new DemoLiveBackend(() => meRef.current));
+    },
     seen,
     markSeen: (ids) => setSeen((s) => { const n = new Set([...s, ...ids]); try { sessionStorage.setItem(SEEN_KEY, JSON.stringify([...n])); } catch { /* ignore */ } return n; }),
-  }), [mode, backend, me, meReady, graph, notifs, age, refresh, seen]);
+  }), [mode, backend, liveBackend, me, meReady, graph, notifs, age, refresh, seen]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

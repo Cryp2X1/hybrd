@@ -9,6 +9,7 @@ import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/700.css';
 import './styles.css';
 import './moderation.css';
+import './live.css';
 import './train-progress.css';
 import './polish.css';
 import { initPressFeedback } from './lib/pressFeedback';

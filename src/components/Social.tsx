@@ -20,6 +20,7 @@ import {
 import { friendlyError, type PostView, type StoryView } from '../lib/socialApi';
 import { ReactionBar, ReactionSummaryBtn, ReactorsSheet, usePressToReact } from './Reactions';
 import { Verified } from './VerifiedBadge';
+import type { LiveStream } from '../lib/live';
 
 // ---------- identity ----------
 export function SAvatar({ p, size = 40, ring }: { p?: Pick<PublicProfile, 'avatarUrl' | 'displayName'> | null; size?: number; ring?: 'new' | 'seen' }) {
@@ -288,20 +289,49 @@ export function ReportSheet({ target, onClose, onBlocked }: { target: { type: Re
 }
 
 // ---------- stories ----------
-export function StoriesRing({ stories, onOpen }: { stories: StoryView[]; onOpen: (authorId: string) => void }) {
+export function StoriesRing({
+  stories,
+  liveStreams = [],
+  onOpen,
+  onOpenLive,
+}: {
+  stories: StoryView[];
+  liveStreams?: LiveStream[];
+  onOpen: (authorId: string) => void;
+  onOpenLive?: (stream: LiveStream) => void;
+}) {
   const { me, seen } = useSocial();
   const nav = useNavigate();
   if (!me) return null;
   const profiles = Object.fromEntries(stories.map((s) => [s.authorId, s.author]));
   const groups = groupStories(stories, me.id, seen); // stories() already returns only what the server / demo rules allow
   const mine = groups.find((g) => g.authorId === me.id);
-  const rest = groups.filter((g) => g.authorId !== me.id);
+  const liveHosts = new Set(liveStreams.map((s) => s.hostId));
+  const rest = groups.filter((g) => g.authorId !== me.id && !liveHosts.has(g.authorId));
   return (
     <div className="s-ring" data-testid="stories-ring">
       <button className="s-ring-i" onClick={() => (mine ? onOpen(me.id) : nav('/social/new?story=1'))}>
         <span className="s-ring-av"><SAvatar p={me} size={62} ring={mine ? 'seen' : undefined} />{!mine && <span className="s-ring-plus"><Icon name="plus" size={14} stroke={3} /></span>}</span>
         <span className="s-ring-n">{mine ? 'Your story' : 'Add story'}</span>
       </button>
+      {liveStreams.map((ls) => (
+        <button
+          key={ls.id}
+          type="button"
+          className="s-ring-i"
+          onClick={() => onOpenLive?.(ls)}
+          data-testid="live-bubble"
+          aria-label={`Watch ${ls.host.displayName} live`}
+        >
+          <span className="s-ring-av">
+            <span className="s-ring-live-wrap">
+              <span className="s-ring-live-inner"><SAvatar p={ls.host} size={56} /></span>
+            </span>
+            <span className="s-ring-live-badge">LIVE</span>
+          </span>
+          <span className="s-ring-n">{ls.host.displayName.split(' ')[0]}</span>
+        </button>
+      ))}
       {rest.map((g) => (
         <button key={g.authorId} className="s-ring-i" onClick={() => onOpen(g.authorId)} data-testid="story-bubble">
           <span className="s-ring-av"><SAvatar p={profiles[g.authorId]} size={62} ring={g.seen ? 'seen' : 'new'} /></span>

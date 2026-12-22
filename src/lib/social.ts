@@ -158,7 +158,7 @@ export const visibleReactions = <R extends Pick<Reaction, 'userId'>>(rs: R[], v:
 export function canReactOn(visible: boolean, me: string, authorId: string, g: Graph): boolean {
   return visible && !isBlocked(g, me, authorId);
 }
-export type ReportTarget = 'post' | 'comment' | 'user' | 'story' | 'activity' | 'media';
+export type ReportTarget = 'post' | 'comment' | 'user' | 'story' | 'activity' | 'media' | 'live_stream';
 // Report reasons live in ./safety (one list for Friends & Stories, Messages and calls).
 export type { ReportReason } from './safety';
 export { REPORT_REASONS } from './safety';

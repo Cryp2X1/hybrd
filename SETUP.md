@@ -435,3 +435,9 @@ Key precedence: keys saved on the device > `config.js` > `.env` build values.
 
 ### Voice messages migration
 Run `supabase/migrations/20261220220000_dm_voice_messages.sql` (already folded into `supabase/schema.sql`) to allow `kind = 'audio'` on `public.messages`, enforce the 5 MB / 2-minute voice caps in `messages_before_insert`, prevent text editing on voice messages, and add audio MIME types (`audio/mp4`, `audio/webm`, `audio/ogg`, `audio/mpeg`, `audio/aac`, `audio/wav`) to the private `message-media` bucket.
+
+## Social Go Live ($0 Friends-Scale P2P WebRTC)
+
+- Migration: `supabase/migrations/20261222140000_social_live_streams.sql` (also mirrored in `supabase/schema.sql`).
+- Creates `public.live_streams` with RLS, `live_heartbeat`, `live_end`, `live_topic_ok`, private Realtime Broadcast policies on `realtime.messages` for `live:<streamId>`, and adds `'live_stream'` to `public.reports`.
+- Uses HYBRD's existing `getIceServers()` (free STUN by default; optional TURN via `turn-credentials`). Default viewer cap is `MAX_LIVE_VIEWERS = 8`. Swapping in an SFU (LiveKit / Cloudflare Stream / Mux) later only requires implementing `LiveTransport` in `src/lib/liveTransport.ts`.

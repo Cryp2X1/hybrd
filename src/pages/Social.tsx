@@ -28,6 +28,8 @@ import { prepareSocialImage, type PreparedImg } from '../lib/socialImage';
 import { STORY_BGS } from '../lib/socialArt';
 import type { Workout } from '../lib/types';
 import { Verified } from '../components/VerifiedBadge';
+import { PreLiveSheet, LiveBroadcasterModal, LiveViewerModal } from '../components/LiveStream';
+import type { LiveStream } from '../lib/live';
 
 function Shell({ title, kicker = 'Friends & Stories', back, children, tabs = true, needProfile = true }: { title: string; kicker?: string; back?: string | boolean; children: React.ReactNode; tabs?: boolean; needProfile?: boolean }) {
   const { me } = useSocial();
@@ -48,28 +50,51 @@ export function SocialFeed() {
   return <Shell title="Social"><FeedInner /></Shell>;
 }
 function FeedInner() {
-  const { backend, me, graph } = useSocial();
+  const { backend, liveBackend, me, graph } = useSocial();
+  const toast = useToast();
   const [posts, setPosts] = useState<PostView[] | null>(null);
   const [stories, setStories] = useState<StoryView[]>([]);
+  const [liveStreams, setLiveStreams] = useState<LiveStream[]>([]);
   const [viewer, setViewer] = useState<string | null>(null);
+  const [preLiveOpen, setPreLiveOpen] = useState(false);
+  const [watchingLive, setWatchingLive] = useState<LiveStream | null>(null);
+  const [broadcasting, setBroadcasting] = useState<{
+    stream: LiveStream;
+    media: MediaStream | null;
+    facing: 'user' | 'environment';
+    muted: boolean;
+  } | null>(null);
   const [sp, setSp] = useSearchParams();
   const load = useCallback(async () => {
     if (!backend) return;
-    const [f, s] = await Promise.all([backend.feed(), backend.stories()]);
-    setPosts(f); setStories(s);
-  }, [backend]);
+    const [f, s, l] = await Promise.all([
+      backend.feed(),
+      backend.stories(),
+      liveBackend ? liveBackend.listActiveStreams().catch(() => []) : Promise.resolve([]),
+    ]);
+    setPosts(f); setStories(s); setLiveStreams(l);
+  }, [backend, liveBackend]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!liveBackend) return;
+    return liveBackend.subscribeStreams(() => {
+      void liveBackend.listActiveStreams().then(setLiveStreams).catch(() => undefined);
+    });
+  }, [liveBackend]);
   useEffect(() => { const a = sp.get('story'); if (a && stories.length) { setViewer(a === 'me' ? me!.id : a); sp.delete('story'); setSp(sp, { replace: true }); } }, [sp, stories.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="s-layout">
       <div>
-        <StoriesRing stories={stories} onOpen={setViewer} />
+        <StoriesRing stories={stories} liveStreams={liveStreams} onOpen={setViewer} onOpenLive={setWatchingLive} />
         <Card className="s-compose-cta">
           <Link to="/social/new" className="row" data-testid="compose"><SAvatar p={me} size={40} /><span className="s-compose-ph">Share a workout, photo or thought…</span></Link>
           <div className="s-compose-q">
-            <Link to="/social/new?photo=1"><Icon name="image" size={18} />Photo</Link>
-            <Link to="/social/new?workout=1"><Icon name="bolt" size={18} />Workout</Link>
-            <Link to="/social/new?story=1"><Icon name="plus" size={18} />Story</Link>
+            <Link to="/social/new?photo=1"><Icon name="image" size={17} />Photo</Link>
+            <Link to="/social/new?workout=1"><Icon name="bolt" size={17} />Workout</Link>
+            <Link to="/social/new?story=1"><Icon name="plus" size={17} />Story</Link>
+            <button type="button" className="s-compose-live-btn" onClick={() => setPreLiveOpen(true)} data-testid="compose-live">
+              <span className="s-compose-live-dot" aria-hidden="true" />Live
+            </button>
           </div>
         </Card>
         {posts === null ? <div className="muted" style={{ padding: 20 }}>Loading feed…</div>
@@ -88,6 +113,42 @@ function FeedInner() {
         </Card>
       </aside>
       {viewer && <StoryViewer stories={stories} startAuthor={viewer} onClose={() => setViewer(null)} onDeleted={load} />}
+      <PreLiveSheet
+        open={preLiveOpen}
+        onClose={() => setPreLiveOpen(false)}
+        onGoLive={async ({ title, visibility, localStream, facing, muted }) => {
+          if (!liveBackend) return;
+          try {
+            const stream = await liveBackend.startStream({ title, visibility });
+            setPreLiveOpen(false);
+            setBroadcasting({ stream, media: localStream, facing, muted });
+            void liveBackend.listActiveStreams().then(setLiveStreams).catch(() => undefined);
+          } catch (e) {
+            toast(friendlyError(e));
+          }
+        }}
+      />
+      {broadcasting && (
+        <LiveBroadcasterModal
+          stream={broadcasting.stream}
+          initialMedia={broadcasting.media}
+          initialFacing={broadcasting.facing}
+          initialMuted={broadcasting.muted}
+          onEnded={() => {
+            setBroadcasting(null);
+            void load();
+          }}
+        />
+      )}
+      {watchingLive && (
+        <LiveViewerModal
+          stream={watchingLive}
+          onClose={() => {
+            setWatchingLive(null);
+            void load();
+          }}
+        />
+      )}
     </div>
   );
 }

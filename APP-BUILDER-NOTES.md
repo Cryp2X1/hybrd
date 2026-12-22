@@ -1519,3 +1519,19 @@ Built locally in /workspace/hybrid-fit-app; nothing pushed to GitHub, nothing ap
 - No DB migration: message_reactions is keyed by message_id; forward copies media client-side; unsend already removes media.path from storage.
 - Tests: tools/test-voice-messages.ts now 55 checks. tsc -b clean; only the 3 known failures (legal, safety, share). Headless Chrome: 94/94 checks at 390px + 1440px, dark + light.
 - Backups: /workspace/hybrd-work/voice-menu/backup-before/. Previews: /workspace/hybrd-previews/voicemenu-*.png. APP_BUILD unchanged (2026.12.22-videothumb).
+
+
+## Deploy: voice message reactions + options menu (build 2026.12.22-voicemenu), live 22 Dec 2026, ~1:13 PM AST
+- Jose approved "Deploy live now" (card t64s599, 1:10 PM AST). No Supabase migration needed; live Supabase not touched.
+- Checks: tsc -b clean; only the 3 known failures (test-legal, test-safety, test-share). Production build without VITE_ADMIN_DEMO.
+- Packages: /workspace/hybrd-releases/hybrd-dist-voicemenu.zip, hybrd-source-voicemenu.tar.gz. .git backup: /workspace/hybrd-deploy/git-backup-before-voicemenu.
+- source 9128b2c -> f721fa8 (also carried the videothumb deploy note); main 0c7d742 -> 7861955. Pages run 51119692714 succeeded.
+- Live: version.json 2026.12.22-voicemenu; 325/325 dist files byte-identical; routes incl. messages/, messages/chat/ and train/calendar/ 200 (/help/ 404 as before); 6 bg mp4 200 + 206; config.js points at mlewgbvdwkvmajsigphz.
+
+## Local build (NOT deployed / NOT migrated): Social Go Live ($0 Friends-Scale P2P WebRTC), 22 Dec 2026
+- Built locally in `/workspace/hybrid-fit-app`; live Supabase (`hybrd-beta`, `mlewgbvdwkvmajsigphz`) and GitHub were NOT modified.
+- Transport abstraction: `src/lib/live.ts` (pure rules, staleness, visibility, rate limits, `MAX_LIVE_VIEWERS = 8`), `src/lib/liveTransport.ts` (provider-agnostic interface so LiveKit/Cloudflare/Mux can be swapped in later without UI rewrites), `src/lib/liveP2pTransport.ts` ($0 P2P WebRTC 1-to-N fanout over private Supabase Realtime Broadcast `live:<streamId>` using `getIceServers`), `src/lib/liveApi.ts`, `src/lib/liveDemo.ts`, `src/lib/liveSupabase.ts`.
+- UI: `src/components/LiveStream.tsx` (`PreLiveSheet`, `LiveBroadcasterModal`, `LiveViewerModal` portaled to `document.body`), `src/live.css` (dark/light tokens, `prefers-reduced-motion: reduce`, `tabular-nums`), wired into `src/components/Social.tsx` (`StoriesRing` pulsing `LIVE` ring) and `src/pages/Social.tsx` (composer `Live` button).
+- Moderation/Safety: added `'live_stream'` to `ReportTarget` / `ReportTargetType` and `public.reports`, staff can end any active stream via `public.live_end`.
+- Local migration ready (not applied live): `supabase/migrations/20261222140000_social_live_streams.sql` (mirrored in `supabase/schema.sql`, documented in `SETUP.md`, SQL test in `tools/sql/test-live.sql`).
+- Verification: `npx tsc -b` clean; `tools/test-live.ts` 7/7 pass; `tools/test-confirm.ts` 42/42 pass; `tools/test-polish.ts` 13/13 pass; full `tools/test-*.ts` 37/40 pass (only the 3 known failures: `test-legal`, `test-safety`, `test-share`); local Postgres service was not running so SQL tests were not executed against PG; production `npm run build` clean; headless Chrome passed with 0 errors and 0 horizontal overflow on iPhone (390px dark/light) and desktop (1440px dark). Previews in `/workspace/hybrd-previews/live-*.png`.

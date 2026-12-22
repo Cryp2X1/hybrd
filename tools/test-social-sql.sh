@@ -28,3 +28,4 @@ echo "== staff admin console"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-admin
 echo "== owner code section"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-code.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
 echo "== help center"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-help.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
 echo "== bot & scam watch"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-botguard.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'
+echo "== social live streams"; "${PSQL[@]}" -o /dev/null -f tools/sql/test-live.sql 2>&1 | sed 's/^psql:[^ ]* NOTICE:  //'

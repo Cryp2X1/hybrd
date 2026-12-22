@@ -36,9 +36,9 @@ export const showCrisisHelp = (r: string) => normalizeReason(r) === 'self_harm';
 export const showChildSafetyHelp = (r: string) => normalizeReason(r) === 'minor';
 
 // ---------------------------------------------------------------- report targets
-export type ReportTargetType = 'user' | 'post' | 'story' | 'comment' | 'activity' | 'message' | 'conversation' | 'call' | 'media';
+export type ReportTargetType = 'user' | 'post' | 'story' | 'comment' | 'activity' | 'message' | 'conversation' | 'call' | 'media' | 'live_stream';
 export const TARGET_LABEL: Record<ReportTargetType, string> = {
-  user: 'account', post: 'post', story: 'story', comment: 'comment', activity: 'shared activity', message: 'message', conversation: 'conversation', call: 'call', media: 'photo or video',
+  user: 'account', post: 'post', story: 'story', comment: 'comment', activity: 'shared activity', message: 'message', conversation: 'conversation', call: 'call', media: 'photo or video', live_stream: 'live stream',
 };
 /** Which store a target lives in: the Friends & Stories `reports` table or the Messages `message_reports` table. */
 export const targetStore = (t: ReportTargetType): 'social' | 'messages' => (t === 'message' || t === 'conversation' || t === 'call' ? 'messages' : 'social');
