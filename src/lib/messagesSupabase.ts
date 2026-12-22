@@ -15,6 +15,7 @@ import { UNKNOWN_PROFILE, type ConvView, type DmBackend, type DmEvent, type Down
 import { DND_FOREVER } from './calls';
 import { dlFileName } from './dmDownload';
 import { stripMimeParams, voiceExtension } from './voiceMessage';
+import { posterMimeFromPath } from './videoThumb';
 
 export const DM_BUCKET = 'message-media';
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -268,7 +269,7 @@ export class SupabaseDm implements DmBackend {
       // Media is re-uploaded into the destination chat's folder so access follows that chat's membership.
       const copy = async (p: string, mime: string) => { const { data, error } = await this.sb.storage.from(DM_BUCKET).download(p); if (error || !data) throw new Error(error?.message || 'download failed'); return this.upload(conversationId, data, mime); };
       const fm: Row = { ...src.media, path: await copy(src.media.path, src.media.mime) };
-      if (src.media.poster_path) fm.poster_path = await copy(src.media.poster_path, 'image/webp');
+      if (src.media.poster_path) fm.poster_path = await copy(src.media.poster_path, posterMimeFromPath(src.media.poster_path));
       media = fm;
     }
     const err = validateDraft({ kind: d.kind, body, hasMedia: !!d.media || !!media, hasWorkout: !!d.workout });
@@ -278,7 +279,7 @@ export class SupabaseDm implements DmBackend {
       media = { path: await this.upload(conversationId, d.media.blob, cleanMime), w: d.media.w, h: d.media.h, mime: cleanMime || d.media.mime, size: d.media.blob.size };
       if (d.media.duration) media.duration = Math.round(d.media.duration);
       if (d.media.peaks?.length) media.peaks = d.media.peaks;
-      if (d.media.poster) media!.poster_path = await this.upload(conversationId, d.media.poster, d.media.poster.type || 'image/webp');
+      if (d.media.poster) media!.poster_path = await this.upload(conversationId, d.media.poster, d.media.poster.type || 'image/jpeg');
     }
     const row: Record<string, unknown> = { id: d.clientId, conversation_id: conversationId, kind: d.kind, body, media, workout: d.workout || null, reply_to: d.replyTo || null, forwarded: !!d.forwarded };
     if (d.forwardOf) row.forward_of = d.forwardOf;
@@ -296,8 +297,11 @@ export class SupabaseDm implements DmBackend {
     if (!rows.length) throw new DmError('dm_not_sender', 'You can only change your own messages.');
   }
   async unsend(messageId: string) {
+    const existing = ((await this.q(this.sb.from('messages').select('media').eq('id', messageId).eq('sender_id', this.myId).limit(1))) as Row[])[0];
     const rows = (await this.q(this.sb.from('messages').update({ deleted_at: iso(Date.now()) }).eq('id', messageId).eq('sender_id', this.myId).select('id, media'))) as Row[];
     if (!rows.length) throw new DmError('dm_not_sender', 'You can only unsend your own messages.');
+    const paths = [existing?.media?.path, existing?.media?.poster_path].filter((p): p is string => typeof p === 'string' && p.length > 0);
+    if (paths.length) this.sb.storage.from(DM_BUCKET).remove(paths).catch(() => {});
   }
   async deleteForMe(messageId: string) { const { error } = await this.sb.from('message_hidden').insert({ message_id: messageId }); if (error && !/duplicate/.test(error.message)) throw new Error(error.message); }
   async react(messageId: string, type: ReactionType | null) {

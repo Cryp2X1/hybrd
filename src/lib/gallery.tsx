@@ -12,6 +12,7 @@ import {
   ORIG_CAP, DISP_EDGE, THUMB_EDGE, AVATAR_PX, HEIC_ERROR, type GalleryItem, type GalleryTag, type BlobKind, type MediaKind,
 } from './media';
 import { sniffContainer, readTopHeader, parseMoov, stripLocationInBox, CLEAN_TOP, MAX_META_BOX, type MoovInfo, type VideoContainer } from './mp4';
+import { canvasToJpegBlob, extractVideoFrame, fitThumbSize, VIDEO_THUMB_MAX_EDGE, VIDEO_THUMB_QUALITY } from './videoThumb';
 
 const media = createStore('hybrd-media', 'blobs');
 const bkey = (id: string, kind: BlobKind) => `g:${id}:${kind}`;
@@ -58,6 +59,10 @@ export interface Prepared {
   key: string; name: string; orig: Blob; disp: Blob; thumb: Blob; w: number; h: number; mime: string;
   hadGps: boolean; hadExif: boolean; date: string; dateSource: GalleryItem['dateSource']; warn?: string; preview: string;
   kind?: MediaKind; duration?: number; container?: VideoContainer; playable?: boolean; telemetry?: boolean; localOnly?: boolean;
+  /** True when a real decoded video frame was captured (false when only a stand-in poster was drawn). */
+  hasRealPoster?: boolean;
+  /** 640px JPEG thumbnail for Messages when a real video frame was decoded. */
+  msgThumb?: Blob;
 }
 /** Decode → re-encode at full resolution (≤ 16 MP, ≤ 10 MB) for download, 1600 px WebP for viewing, 480 px thumbnail. */
 export async function preparePhoto(file: File): Promise<Prepared> {
@@ -117,33 +122,10 @@ export async function cleanVideo(file: Blob, container: VideoContainer): Promise
   return { blob: new Blob(parts, { type: file.type }), found, telemetry, info, checked };
 }
 
-const once = (el: HTMLMediaElement, ev: string, ms: number) => new Promise<void>((res, rej) => {
-  const t = window.setTimeout(() => { cleanup(); rej(new Error('timeout')); }, ms);
-  const ok = () => { cleanup(); res(); }, bad = () => { cleanup(); rej(new Error('decode')); };
-  const cleanup = () => { window.clearTimeout(t); el.removeEventListener(ev, ok); el.removeEventListener('error', bad); };
-  el.addEventListener(ev, ok); el.addEventListener('error', bad);
-});
-/** Duration, display size and a poster frame via a hidden <video>. Throws if this browser can't decode the file. */
+/** Duration, display size and a poster frame via an iOS-safe offscreen <video>. Throws if this browser can't decode the file. */
 export async function probeVideo(blob: Blob): Promise<{ duration?: number; w: number; h: number; frame: HTMLCanvasElement }> {
-  const v = document.createElement('video');
-  v.muted = true; v.playsInline = true; v.preload = 'auto';
-  const url = URL.createObjectURL(blob);
-  try {
-    v.src = url;
-    await once(v, 'loadedmetadata', 15000);
-    let d = v.duration;
-    if (!isFinite(d)) { // MediaRecorder WebM: duration is unknown until you seek past the end
-      v.currentTime = 1e7; await once(v, 'seeked', 8000).catch(() => {}); d = v.duration;
-    }
-    const at = isFinite(d) && d > 0 ? Math.min(1, d / 3) : 0;
-    v.currentTime = at;
-    await once(v, 'seeked', 10000).catch(() => {});
-    if (v.readyState < 2) await once(v, 'loadeddata', 8000);
-    const w = v.videoWidth, h = v.videoHeight;
-    if (!w || !h) throw new Error('no frame');
-    const dim = fitWithin(w, h, DISP_EDGE);
-    return { duration: isFinite(d) ? d : undefined, w, h, frame: draw(v, dim.w, dim.h, undefined, true) };
-  } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+  const res = await extractVideoFrame(blob, { maxEdge: DISP_EDGE, quality: 0.82 });
+  return { duration: res.duration, w: res.w, h: res.h, frame: res.canvas };
 }
 /** Stand-in poster when the browser can't decode the video (e.g. HEVC outside Safari): dark card with a play mark. */
 function placeholderPoster(w: number, h: number, label: string): HTMLCanvasElement {
@@ -175,6 +157,12 @@ export async function prepareVideo(file: File): Promise<Prepared> {
   const disp = await toWebpOrJpeg(frame, 0.82);
   const td = fitWithin(frame.width, frame.height, THUMB_EDGE);
   const thumb = await toWebpOrJpeg(draw(frame, td.w, td.h), 0.78);
+  let msgThumb: Blob | undefined;
+  if (meta) {
+    const md = fitThumbSize(meta.frame.width, meta.frame.height, VIDEO_THUMB_MAX_EDGE);
+    const mc = md.w === meta.frame.width && md.h === meta.frame.height ? meta.frame : draw(meta.frame, md.w, md.h, undefined, true);
+    msgThumb = await canvasToJpegBlob(mc, VIDEO_THUMB_QUALITY);
+  }
   const pd = cv.info.created ? { date: localDay(cv.info.created), src: 'exif' as const } : pickDate(undefined, file.lastModified);
   const localOnly = cloudPlan(orig.size) === 'local-only';
   const warns = [chk.warn];
@@ -183,7 +171,7 @@ export async function prepareVideo(file: File): Promise<Prepared> {
   if (cv.telemetry.length) warns.push('This video has a GPS track (action-camera telemetry) that HYBRD can’t remove without re-encoding. Keep it private.');
   return {
     key: uid(), name: file.name.replace(/\.[^.]+$/, '').slice(0, 60), orig, disp, thumb, w, h, mime, kind: 'video', duration, container,
-    playable: !!meta, telemetry: cv.telemetry.length > 0 || undefined, localOnly,
+    playable: !!meta, hasRealPoster: !!meta, msgThumb, telemetry: cv.telemetry.length > 0 || undefined, localOnly,
     hadGps: cv.found.length > 0, hadExif: cv.found.length > 0, date: pd.date, dateSource: pd.src, warn: warns.filter(Boolean).join(' ') || undefined,
     preview: URL.createObjectURL(thumb),
   };

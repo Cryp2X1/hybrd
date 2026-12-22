@@ -1692,6 +1692,19 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 .dm-bubble.pending.failed { opacity: 1; border-color: var(--bad) !important; }
 .dm-media { position: relative; border-radius: 17px; overflow: hidden; width: min(260px, 62vw); max-height: 360px; background: #111; }
 .dm-media img, .dm-media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dm-media.video { min-width: 180px; width: min(260px, 66vw); background: var(--card2); }
+.dm-vid-card { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; display: block; cursor: pointer; overflow: hidden; border-radius: inherit; text-align: left; }
+.dm-vid-thumb, .dm-vid-live, .dm-vid-player { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dm-vid-live { pointer-events: none; position: relative; z-index: 1; }
+.dm-vid-fallback { position: absolute; inset: 0; background: linear-gradient(145deg, var(--card2) 0%, var(--card) 100%); }
+.dm-vid-scrim { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(to top, rgba(0, 0, 0, 0.44) 0%, rgba(0, 0, 0, 0.06) 38%, rgba(0, 0, 0, 0) 65%); }
+.dm-vid-play { position: absolute; left: 50%; top: 50%; z-index: 3; transform: translate(-50%, -50%); width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(12, 12, 15, 0.58); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.26); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36); transition: transform .18s cubic-bezier(.2, .8, .2, 1), background .18s ease; }
+.dm-vid-play svg { transform: translateX(1.5px); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+.dm-vid-card:hover .dm-vid-play { transform: translate(-50%, -50%) scale(1.06); background: rgba(12, 12, 15, 0.72); }
+.dm-vid-card:active .dm-vid-play { transform: translate(-50%, -50%) scale(0.94); }
+.dm-vid-card:focus-visible { outline: 2px solid var(--y); outline-offset: -2px; }
+.dm-vid-dur { position: absolute; right: 9px; bottom: 9px; z-index: 3; padding: 3px 8px; border-radius: 999px; background: rgba(10, 10, 12, 0.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; font-size: 11.5px; font-weight: 700; line-height: 1.25; letter-spacing: .01em; font-variant-numeric: tabular-nums; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .dm-vid-play { transition: none; } .dm-vid-card:hover .dm-vid-play, .dm-vid-card:active .dm-vid-play { transform: translate(-50%, -50%); } }
 .dm-media.blur img { filter: blur(26px) brightness(.6); transform: scale(1.1); }
 .dm-reveal { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #fff; font-weight: 700; font-size: 13px; background: rgba(0,0,0,.25); }
 .dm-bubble.media-only .dm-text, .dm-media + .dm-text { padding: 6px 9px 4px; }
@@ -1792,8 +1805,11 @@ video.scan { width: 100%; border-radius: 14px; background: #000; }
 .dm-strip-t span { color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dm-att .muted { flex: 1; min-width: 0; }
 .dm-att-th { position: relative; width: 46px; height: 46px; border-radius: 10px; overflow: hidden; background: #111; display: grid; place-items: center; flex: none; }
-.dm-att-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.dm-att-th svg { position: relative; color: #fff; }
+.dm-att-th.video { width: 52px; height: 52px; }
+.dm-att-th img, .dm-att-th video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dm-att-th video { pointer-events: none; }
+.dm-att-play { position: relative; z-index: 1; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(10, 10, 12, 0.66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.28); color: #fff; }
+.dm-att-play svg { transform: translateX(1px); }
 .dm-att-w { display: flex; gap: 6px; align-items: center; min-width: 0; font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dm-emoji { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin-bottom: 6px; }
 .dm-emoji::-webkit-scrollbar { display: none; }

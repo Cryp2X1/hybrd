@@ -19,6 +19,7 @@ import { isCallEvent } from '../lib/calls';
 import { CallLogCard } from './Call';
 import { Verified } from './VerifiedBadge';
 import { VoiceMessageBubble } from './VoiceMessage';
+import { clampBubbleAspect, fmtVideoDuration, videoPosterUrlWithFragment } from '../lib/videoThumb';
 
 // ---------- avatars ----------
 export function ConvAvatar({ c, size = 52 }: { c: ConvView; size?: number }) {
@@ -81,6 +82,84 @@ export interface BubbleProps {
   onOpenMedia: (m: MessageView) => void;
   onLove?: (m: MessageView) => void;
 }
+function VideoMessageBubble({ url, poster, duration, blurred, onReveal }: { url: string; poster?: string; duration?: number; blurred: boolean; onReveal: () => void }) {
+  const [playing, setPlaying] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
+  const [liveReady, setLiveReady] = useState(false);
+  const durLabel = fmtVideoDuration(duration);
+  const showPosterImg = !!poster && !posterFailed;
+
+  if (blurred) {
+    return (
+      <>
+        {showPosterImg ? <img className="dm-vid-thumb" src={poster} alt="" draggable={false} onError={() => setPosterFailed(true)} /> : <div className="dm-vid-fallback" aria-hidden="true" />}
+        <button className="dm-reveal" onClick={(e) => { e.stopPropagation(); onReveal(); }} data-testid="dm-reveal">
+          <Icon name="eyeoff" size={18} />
+          <span>Tap to view video</span>
+        </button>
+      </>
+    );
+  }
+
+  if (playing) {
+    return (
+      <video
+        className="dm-vid-player"
+        src={url}
+        poster={showPosterImg ? poster : undefined}
+        controls
+        playsInline
+        autoPlay
+        data-testid="dm-video-player"
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className="dm-vid-card"
+      onClick={(e) => { e.stopPropagation(); setPlaying(true); }}
+      aria-label={durLabel ? `Play video (${durLabel})` : 'Play video'}
+      data-testid="dm-video-thumb"
+    >
+      {showPosterImg ? (
+        <img
+          className="dm-vid-thumb"
+          src={poster}
+          alt="Video thumbnail"
+          draggable={false}
+          loading="lazy"
+          onError={() => setPosterFailed(true)}
+        />
+      ) : (
+        <>
+          {!liveReady && <div className="dm-vid-fallback" aria-hidden="true" />}
+          {url && (
+            <video
+              className={`dm-vid-live${liveReady ? ' ready' : ''}`}
+              src={videoPosterUrlWithFragment(url)}
+              preload="metadata"
+              muted
+              playsInline
+              tabIndex={-1}
+              aria-hidden="true"
+              onLoadedData={() => setLiveReady(true)}
+            />
+          )}
+        </>
+      )}
+      <span className="dm-vid-scrim" aria-hidden="true" />
+      <span className="dm-vid-play" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+          <path d="M8.5 5.6c0-.8.88-1.3 1.56-.88l9.8 6.08a1 1 0 0 1 0 1.7l-9.8 6.08a1 1 0 0 1-1.56-.88V5.6z" />
+        </svg>
+      </span>
+      {durLabel && <span className="dm-vid-dur" data-testid="dm-video-dur">{durLabel}</span>}
+    </button>
+  );
+}
+
 function BubbleImpl(p: BubbleProps) {
   const { m } = p;
   const [reveal, setReveal] = useState(false);
@@ -116,10 +195,15 @@ function BubbleImpl(p: BubbleProps) {
           {unsent ? <span className="dm-unsent"><Icon name="ban" size={14} /> {m.mine ? 'You unsent a message' : 'Message unsent'}</span> : (
             <>
               {media && (
-                <div className={`dm-media ${blurred ? 'blur' : ''}`} style={{ aspectRatio: `${m.media!.w || 4} / ${m.media!.h || 5}` }}>
-                  {m.kind === 'image' ? <img src={m.media!.url} alt="Photo" draggable={false} loading="lazy" onClick={() => !blurred && p.onOpenMedia(m)} />
-                    : blurred ? <img src={m.media!.poster || ''} alt="" /> : <video src={m.media!.url} poster={m.media!.poster} controls playsInline preload="metadata" />}
-                  {blurred && <button className="dm-reveal" onClick={(e) => { e.stopPropagation(); setReveal(true); }} data-testid="dm-reveal"><Icon name="eyeoff" size={18} /><span>Tap to view {m.kind === 'video' ? 'video' : 'photo'}</span></button>}
+                <div className={`dm-media ${m.kind === 'video' ? 'video ' : ''}${blurred ? 'blur' : ''}`} style={{ aspectRatio: m.kind === 'video' ? clampBubbleAspect(m.media!.w, m.media!.h) : `${m.media!.w || 4} / ${m.media!.h || 5}` }}>
+                  {m.kind === 'image' ? (
+                    <>
+                      <img src={m.media!.url} alt="Photo" draggable={false} loading="lazy" onClick={() => !blurred && p.onOpenMedia(m)} />
+                      {blurred && <button className="dm-reveal" onClick={(e) => { e.stopPropagation(); setReveal(true); }} data-testid="dm-reveal"><Icon name="eyeoff" size={18} /><span>Tap to view photo</span></button>}
+                    </>
+                  ) : (
+                    <VideoMessageBubble url={m.media!.url} poster={m.media!.poster} duration={m.media!.duration} blurred={blurred} onReveal={() => setReveal(true)} />
+                  )}
                 </div>
               )}
               {audio && <VoiceMessageBubble id={m.id} url={m.media!.url} duration={m.media!.duration} peaks={m.media!.peaks} mine={m.mine} pending={m.pending} />}

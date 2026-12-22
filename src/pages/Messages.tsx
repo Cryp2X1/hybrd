@@ -20,6 +20,7 @@ import { useToast } from '../lib/toast';
 import { prepareSocialImage } from '../lib/socialImage';
 import { prepareVideo } from '../lib/gallery';
 import { videoMime } from '../lib/media';
+import { fmtVideoDuration, videoPosterUrlWithFragment } from '../lib/videoThumb';
 import { holdAppReload, releaseAppReload } from '../lib/pwa';
 import { DlNotice, DlRequestCard, DownloadSheet } from '../components/Downloads';
 import {
@@ -180,7 +181,7 @@ function ConvMenu({ c, onClose, onLeft }: { c: ConvView; onClose: () => void; on
 // =====================================================================================================
 // Chat
 // =====================================================================================================
-interface Attach { kind: 'image' | 'video'; media: DraftMedia }
+interface Attach { kind: 'image' | 'video'; media: DraftMedia; videoPreviewUrl?: string }
 function Chat({ cid, to }: { cid: string | null; to: string | null }) {
   const { backend, version, typing, send, retry, discard, setActive, pendingFor, refresh, online, inbox } = useMessages();
   const { me, backend: social, graph } = useSocial();
@@ -195,6 +196,14 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
   const [replyTo, setReplyTo] = useState<MessageView | null>(null);
   const [editing, setEditing] = useState<MessageView | null>(null);
   const [att, setAtt] = useState<Attach | null>(null);
+  useEffect(() => {
+    const pUrl = att?.media.preview;
+    const vUrl = att?.videoPreviewUrl;
+    return () => {
+      if (pUrl?.startsWith('blob:')) URL.revokeObjectURL(pUrl);
+      if (vUrl?.startsWith('blob:')) URL.revokeObjectURL(vUrl);
+    };
+  }, [att]);
   const [workout, setWorkout] = useState<WorkoutCard | null>(null);
   const [emoji, setEmoji] = useState(false);
   const [pickW, setPickW] = useState(false);
@@ -601,7 +610,13 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
       if (f.type.startsWith('video/') || !!videoMime(f)) {
         const v = await prepareVideo(f);
         const err = checkMessageMedia({ type: v.mime, size: v.orig.size, duration: v.duration }); if (err) throw new Error(err);
-        setAtt({ kind: 'video', media: { blob: v.orig, poster: v.disp, w: v.w, h: v.h, mime: v.mime, duration: v.duration, preview: URL.createObjectURL(v.disp) } });
+        if (v.preview?.startsWith('blob:')) URL.revokeObjectURL(v.preview);
+        const poster = v.hasRealPoster ? v.msgThumb : undefined;
+        setAtt({
+          kind: 'video',
+          media: { blob: v.orig, poster, w: v.w, h: v.h, mime: v.mime, duration: v.duration, preview: poster ? URL.createObjectURL(poster) : undefined },
+          videoPreviewUrl: poster ? undefined : URL.createObjectURL(v.orig),
+        });
       } else {
         const p = await prepareSocialImage(f);
         const err = checkMessageMedia({ type: p.blob.type, size: p.blob.size }); if (err) throw new Error(err);
@@ -808,9 +823,24 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
               )}
               {(att || workout) && (
                 <div className="dm-att" data-testid="dm-attachment">
-                  {att && <span className="dm-att-th">{att.media.preview && <img src={att.media.preview} alt="" />}{att.kind === 'video' && <Icon name="play" size={16} />}</span>}
+                  {att && (
+                    <span className={`dm-att-th${att.kind === 'video' ? ' video' : ''}`} data-testid={att.kind === 'video' ? 'dm-att-video' : 'dm-att-image'}>
+                      {att.media.preview ? <img src={att.media.preview} alt={att.kind === 'video' ? 'Video thumbnail' : 'Photo preview'} />
+                        : att.videoPreviewUrl ? <video src={videoPosterUrlWithFragment(att.videoPreviewUrl)} preload="metadata" muted playsInline aria-hidden="true" />
+                        : null}
+                      {att.kind === 'video' && (
+                        <span className="dm-att-play" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8.5 5.6c0-.8.88-1.3 1.56-.88l9.8 6.08a1 1 0 0 1 0 1.7l-9.8 6.08a1 1 0 0 1-1.56-.88V5.6z" /></svg>
+                        </span>
+                      )}
+                    </span>
+                  )}
                   {workout && <span className="dm-att-w"><span className="pill yellow">{workout.label}</span> {workout.title}</span>}
-                  <span className="muted small" data-testid={uploading ? 'dm-uploading' : undefined}>{uploading ? (att?.kind === 'video' ? 'Uploading video…' : att ? 'Uploading photo…' : 'Sending…') : att ? (att.kind === 'video' ? 'Video ready to send' : 'Photo ready to send') : 'Workout card'}</span>
+                  <span className="muted small" data-testid={uploading ? 'dm-uploading' : undefined}>
+                    {uploading ? (att?.kind === 'video' ? 'Uploading video…' : att ? 'Uploading photo…' : 'Sending…')
+                      : att ? (att.kind === 'video' ? `Video${fmtVideoDuration(att.media.duration) ? ` · ${fmtVideoDuration(att.media.duration)}` : ''} · Ready to send` : 'Photo ready to send')
+                      : 'Workout card'}
+                  </span>
                   {!uploading && <button className="icon-btn sm" aria-label="Remove attachment" onClick={() => { setAtt(null); setWorkout(null); }}><Icon name="x" size={14} /></button>}
                 </div>
               )}

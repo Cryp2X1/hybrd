@@ -84,8 +84,10 @@ export function seedDm(now: number): DmDemoState {
   m('m5', 'c-maya', 's1', 1.2, 'Hill loop this morning. Joining next week?', { kind: 'image', media: { url: 'art:trail', w: 800, h: 1000, mime: 'image/svg+xml' } });
   m('m6', 'c-maya', DM_ME, 1.0, 'I’m in. Saturday 7 AM?', { replyTo: 'm5' });
   m('m7', 'c-maya', 's1', 0.8, 'Saturday works. Bring gels 😆', { editedAt: t(0.78) });
+  m('m7v', 'c-maya', 's1', 0.72, 'Quick clip from the sled push lane', { kind: 'video', media: { url: 'demo:asset:bg-train.mp4', poster: 'art:trail', w: 720, h: 900, mime: 'video/mp4', duration: 7 } });
   m('m8a', 'c-maya', 's1', 0.65, '', { kind: 'audio', media: { url: 'demo:voice:18:220', w: 0, h: 0, mime: 'audio/wav', duration: 18, peaks: [22, 38, 62, 74, 48, 86, 94, 68, 42, 30, 56, 82, 90, 64, 44, 28, 52, 78, 88, 72, 46, 60, 84, 66, 38, 54, 70, 58, 34, 42, 26, 18] } });
   m('m8b', 'c-maya', DM_ME, 0.58, '', { kind: 'audio', media: { url: 'demo:voice:9:294', w: 0, h: 0, mime: 'audio/wav', duration: 9, peaks: [18, 44, 72, 88, 60, 36, 64, 92, 78, 50, 32, 68, 84, 62, 40, 26, 54, 76, 86, 58, 42, 70, 80, 52, 34, 48, 66, 44, 28, 36, 22, 16] } });
+  m('m8v', 'c-maya', DM_ME, 0.54, '', { kind: 'video', media: { url: 'demo:asset:bg-record.mp4', w: 720, h: 900, mime: 'video/mp4', duration: 12 } });
   m('m8', 'c-maya', DM_ME, 0.5, 'Deal. See you there 💪');
   sys('m9', 'c-maya', 0.3, { type: 'dl_request', actor: 's1', targets: [DM_ME], request: 'dl-seed-1', message: 'm3', item: 'workout', purpose: 'download' });
   sys('m10', 'c-maya', 0.25, { type: 'dl_request', actor: 's1', targets: [DM_ME], request: 'fw-seed-1', message: 'm3', item: 'workout', purpose: 'forward' });
@@ -166,6 +168,10 @@ export class DemoDm implements DmBackend {
     if (!u) return '';
     if (u.startsWith('art:')) return artUrl(u.slice(4));
     if (u.startsWith('demo:voice:')) return resolveDemoVoiceUrl(u);
+    if (u.startsWith('demo:asset:')) {
+      const base = (typeof import.meta !== 'undefined' && (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL) || '/';
+      return `${base}media/${u.slice(11)}`;
+    }
     if (u.startsWith('idb:')) {
       const hit = this.urls.get(u); if (hit) return hit;
       const b = this.s?.blobs[u.slice(4)]; if (!b) return '';
