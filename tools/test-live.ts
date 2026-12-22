@@ -116,4 +116,27 @@ test('live.css respects prefers-reduced-motion and HYBRD theme tokens', () => {
   assert.match(css, /var\(--fg\)/);
 });
 
+
+test('liveSupabase queries real social_profiles columns (avatar_path, is_verified) and signs avatars', () => {
+  const src = fs.readFileSync(path.resolve('src/lib/liveSupabase.ts'), 'utf8');
+  assert.match(src, /avatar_path/);
+  assert.match(src, /is_verified/);
+  assert.doesNotMatch(src, /select\([^)]*\bavatar_url\b/);
+  assert.match(src, /createSignedUrls/);
+});
+
+test('liveP2pTransport authenticates Realtime before private channel subscribe, cleans up failed channels, and retries join', () => {
+  const src = fs.readFileSync(path.resolve('src/lib/liveP2pTransport.ts'), 'utf8');
+  assert.match(src, /realtime\.setAuth/);
+  assert.match(src, /removeChannel\(ch\)/);
+  assert.match(src, /joinRetryTimer/);
+});
+
+test('LiveStream sets iOS Safari playsinline attributes and keeps stable transport effect deps', () => {
+  const src = fs.readFileSync(path.resolve('src/components/LiveStream.tsx'), 'utf8');
+  assert.match(src, /webkit-playsinline/);
+  assert.match(src, /onCloseRef/);
+  assert.match(src, /Retry connection/);
+});
+
 console.log(`PASS: ${passed} live tests passed`);

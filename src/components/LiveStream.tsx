@@ -38,6 +38,26 @@ function stopTracks(stream: MediaStream | null) {
   }
 }
 
+function hasLiveVideoTrack(stream: MediaStream | null): boolean {
+  return !!stream && stream.getVideoTracks().some((t) => t.readyState === 'live');
+}
+
+function attachVideo(v: HTMLVideoElement | null, stream: MediaStream | null, muted: boolean): Promise<void> {
+  if (!v || !stream) return Promise.resolve();
+  v.setAttribute('playsinline', '');
+  v.setAttribute('webkit-playsinline', '');
+  v.playsInline = true;
+  if (muted) {
+    v.muted = true;
+    v.setAttribute('muted', '');
+  } else {
+    v.muted = false;
+    v.removeAttribute('muted');
+  }
+  if (v.srcObject !== stream) v.srcObject = stream;
+  return v.play();
+}
+
 async function openCamera(facing: 'user' | 'environment'): Promise<MediaStream> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
     throw new Error('This browser does not support camera access for Go Live.');
@@ -103,8 +123,7 @@ export function PreLiveSheet({
 
   useEffect(() => {
     if (videoRef.current && stream) {
-      videoRef.current.srcObject = stream;
-      void videoRef.current.play().catch(() => undefined);
+      void attachVideo(videoRef.current, stream, true).catch(() => undefined);
     }
   }, [stream]);
 
@@ -127,6 +146,8 @@ export function PreLiveSheet({
     }
     setBusy(true);
     handedOffRef.current = true;
+    // Detach preview <video> before handoff so iOS Safari does not freeze the stream on unmount
+    if (videoRef.current) videoRef.current.srcObject = null;
     onGoLive({ title: title.trim(), visibility, localStream: stream, facing, muted });
     setBusy(false);
   };
@@ -265,6 +286,7 @@ export function LiveBroadcasterModal({
   const [draft, setDraft] = useState('');
   const [elapsed, setElapsed] = useState(() => formatLiveDuration(stream.startedAt));
   const [viewersOpen, setViewersOpen] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const chatRef = useRef<HTMLDivElement | null>(null);
@@ -272,6 +294,9 @@ export function LiveBroadcasterModal({
   const viewerCountRef = useRef(0);
   const mediaRef = useRef<MediaStream | null>(initialMedia);
   mediaRef.current = localMedia;
+  const meRef = useRef(me);
+  meRef.current = me;
+  const meId = me?.id || '';
 
   const pushFloat = useCallback((r: LiveReaction) => {
     const item: FloatItem = { id: r.id, emoji: r.emoji, left: 10 + Math.floor(Math.random() * 54) };
@@ -279,13 +304,24 @@ export function LiveBroadcasterModal({
     window.setTimeout(() => setFloats((f) => f.filter((x) => x.id !== item.id)), 2300);
   }, []);
 
-  // Attach local camera video
+  // Attach local camera video (with iOS Safari playsinline/muted guard & auto-reopen if track ended)
   useEffect(() => {
-    if (videoRef.current && localMedia) {
-      videoRef.current.srcObject = localMedia;
-      void videoRef.current.play().catch(() => undefined);
+    if (stream.demo) return;
+    if (hasLiveVideoTrack(localMedia)) {
+      void attachVideo(videoRef.current, localMedia, true).catch(() => undefined);
+      return;
     }
-  }, [localMedia]);
+    let alive = true;
+    void openCamera(facing)
+      .then((fresh) => {
+        if (!alive) { stopTracks(fresh); return; }
+        for (const t of fresh.getAudioTracks()) t.enabled = !muted;
+        setLocalMedia(fresh);
+        void transportRef.current?.flipCamera(fresh);
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, [localMedia, stream.demo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Elapsed timer
   useEffect(() => {
@@ -300,10 +336,11 @@ export function LiveBroadcasterModal({
 
   // Start transport + heartbeat + guaranteed cleanup on unmount / pagehide
   useEffect(() => {
-    if (!liveBackend || !me) return;
+    const currentMe = meRef.current;
+    if (!liveBackend || !currentMe) return;
     let active = true;
     const transport = liveBackend.createTransport({
-      onConnectionState: (s) => { if (active) setConnState(s); },
+      onConnectionState: (st) => { if (active) setConnState(st); },
       onRemoteStream: () => undefined,
       onViewerCount: (count, list) => {
         if (!active) return;
@@ -318,12 +355,11 @@ export function LiveBroadcasterModal({
     });
     transportRef.current = transport;
 
-    // For demo mode without camera, create an empty MediaStream placeholder
     const mediaForTransport = mediaRef.current || (typeof MediaStream !== 'undefined' ? new MediaStream() : (null as unknown as MediaStream));
     void transport
-      .startBroadcast({ streamId: stream.id, localStream: mediaForTransport, maxViewers: stream.maxViewers, me })
+      .startBroadcast({ streamId: stream.id, localStream: mediaForTransport, maxViewers: stream.maxViewers, me: currentMe })
       .catch(() => {
-        if (active) toast('Could not start live broadcast channel.');
+        if (active) toast('Could not connect to the live channel. Tap Retry to try again.');
       });
 
     const hb = window.setInterval(() => {
@@ -344,10 +380,16 @@ export function LiveBroadcasterModal({
       window.removeEventListener('pagehide', onUnload);
       window.removeEventListener('beforeunload', onUnload);
       void transport.leaveStream();
-      void liveBackend.endStream(stream.id).catch(() => undefined);
+    };
+  }, [liveBackend, meId, stream.id, stream.maxViewers, retryNonce, pushFloat, toast]);
+
+  // Guaranteed DB end + camera track cleanup only when broadcaster modal actually unmounts
+  useEffect(() => {
+    return () => {
+      void liveBackend?.endStream(stream.id).catch(() => undefined);
       stopTracks(mediaRef.current);
     };
-  }, [liveBackend, me, stream.id, stream.maxViewers, pushFloat, toast]);
+  }, [liveBackend, stream.id]);
 
   const handleFlip = async () => {
     const next = facing === 'user' ? 'environment' : 'user';
@@ -432,7 +474,16 @@ export function LiveBroadcasterModal({
 
       <div className="lv-center-stack">
         {connState !== 'live' && liveConnectionMessage(connState, stream.maxViewers) && (
-          <div className="lv-status-banner">{liveConnectionMessage(connState, stream.maxViewers)}</div>
+          <div className="lv-status-banner">
+            {liveConnectionMessage(connState, stream.maxViewers)}
+            {(connState === 'error' || connState === 'network_blocked') && (
+              <div style={{ marginTop: 10 }}>
+                <button type="button" className="btn sm y" onClick={() => setRetryNonce((n) => n + 1)}>
+                  Retry connection
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
@@ -523,10 +574,16 @@ export function LiveViewerModal({
   const [draft, setDraft] = useState('');
   const [needsUnmute, setNeedsUnmute] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const chatRef = useRef<HTMLDivElement | null>(null);
   const transportRef = useRef<LiveTransport | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const meRef = useRef(me);
+  meRef.current = me;
+  const meId = me?.id || '';
 
   const pushFloat = useCallback((r: LiveReaction) => {
     const item: FloatItem = { id: r.id, emoji: r.emoji, left: 10 + Math.floor(Math.random() * 54) };
@@ -534,17 +591,14 @@ export function LiveViewerModal({
     window.setTimeout(() => setFloats((f) => f.filter((x) => x.id !== item.id)), 2300);
   }, []);
 
-  // Attach remote MediaStream with iOS Safari autoplay-unmute fallback
+  // Attach remote MediaStream with iOS Safari / Android Chrome autoplay-unmute fallback
   useEffect(() => {
     const v = videoRef.current;
     if (!v || !remoteStream) return;
-    v.srcObject = remoteStream;
-    v.muted = false;
-    void v.play().catch(() => {
-      // iOS Safari often blocks autoplay with audio — fall back to muted + Tap to unmute pill
-      v.muted = true;
+    void attachVideo(v, remoteStream, false).catch(() => {
+      // Mobile browsers often block autoplay with audio — fall back to muted + Tap to unmute pill
       setNeedsUnmute(true);
-      void v.play().catch(() => undefined);
+      void attachVideo(v, remoteStream, true).catch(() => undefined);
     });
   }, [remoteStream]);
 
@@ -554,25 +608,26 @@ export function LiveViewerModal({
   }, [comments.length]);
 
   useEffect(() => {
-    if (!liveBackend || !me) return;
+    const currentMe = meRef.current;
+    if (!liveBackend || !currentMe) return;
     let active = true;
     const transport = liveBackend.createTransport({
-      onConnectionState: (s) => { if (active) setConnState(s); },
-      onRemoteStream: (s) => { if (active) setRemoteStream(s); },
+      onConnectionState: (st) => { if (active) setConnState(st); },
+      onRemoteStream: (rs) => { if (active) setRemoteStream(rs); },
       onViewerCount: (count) => { if (active) setViewerCount(count); },
       onComment: (c) => { if (active) setComments((prev) => [...prev.slice(-80), c]); },
       onReaction: (r) => { if (active) pushFloat(r); },
       onKicked: (reason) => {
         if (!active) return;
         toast(reason || 'You were removed from this live.');
-        onClose();
+        onCloseRef.current();
       },
       onStreamEnded: () => { if (active) setConnState('ended'); },
     });
     transportRef.current = transport;
-    void transport.joinStream({ streamId: stream.id, hostId: stream.hostId, me });
+    void transport.joinStream({ streamId: stream.id, hostId: stream.hostId, me: currentMe });
 
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !reportOpen) onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current(); };
     window.addEventListener('keydown', onKey);
 
     return () => {
@@ -580,7 +635,7 @@ export function LiveViewerModal({
       window.removeEventListener('keydown', onKey);
       void transport.leaveStream();
     };
-  }, [liveBackend, me, stream.id, stream.hostId, pushFloat, toast, onClose]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [liveBackend, meId, stream.id, stream.hostId, retryNonce, pushFloat, toast]);
 
   const handleUnmute = () => {
     const v = videoRef.current;
@@ -664,6 +719,13 @@ export function LiveViewerModal({
         {statusMsg && connState !== 'live' && (
           <div className="lv-status-banner" data-testid="live-status-banner">
             {statusMsg}
+            {(connState === 'error' || connState === 'network_blocked') && (
+              <div style={{ marginTop: 10 }}>
+                <button type="button" className="btn sm y" onClick={() => setRetryNonce((n) => n + 1)}>
+                  Retry connection
+                </button>
+              </div>
+            )}
             {connState === 'ended' && (
               <div style={{ marginTop: 10 }}>
                 <button type="button" className="btn sm y" onClick={onClose}>Back to Social</button>

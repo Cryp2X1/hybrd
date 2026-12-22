@@ -17,18 +17,20 @@ import type { PublicProfile } from './social';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ts = (s?: string | null) => (s ? Date.parse(s) : 0);
+const SOCIAL_BUCKET = 'social';
+const LIVE_PROFILE_COLS = 'id, username, display_name, avatar_path, privacy, show_stats, friend_count, post_count, is_verified';
 
-function mapProfile(r: Row | null | undefined, fallbackId: string): PublicProfile {
+function mapProfile(r: Row | null | undefined, fallbackId: string, avatarUrls: Map<string, string>): PublicProfile {
   return {
     id: r?.id || fallbackId,
     username: r?.username || 'member',
-    displayName: r?.display_name || 'HYBRD Athlete',
-    avatarUrl: r?.avatar_url || undefined,
+    displayName: r?.display_name || r?.username || 'HYBRD Member',
+    avatarUrl: r?.avatar_path ? avatarUrls.get(r.avatar_path) : undefined,
     privacy: r?.privacy === 'friends' ? 'friends' : 'public',
     showStats: !!r?.show_stats,
     friendCount: Number(r?.friend_count || 0),
     postCount: Number(r?.post_count || 0),
-    verified: !!r?.verified,
+    verified: !!r?.is_verified,
   };
 }
 
@@ -36,10 +38,32 @@ export class SupabaseLiveBackend implements LiveBackend {
   readonly kind = 'live' as const;
   private sb: SupabaseClient;
   private myId: string;
+  private signed = new Map<string, { url: string; exp: number }>();
 
   constructor(sb: SupabaseClient, myId: string) {
     this.sb = sb;
     this.myId = myId;
+  }
+
+  private async signAvatars(paths: (string | null | undefined)[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    const need: string[] = [];
+    const now = Date.now();
+    for (const p of new Set(paths.filter(Boolean) as string[])) {
+      const c = this.signed.get(p);
+      if (c && c.exp > now) out.set(p, c.url);
+      else need.push(p);
+    }
+    if (need.length) {
+      const { data } = await this.sb.storage.from(SOCIAL_BUCKET).createSignedUrls(need, 3600);
+      for (const d of data || []) {
+        if (d.signedUrl && d.path) {
+          out.set(d.path, d.signedUrl);
+          this.signed.set(d.path, { url: d.signedUrl, exp: now + 50 * 60_000 });
+        }
+      }
+    }
+    return out;
   }
 
   async listActiveStreams(): Promise<LiveStream[]> {
@@ -56,16 +80,18 @@ export class SupabaseLiveBackend implements LiveBackend {
     const hostIds = Array.from(new Set(data.map((r: Row) => r.host_id as string)));
     const { data: profs } = await this.sb
       .from('social_profiles')
-      .select('id, username, display_name, avatar_url, privacy, show_stats, friend_count, post_count, verified')
+      .select(LIVE_PROFILE_COLS)
       .in('id', hostIds);
-    const pMap = new Map<string, Row>((profs || []).map((p: Row) => [p.id, p]));
+    const profList = (profs || []) as Row[];
+    const avatarUrls = await this.signAvatars(profList.map((p) => p.avatar_path));
+    const pMap = new Map<string, Row>(profList.map((p) => [p.id, p]));
 
     const now = Date.now();
     return data
       .map((r: Row): LiveStream => ({
         id: r.id,
         hostId: r.host_id,
-        host: mapProfile(pMap.get(r.host_id), r.host_id),
+        host: mapProfile(pMap.get(r.host_id), r.host_id, avatarUrls),
         title: r.title || '',
         visibility: (r.visibility === 'public' ? 'public' : 'friends') as LiveVisibility,
         status: r.status === 'ended' ? 'ended' : 'live',
@@ -95,14 +121,15 @@ export class SupabaseLiveBackend implements LiveBackend {
 
     const { data: prof } = await this.sb
       .from('social_profiles')
-      .select('id, username, display_name, avatar_url, privacy, show_stats, friend_count, post_count, verified')
+      .select(LIVE_PROFILE_COLS)
       .eq('id', this.myId)
       .maybeSingle();
+    const avatarUrls = await this.signAvatars([prof?.avatar_path]);
 
     return {
       id: data.id,
       hostId: data.host_id,
-      host: mapProfile(prof, this.myId),
+      host: mapProfile(prof, this.myId, avatarUrls),
       title: data.title || '',
       visibility: data.visibility === 'public' ? 'public' : 'friends',
       status: 'live',

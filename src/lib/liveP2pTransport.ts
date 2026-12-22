@@ -71,6 +71,8 @@ export class LiveP2pTransport implements LiveTransport {
   private viewerPc: RTCPeerConnection | null = null;
   private viewerPendingIce: RTCIceCandidateInit[] = [];
   private connectTimer: number | null = null;
+  private joinRetryTimer: number | null = null;
+  private gotOffer = false;
   private myChatMuted = false;
 
   // Rate limits
@@ -83,8 +85,18 @@ export class LiveP2pTransport implements LiveTransport {
     this.cbs = cbs;
   }
 
-  private async openChannel(streamId: string): Promise<void> {
-    this.iceServers = (await getIceServers(this.sb)) as RTCIceServer[];
+  private async ensureRealtimeAuth(): Promise<void> {
+    try {
+      const { data } = await this.sb.auth.getSession();
+      const token = data?.session?.access_token;
+      await this.sb.realtime.setAuth(token || undefined);
+    } catch {
+      await this.sb.realtime.setAuth().catch(() => undefined);
+    }
+  }
+
+  private async subscribeOnce(streamId: string): Promise<void> {
+    await this.ensureRealtimeAuth();
     await new Promise<void>((resolve, reject) => {
       let settled = false;
       const ch = this.sb
@@ -99,13 +111,27 @@ export class LiveP2pTransport implements LiveTransport {
           if (status === 'SUBSCRIBED') {
             settled = true;
             resolve();
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
             settled = true;
+            this.sb.removeChannel(ch).catch(() => undefined);
+            if (this.ch === ch) this.ch = null;
             reject(new Error(`Live channel ${status}`));
           }
         });
       this.ch = ch;
     });
+  }
+
+  private async openChannel(streamId: string): Promise<void> {
+    this.iceServers = (await getIceServers(this.sb)) as RTCIceServer[];
+    try {
+      await this.subscribeOnce(streamId);
+    } catch {
+      if (this.closed) throw new Error('Live channel closed');
+      await new Promise((r) => window.setTimeout(r, 700));
+      if (this.closed) throw new Error('Live channel closed');
+      await this.subscribeOnce(streamId);
+    }
   }
 
   private async send(payload: LiveSignal): Promise<void> {
@@ -146,22 +172,36 @@ export class LiveP2pTransport implements LiveTransport {
       this.cbs.onConnectionState('error', 'Could not join live stream.');
       return;
     }
-    // Start 14s connect timeout for strict cellular/corporate NAT detection
+    this.gotOffer = false;
     this.clearConnectTimer();
     this.connectTimer = window.setTimeout(() => {
-      if (!this.closed && this.viewerPc && this.viewerPc.iceConnectionState !== 'connected' && this.viewerPc.iceConnectionState !== 'completed') {
+      if (this.closed) return;
+      const connected = this.viewerPc && (this.viewerPc.iceConnectionState === 'connected' || this.viewerPc.iceConnectionState === 'completed');
+      if (!connected) {
         this.cbs.onConnectionState('network_blocked');
       }
-    }, 14_000);
-    await this.send({
-      t: 'join',
-      from: opts.me.id,
-      user: {
-        username: opts.me.username,
-        displayName: opts.me.displayName,
-        avatarUrl: opts.me.avatarUrl,
-      },
-    });
+    }, 16_000);
+
+    const sendJoin = () =>
+      this.send({
+        t: 'join',
+        from: opts.me.id,
+        user: {
+          username: opts.me.username,
+          displayName: opts.me.displayName,
+          avatarUrl: opts.me.avatarUrl,
+        },
+      });
+    await sendJoin();
+    let tries = 0;
+    this.joinRetryTimer = window.setInterval(() => {
+      if (this.closed || this.gotOffer || tries >= 4) {
+        if (this.joinRetryTimer !== null) { window.clearInterval(this.joinRetryTimer); this.joinRetryTimer = null; }
+        return;
+      }
+      tries++;
+      void sendJoin();
+    }, 2500);
   }
 
   async leaveStream(): Promise<void> {
@@ -282,6 +322,10 @@ export class LiveP2pTransport implements LiveTransport {
     if (this.connectTimer !== null) {
       window.clearTimeout(this.connectTimer);
       this.connectTimer = null;
+    }
+    if (this.joinRetryTimer !== null) {
+      window.clearInterval(this.joinRetryTimer);
+      this.joinRetryTimer = null;
     }
   }
 
@@ -438,6 +482,8 @@ export class LiveP2pTransport implements LiveTransport {
     }
 
     if (msg.t === 'offer' && msg.to === this.me.id) {
+      this.gotOffer = true;
+      if (this.joinRetryTimer !== null) { window.clearInterval(this.joinRetryTimer); this.joinRetryTimer = null; }
       if (this.viewerPc) {
         try { this.viewerPc.close(); } catch { /* ignore */ }
       }
@@ -447,11 +493,14 @@ export class LiveP2pTransport implements LiveTransport {
 
       pc.ontrack = (e) => {
         if (e.streams[0]) {
-          this.cbs.onRemoteStream(e.streams[0]);
-        } else {
+          for (const t of e.streams[0].getTracks()) {
+            if (!remoteStream.getTracks().some((x) => x.id === t.id)) remoteStream.addTrack(t);
+          }
+        } else if (!remoteStream.getTracks().some((x) => x.id === e.track.id)) {
           remoteStream.addTrack(e.track);
-          this.cbs.onRemoteStream(remoteStream);
         }
+        // Pass a fresh MediaStream wrapper so React always re-attaches when audio/video tracks arrive separately
+        this.cbs.onRemoteStream(new MediaStream(remoteStream.getTracks()));
       };
       pc.onicecandidate = (e) => {
         if (e.candidate && this.me && this.hostId) {
