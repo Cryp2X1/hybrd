@@ -1,6 +1,6 @@
 // Messages UI pieces: chat avatars, message bubbles (reactions, replies, media, workout cards, safe links), the report,
 // forward and workout sheets, and the in-app notification banner. Pages live in src/pages/Messages.tsx.
-import { memo, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
@@ -181,7 +181,7 @@ function BubbleImpl(p: BubbleProps) {
         {m.reply && !unsent && (
           <button className={`dm-quote ${m.mine ? 'mine' : ''}`} onClick={() => p.onReplyJump(m.reply!.id)} aria-label={`Reply to ${m.reply.senderName || 'message'}: ${m.reply.preview}`}>
             <span className="dm-quote-who">{m.mine ? (m.reply.mine ? 'You replied to yourself' : `You replied to ${m.reply.senderName}`) : `Replied to ${m.reply.mine ? 'you' : m.reply.senderName}`}</span>
-            <span className="dm-quote-t">{m.reply.thumb && !p.blurMedia && <img src={m.reply.thumb} alt="" />}{m.reply.preview}</span>
+            <span className="dm-quote-t">{m.reply.thumb && !p.blurMedia && <img src={m.reply.thumb} alt="" />}{m.reply.kind === 'audio' && !m.reply.deleted && <Icon name="mic" size={12} className="dm-quote-mic" />}{m.reply.preview}</span>
           </button>
         )}
         <div
@@ -365,10 +365,19 @@ export function MsgMenu({
     </button>
   );
   const hole = pos.hole;
+  // The finger/mouse is still down when a press-and-hold opens this overlay, and lifting it sends a click to
+  // whatever is under the point now (this backdrop). Ignore backdrop clicks until a NEW press starts.
+  const freshPress = useRef(pointerId == null);
+  useEffect(() => {
+    if (pointerId == null) return;
+    const onDown = () => { freshPress.current = true; };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, [pointerId]);
 
   return createPortal(
     <div className="dm-menu-layer" data-testid="dm-menu-layer">
-      <div className="dm-menu-backdrop" role="button" tabIndex={-1} aria-label="Close message options" onClick={onClose}>
+      <div className="dm-menu-backdrop" role="button" tabIndex={-1} aria-label="Close message options" onClick={() => { if (!freshPress.current) return; onClose(); }}>
         <span style={{ top: 0, left: 0, right: 0, height: Math.max(0, hole.top) }} />
         <span style={{ top: hole.top, left: 0, width: Math.max(0, hole.left), height: Math.max(0, hole.height) }} />
         <span style={{ top: hole.top, left: hole.left + hole.width, right: 0, height: Math.max(0, hole.height) }} />

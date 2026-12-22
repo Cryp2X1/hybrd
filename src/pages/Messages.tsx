@@ -23,6 +23,7 @@ import { videoMime } from '../lib/media';
 import { fmtVideoDuration, videoPosterUrlWithFragment } from '../lib/videoThumb';
 import { holdAppReload, releaseAppReload } from '../lib/pwa';
 import { DlNotice, DlRequestCard, DownloadSheet } from '../components/Downloads';
+import { dlFileName, saveVoiceMessage } from '../lib/dmDownload';
 import {
   canEdit, canUnsend, chatItems, checkMessageMedia, copyText, crisisInText, DL_POLICY, dlItemLabel, DM_WHO, friendlyDmError, isDownloadable, isScreenshotKey, needsForwardApproval, type DownloadReq, GROUP_MAX, GROUP_TITLE_MAX, hasContactInfo, liveTyping, MAX_PINS,
   MSG_MAX, MUTE_FOREVER, previewText, REQUEST_MAX_MESSAGES, strangerWarning, typingLabel, type Folder,
@@ -669,10 +670,22 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
       const label = m.mine || r?.status === 'allowed' ? 'Download' : r?.status === 'pending' ? 'Download requested' : r?.status === 'denied' ? 'Download not allowed' : 'Request download';
       a.push({ k: 'download', label, icon: 'download', run: () => startDownload(m) });
     }
+    // Voice messages: direct Download (not part of the photo/video approval flow). No Edit (audio can't be edited).
+    if (m.kind === 'audio' && m.media?.url && !m.pending && (m.mine || active)) {
+      a.push({ k: 'download', label: 'Download', icon: 'download', run: () => downloadVoice(m) });
+    }
     if (canUnsend(m, meId)) a.push({ k: 'unsend', label: 'Unsend for everyone', icon: 'undo', danger: true, run: () => unsend(m) });
     a.push({ k: 'delete', label: 'Delete for me', icon: 'trash', danger: true, run: () => delForMe(m) });
     if (!m.mine) a.push({ k: 'report', label: 'Report', icon: 'flag', danger: true, run: () => setReport({ type: 'message', m }) });
     return a;
+  };
+  const downloadVoice = async (m: MessageView) => {
+    if (!m.media?.url) return;
+    try {
+      const mime = m.media.mime || 'audio/mp4';
+      const how = await saveVoiceMessage(m.media.url, mime, dlFileName(m, mime));
+      if (how !== 'cancelled') toast(how === 'shared' ? 'Saved' : 'Voice message downloaded');
+    } catch (e) { toast(friendlyDmError(e)); }
   };
   const startDownload = async (m: MessageView) => {
     if (!backend) return;
@@ -817,7 +830,7 @@ function Chat({ cid, to }: { cid: string | null; to: string | null }) {
               {(replyTo || editing) && (
                 <div className="dm-strip" data-testid={editing ? 'dm-edit-strip' : 'dm-reply-strip'}>
                   <Icon name={editing ? 'edit' : 'reply'} size={16} />
-                  <span className="dm-strip-t"><b>{editing ? 'Editing message' : `Replying to ${replyTo!.mine ? 'yourself' : replyTo!.sender.displayName}`}</b><span>{editing ? 'Edits are visible to everyone and marked “Edited”.' : previewText({ ...replyTo!, senderId: '_' }, meId, nameOf)}</span></span>
+                  <span className="dm-strip-t"><b>{editing ? 'Editing message' : `Replying to ${replyTo!.mine ? 'yourself' : replyTo!.sender.displayName}`}</b><span>{editing ? 'Edits are visible to everyone and marked “Edited”.' : <>{replyTo!.kind === 'audio' && <Icon name="mic" size={12} />}{previewText({ ...replyTo!, senderId: '_' }, meId, nameOf)}</>}</span></span>
                   <button className="icon-btn sm" aria-label="Cancel" onClick={() => { if (editing) setText(''); setReplyTo(null); setEditing(null); }}><Icon name="x" size={14} /></button>
                 </div>
               )}

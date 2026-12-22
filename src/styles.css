@@ -2785,3 +2785,8 @@ body.in-call { overflow: hidden; }
   .dm-rec-dot { animation: none; }
   .dm-voice-play, .dm-mic, .dm-voice-bar, .dm-rec-wbar { transition: none; }
 }
+
+/* Voice messages: press-and-hold opens reactions + options (no iOS callout / selection), reply quotes show a mic. */
+.dm-voice, .dm-voice * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.dm-voice-play, .dm-voice-speed { -webkit-touch-callout: none; }
+.dm-quote-t .dm-quote-mic, .dm-strip-t .dm-quote-mic, .dm-strip-t span > svg { vertical-align: -1px; margin-right: 4px; flex: none; }

@@ -7,12 +7,13 @@ import type { Message } from './messages';
 import type { WorkoutCard } from './social';
 
 const KM_PER_MI = 1.609344;
-const EXT: Record<string, string> = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
+const EXT: Record<string, string> = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/wave': 'wav', 'audio/x-wav': 'wav' };
 const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-/** e.g. hybrd-photo-2026-12-04.jpg, hybrd-workout-tempo-run-5k.png */
+/** e.g. hybrd-photo-2026-12-04.jpg, hybrd-workout-tempo-run-5k.png, hybrd-voice-message-2026-12-04.m4a */
 export function dlFileName(m: Pick<Message, 'kind' | 'createdAt' | 'workout'>, mime: string): string {
   const day = new Date(m.createdAt || Date.now()).toISOString().slice(0, 10);
   if (m.kind === 'workout') return `hybrd-workout-${slug(m.workout?.title || '') || day}.png`;
+  if (m.kind === 'audio') return `hybrd-voice-message-${day}.${EXT[(mime || '').split(';')[0].trim().toLowerCase()] || 'm4a'}`;
   return `hybrd-${m.kind === 'video' ? 'video' : 'photo'}-${day}.${EXT[mime] || (m.kind === 'video' ? 'mp4' : 'jpg')}`;
 }
 export const isIOS = () => typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
@@ -79,4 +80,13 @@ export async function renderWorkoutPng(w: WorkoutCard, imperial: boolean): Promi
   });
   g.fillStyle = '#5c5c63'; g.font = '400 26px Inter, system-ui, sans-serif'; g.fillText('Shared on HYBRD', 80, H - 70);
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Couldn’t draw the workout.'))), 'image/png'));
+}
+
+/** Voice messages: save the clip that is already playable in the chat (signed URL, blob: or data: URL).
+ *  Voice messages aren't part of the photo/video download-approval flow, so participants save them directly. */
+export async function saveVoiceMessage(url: string, mime: string, name: string): Promise<SaveResult> {
+  if (!url) throw new Error('This voice message isn’t available any more.');
+  const blob = await fetchBlob(url, mime || 'audio/mp4');
+  const type = blob.type && blob.type !== 'application/octet-stream' ? blob.type : (mime || 'audio/mp4');
+  return saveFile(new File([blob], name, { type }));
 }

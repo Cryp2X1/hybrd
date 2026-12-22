@@ -23,6 +23,9 @@ export interface VoiceMessageBubbleProps {
   compact?: boolean;
 }
 
+/** True while the long-press reactions + options overlay is showing. */
+const menuOpen = () => typeof document !== 'undefined' && !!document.querySelector('[data-testid="dm-menu-layer"]');
+
 export function VoiceMessageBubble({ id, url, duration, peaks, mine, pending, compact }: VoiceMessageBubbleProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const waveRef = useRef<HTMLDivElement | null>(null);
@@ -106,32 +109,49 @@ export function VoiceMessageBubble({ id, url, duration, peaks, mine, pending, co
     return (e.clientX - rect.left) / rect.width;
   };
 
+  // Waveform press: nothing happens on pointer-down. A horizontal drag scrubs; a still press is left to the
+  // bubble's press-and-hold (reactions + options); a quick tap seeks on release (unless the menu just opened).
+  const wavePress = useRef<{ x: number; y: number; id: number; moved: boolean } | null>(null);
+
   const onWaveDown = (e: PointerEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    scrubbing.current = true;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-    seekToRatio(ratioFromPointer(e));
+    wavePress.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+    scrubbing.current = false;
   };
 
   const onWaveMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!scrubbing.current) return;
-    e.stopPropagation();
+    const p = wavePress.current;
+    if (!p || p.id !== e.pointerId) return;
+    if (!scrubbing.current) {
+      const dx = Math.abs(e.clientX - p.x), dy = Math.abs(e.clientY - p.y);
+      if (Math.hypot(dx, dy) > 6) p.moved = true;
+      // Only a mostly-horizontal drag starts scrubbing (vertical moves are the chat scrolling).
+      if (dx > 6 && dx >= dy && !menuOpen()) {
+        scrubbing.current = true;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+      } else return;
+    }
     seekToRatio(ratioFromPointer(e));
   };
 
   const onWaveUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (!scrubbing.current) return;
-    e.stopPropagation();
-    scrubbing.current = false;
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
+    const p = wavePress.current;
+    if (!p || p.id !== e.pointerId) return;
+    wavePress.current = null;
+    if (scrubbing.current) {
+      scrubbing.current = false;
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      return;
     }
+    if (e.type === 'pointercancel' || p.moved || menuOpen()) return;
+    seekToRatio(ratioFromPointer(e));
   };
 
   const onWaveKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -156,9 +176,14 @@ export function VoiceMessageBubble({ id, url, duration, peaks, mine, pending, co
     <div
       className={`dm-voice ${mine ? 'mine' : 'theirs'} ${compact ? 'compact' : ''}`}
       data-testid="dm-voice-bubble"
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
+      onClickCapture={(e) => {
+        // After a press-and-hold opens the reactions/options menu, swallow the click that follows the release
+        // so Play/Pause, the speed pill and the waveform don't react.
+        if (menuOpen()) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
     >
       <audio
         ref={audioRef}
