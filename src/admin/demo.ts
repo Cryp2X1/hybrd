@@ -4,6 +4,7 @@
 import { GUIDELINES, type GuidelineId } from '../lib/safety';
 import type { DemoCase as SupportDemoCase } from '../lib/support';
 import type { AdminBackend } from './api';
+import type { AudienceInsights, InsightRange } from '../lib/insights';
 import { DemoCode, type CodeDemoState } from './codeDemo';
 import { demoId, demoUnreadForStaff, HELP_STATUSES, nextDemoNumber, parseTicketNumber, readHelpDemo, ticketCode, writeHelpDemo, type DemoHelpMessage, type DemoHelpTicket, type HelpDemoState, type HelpStatus, type KV as HelpKV } from '../lib/help';
 import { artUrl } from '../lib/socialArt';
@@ -299,6 +300,7 @@ export class DemoAdmin implements AdminBackend {
     this.commit(); return res;
   }
   async riskSettings(): Promise<RiskSettings> { this.me(); const r = this.risk(); return { ...r.settings, signupBlocks: r.blocked.length, updatedBy: this.person(r.settings.updatedBy?.id) }; }
+  async insights(days: InsightRange): Promise<AudienceInsights> { this.need('staff'); const { demoInsights } = await import('./insightsDemo'); return demoInsights(days); }
   async setRiskSettings(s: RiskSettings): Promise<RiskSettings> {
     const m = this.need('staff'); const bad = validateRiskSettings(s); if (bad) throw err('admin_invalid', 'those settings are out of range');
     const r = this.risk(); const before = r.settings;

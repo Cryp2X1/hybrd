@@ -2,6 +2,7 @@
 // signs anyone in or out of the HYBRD app on the same browser) calling the admin_* RPCs. Only the public anon key is
 // used; the database decides who is staff. DEMO (Local mode only — never on a build that has a backend): see ./demo.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { mapInsights, type AudienceInsights, type InsightRange } from '../lib/insights';
 import { getBackendConfig } from '../lib/config';
 import {
   mapCaseDetail, mapCaseRow, mapDashboard, mapLog, mapStaff, mapUserDetail, mapUserRow,
@@ -76,6 +77,8 @@ export interface AdminBackend {
   riskAct(i: RiskActInput): Promise<RiskActResult>;
   riskSettings(): Promise<RiskSettings>;
   setRiskSettings(s: RiskSettings): Promise<RiskSettings>;
+  /** Owner-only Audience Insights: aggregated countries, age, gender and activities per day (never individual rows). */
+  insights(days: InsightRange): Promise<AudienceInsights>;
 }
 
 export const STAFF_SESSION_KEY = 'hybrd-staff-auth';
@@ -212,4 +215,5 @@ export class LiveAdmin implements AdminBackend {
   }
   async riskSettings() { return mapRiskSettings(await this.rpc<J>('admin_risk_settings')); }
   async setRiskSettings(s: RiskSettings) { return mapRiskSettings(await this.rpc<J>('admin_risk_set_settings', { p: riskSettingsToServer(s) })); }
+  async insights(days: InsightRange) { return mapInsights(await this.rpc<J>('admin_audience_insights', { p_days: days })); }
 }

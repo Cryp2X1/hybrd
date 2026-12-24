@@ -9,6 +9,7 @@ import { setCuePrefs } from './lib/cues';
 import { setVoicePrefs, voicePrefsOf } from './lib/voiceCues';
 import { setVoiceChoice, voiceChoiceOf } from './lib/voices';
 import { newSeed } from './lib/privacy';
+import { touchAudience } from './lib/audienceSync';
 import Home from './pages/Home';
 import { Avatar } from './components/Avatar';
 import { useSocial } from './lib/socialStore';
@@ -144,6 +145,14 @@ export function App() {
   }, [loc.search, session, nav]);
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   // Map privacy: every person gets a secret random seed for the start/end and zone offsets (synced privately).
+  // Owner Audience Insights: coarse country (time zone / language, no IP or GPS) + last seen, for signed-in accounts.
+  useEffect(() => {
+    const uid = auth.user?.id; if (!uid) return;
+    touchAudience(uid);
+    const again = () => { if (document.visibilityState === 'visible') touchAudience(uid); };
+    document.addEventListener('visibilitychange', again); window.addEventListener('online', again);
+    return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('online', again); };
+  }, [auth.user?.id]);
   useEffect(() => { if (ready && profile.onboarded && !profile.privacy?.seed && (!auth.configured || auth.user)) setProfile({ privacy: { ...(profile.privacy || {}), seed: newSeed() } }); }, [ready, profile.onboarded, profile.privacy?.seed, auth.configured, auth.user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const splash = <div className="onb"><div className="onb-hero"><Brand /></div></div>;

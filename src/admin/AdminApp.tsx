@@ -25,6 +25,7 @@ const HelpTicket = lazy(() => import('./help').then((m) => ({ default: m.HelpTic
 const Code = lazy(() => import('./code').then((m) => ({ default: m.CodePage })));
 const BotWatch = lazy(() => import('./botwatch').then((m) => ({ default: m.BotWatchPage })));
 const BotCase = lazy(() => import('./botwatch').then((m) => ({ default: m.BotCasePage })));
+const Insights = lazy(() => import('./insights').then((m) => ({ default: m.InsightsPage })));
 
 interface AdminCtx { backend: AdminBackend; me: Me; signOut(reason?: string): Promise<void>; bump(): void; version: number }
 const Ctx = createContext<AdminCtx>(null as unknown as AdminCtx);
@@ -185,6 +186,7 @@ const NAV: { to: string; label: string; icon: string; end?: boolean; owner?: boo
   { to: '/log', label: 'Moderation log', icon: 'file' },
   { to: '/staff', label: 'Staff', icon: 'shield', owner: true },
   { to: '/code', label: 'Code', icon: 'code', owner: true },
+  { to: '/insights', label: 'Insights', icon: 'globe', owner: true },
 ];
 
 function Shell() {
@@ -243,6 +245,7 @@ function Shell() {
               <Route path="/log" element={<Log />} />
               <Route path="/staff" element={can(me.role, 'staff') ? <Staff /> : <OwnerOnly />} />
               <Route path="/code/*" element={can(me.role, 'code') ? <Code /> : <OwnerOnly />} />
+              <Route path="/insights" element={can(me.role, 'staff') ? <Insights /> : <OwnerOnly />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

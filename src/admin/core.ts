@@ -195,6 +195,7 @@ export function friendlyAdminError(e: unknown): string {
   if (/admin_risk_|botguard/.test(m) && /does not exist|schema cache|Could not find the function/i.test(m)) return 'Bot & scam watch isn’t installed on the server yet (run the v2.1 migration, SETUP.md §20). Nothing was changed.';
   if (/staff_target: staff accounts/.test(m)) return 'Staff accounts aren’t part of Bot & scam watch.';
   if (/admin_invalid: those settings/.test(m)) return 'Those settings are out of range.';
+  if (/admin_audience_insights/.test(m) && /does not exist|schema cache|Could not find the function/i.test(m)) return 'Audience Insights isn’t installed on the server yet (run the owner audience insights migration). Nothing was changed.';
   if (/not_staff/.test(m)) return 'This account isn’t on the HYBRD staff list. Ask an owner to add you.';
   if (/owner_only/.test(m)) return m.replace(/^owner_only: /, '').replace(/^./, (c) => c.toUpperCase()) + '.';
   if (/mod_self/.test(m)) return 'You can’t take action on your own account.';
