@@ -14,27 +14,107 @@ import { MAX_CALL_PEOPLE } from './calls';
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ts = (s?: string | null) => (s ? Date.parse(s) : 0);
 
-/** Realtime Broadcast transport for one call (private channel; RLS on realtime.messages lets only participants in). */
+/** Realtime Broadcast transport for one call (private channel; RLS on realtime.messages lets only participants in).
+ *  - The user's session token is set on the Realtime socket (setAuth) BEFORE the private channel joins, so the join
+ *    carries the signed-in role that the call_broadcast_* policies require (same fix as Go Live, Dec 2026).
+ *  - Nothing is sent until the channel is SUBSCRIBED; messages wait in a queue.
+ *  - A failed / timed-out / dropped join is retried with backoff while the call lasts (it used to stay silent forever,
+ *    with every offer, answer and ICE candidate stuck in the queue). A channel that closes after it was joined
+ *    (socket reconnect) is re-opened too; the engine's hello / offer repeats then recover any lost messages.
+ *  - Sends are chained so messages leave in the order they were queued (offer before its ICE candidates). */
 export class SupabaseSignal implements SignalTransport {
-  private ch: RealtimeChannel;
+  private ch: RealtimeChannel | null = null;
   private cbs = new Set<(m: unknown) => void>();
   private queue: Signal[] = [];
   private ready = false;
+  private closed = false;
+  private opening = false;
+  private attempt = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private chain: Promise<unknown> = Promise.resolve();
   private sb: SupabaseClient;
+  private callId: string;
+  /** ms before retry number n (1-based); capped */
+  static retryDelay(n: number) { return Math.min(4000, 500 * Math.max(1, n)); }
   constructor(sb: SupabaseClient, callId: string) {
     this.sb = sb;
-    this.ch = sb.channel(`call:${callId}`, { config: { private: true, broadcast: { self: false, ack: false } } })
-      .on('broadcast', { event: 'sig' }, ({ payload }) => { for (const f of this.cbs) f(payload); })
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') { this.ready = true; for (const m of this.queue.splice(0)) void this.send(m); }
+    this.callId = callId;
+    void this.open();
+  }
+  private async ensureAuth() {
+    try {
+      const { data } = await this.sb.auth.getSession();
+      const token = data?.session?.access_token;
+      if (token) await this.sb.realtime.setAuth(token);
+      else await this.sb.realtime.setAuth();
+    } catch { await this.sb.realtime.setAuth().catch(() => undefined); }
+  }
+  private async open() {
+    if (this.closed || this.opening) return;
+    this.opening = true;
+    try {
+      await this.ensureAuth();
+      if (this.closed) return;
+      const ch = this.sb.channel(`call:${this.callId}`, { config: { private: true, broadcast: { self: false, ack: false } } })
+        .on('broadcast', { event: 'sig' }, ({ payload }) => { for (const f of this.cbs) f(payload); });
+      this.ch = ch;
+      ch.subscribe((status, err) => {
+        if (this.closed || this.ch !== ch) return;
+        if (status === 'SUBSCRIBED') {
+          this.attempt = 0;
+          this.ready = true;
+          callLog('signal channel joined', `call:${this.callId}`);
+          void this.flush();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          this.ready = false;
+          this.ch = null;
+          callLog('signal channel', status, err ? String((err as Error).message || err) : '');
+          this.sb.removeChannel(ch).catch(() => undefined);
+          this.scheduleRetry();
+        }
       });
+    } catch (e) {
+      callLog('signal channel open failed', e);
+      this.scheduleRetry();
+    } finally { this.opening = false; }
+  }
+  private scheduleRetry() {
+    if (this.closed || this.retryTimer) return;
+    this.attempt++;
+    const ms = SupabaseSignal.retryDelay(this.attempt);
+    this.retryTimer = setTimeout(() => { this.retryTimer = null; void this.open(); }, ms);
+  }
+  private flush() {
+    const pending = this.queue.splice(0);
+    for (const m of pending) void this.deliver(m);
+  }
+  private deliver(m: Signal) {
+    this.chain = this.chain.then(async () => {
+      const ch = this.ch;
+      if (this.closed) return;
+      if (!this.ready || !ch) { if (this.queue.length < 200) this.queue.push(m); return; }
+      try {
+        const r = await ch.send({ type: 'broadcast', event: 'sig', payload: m });
+        if (r !== 'ok') callLog('signal send', r, m.t);
+      } catch (e) { callLog('signal send failed', m.t, e); }
+    });
+    return this.chain;
   }
   async send(m: Signal) {
+    if (this.closed) return;
     if (!this.ready) { if (this.queue.length < 200) this.queue.push(m); return; }
-    await this.ch.send({ type: 'broadcast', event: 'sig', payload: m }).catch(() => undefined);
+    await this.deliver(m);
   }
   on(cb: (m: unknown) => void) { this.cbs.add(cb); return () => { this.cbs.delete(cb); }; }
-  close() { this.cbs.clear(); this.sb.removeChannel(this.ch).catch(() => undefined); }
+  close() {
+    this.closed = true;
+    this.ready = false;
+    if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
+    this.cbs.clear();
+    this.queue.length = 0;
+    const ch = this.ch; this.ch = null;
+    if (ch) this.sb.removeChannel(ch).catch(() => undefined);
+  }
 }
 
 export class SupabaseCalls implements CallBackend {
@@ -67,9 +147,12 @@ export class SupabaseCalls implements CallBackend {
   async decline(callId: string, busy = false) { await this.rpc('call_decline', { p_call: callId, p_busy: busy }); }
   async leave(callId: string, reason: 'hangup' | 'timeout' | 'failed') { await this.rpc('call_leave', { p_call: callId, p_reason: reason }); }
   async heartbeat(callId: string) { return (await this.rpc<string | null>('call_heartbeat', { p_call: callId }).catch(() => null)) as CallStatus | null; }
-  private async loadParticipants(callId: string) {
-    const { data } = await this.sb.from('call_participants').select('user_id, state').eq('call_id', callId);
-    const set = new Set<string>((data || []).map((r: Row) => r.user_id as string));
+  private async loadParticipants(callId: string): Promise<Set<string> | undefined> {
+    const { data, error } = await this.sb.from('call_participants').select('user_id, state').eq('call_id', callId);
+    // A failed lookup must not become an EMPTY allow-list (that would silently drop every offer / answer / ICE).
+    // Leave it unset instead: the private channel already admits only this call's participants.
+    if (error || !data || !data.length) { callLog('participants lookup failed; not filtering signals', error?.message || ''); this.participants.delete(callId); return undefined; }
+    const set = new Set<string>(data.map((r: Row) => r.user_id as string));
     this.participants.set(callId, set);
     return set;
   }

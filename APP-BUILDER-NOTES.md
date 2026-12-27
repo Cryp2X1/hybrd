@@ -1590,3 +1590,30 @@ Built locally in /workspace/hybrid-fit-app; nothing pushed to GitHub, nothing ap
 - Checks: npx tsc -b clean; tools/test-insights.ts 48/48; tools/test-*.ts 39/42 (only known test-legal, test-safety, test-share fail); production npm run build clean and dist has no demo accounts (demo preview built separately in /tmp/hybrd-ins-demo). Headless Chrome demo preview: 35/35 checks, 0 console/page errors, 0 horizontal overflow.
 - Previews: /workspace/hybrd-previews/staff-insights-desktop-dark.png, staff-insights-desktop-light.png, staff-insights-iphone-dark.png (+ -countries crops, staff-insights-moderator-blocked.png). Backup before changes: /workspace/hybrd-work/insights/backup/.
 - Open point: Privacy Policy lists what is collected; adding a coarse country code may deserve a one-line mention (not changed).
+
+## Deployed: Build 2026.12.24-insights (owner-only Staff › Insights), 24 Dec 2026, ~12:54 AM AST
+- Jose approved "Apply database changes and deploy live" (card t72s662).
+- Mobile polish before build: `.ins-ctr.head > span { white-space: nowrap; }` so the Countries header row stays on one line on iPhone.
+- Live Supabase hybrd-beta (mlewgbvdwkvmajsigphz): migration owner_audience_insights applied as version 20261224045117 (12:51 AM AST). audience_presence: RLS on, 0 policies, 0 rows, no anon/authenticated table SELECT. audience_touch and admin_audience_insights exist (SECURITY DEFINER, search_path public, pg_temp); anon cannot execute either; authenticated can (owner check inside insights). users 2, profiles 2, workouts 56 unchanged.
+- Advisors (security): rls_enabled_no_policy 5 -> 6 (audience_presence, intentionally locked with no policies); authenticated_security_definer_function_executable 152 -> 154 (audience_touch, admin_audience_insights); anon 48, function_search_path_mutable 6, leaked password protection 1 unchanged.
+- Checks: npx tsc -b clean; tools/test-*.ts 39/42 (only known test-legal, test-safety, test-share); production npm run build clean, no demo accounts in dist.
+- Packages: /workspace/hybrd-releases/hybrd-dist-insights.zip, /workspace/hybrd-releases/hybrd-source-insights.tar.gz. .git backup: /workspace/hybrd-deploy/git-backup-before-insights.
+- source dd6ae2a -> 61dd37f; main 79470e9 -> d490519 (fast-forward; README.md restored after the dist mirror removed it, .nojekyll kept). Pages run 51512845456 succeeded.
+- Live https://cryp2x1.github.io/hybrd/: version.json 2026.12.24-insights; 327/327 dist files byte-identical; 85/85 generated route pages HTTP 200 (/help/ and unknown paths 404 as before); 6/6 background mp4 HTTP 200 and 206; config.js points at mlewgbvdwkvmajsigphz.
+
+## Local fix (NOT deployed, live DB untouched): iPhone ⇄ iPhone video/voice calls never connect, 27 Dec 2026
+- Jose: "When calling video call on the app in between iPhone to IPhone it's having an issue to connect each other."
+- Live hybrd-beta (read-only): calls between JM Cruz (cc2731e6, iPhone, PacketHub) and MDelis Cruz (6c58246e, iPhone, Puerto Rico Telephone Co), times AST:
+  - 00:32:46 video, JM called, answered 00:32:56, ended 00:33:11 hangup
+  - 00:33:16 video, JM called, answered 00:33:19, ended 00:33:34 hangup
+  - 00:33:45 video, MDelis called, answered 00:33:49, ended 00:33:56 hangup
+  - 00:35:25 voice, JM called, answered 00:35:32, ended 00:35:50 hangup
+  All answered (call_start / call_answer / call_participants 200/204). Both sides kept sending call_heartbeat every ~3 s after answering until hangup; the app only heartbeats that fast while outgoing/connecting, and every 10 s once active, so neither side ever reached "connected".
+  Edge logs: no 400/401 on call endpoints; only error is an unrelated POST /rest/v1/reactions 403 at 00:34:59 AST. Realtime websocket upgrades 101. realtime_logs only has tenant startup lines (00:19 AST). realtime.messages stores no broadcast rows. Edge functions: none deployed (turn-credentials not deployed). public/config.js turnFunction/turnUrls empty, so calls are STUN-only.
+- Code findings (local fixes):
+  1. src/lib/callsSupabase.ts SupabaseSignal joined the private call:<id> channel without calling realtime.setAuth(session token) first, ignored CHANNEL_ERROR / TIMED_OUT / CLOSED (no retry, so queued offers/answers/ICE were never sent), and did not serialize sends. Fixed: setAuth before join, retry with backoff (0.5 s → 4 s) on failure and on close mid-call, failed channels removed, ordered sends, call-debug log lines.
+  2. src/lib/callEngine.ts: signaling messages were handled concurrently (void handle), ICE candidates arriving before the sender's hello/offer were dropped, and a lost offer/answer was only partly recovered (polite 4 s fallback; lost answer never). Fixed: ordered handling chain, early ICE buffered per sender and applied when the peer is created, repeated hello from a known unconnected peer re-sends our offer (have-local-offer) or answer (stable after answering), or offers if impolite and nothing negotiated.
+  3. loadParticipants: a failed lookup produced an empty allow-list that would drop every signal; now leaves filtering off (private channel already restricts to participants).
+  - Not bugs: ICE queue before setRemoteDescription already existed; iOS playback helper (playsInline/muted/play retries/tap to resume) unchanged; Call UI effects unchanged.
+- TURN is still required for reliability on cellular / strict NAT even with these fixes. Needs Jose's Metered secrets + deploying turn-credentials + turnFunction: 'supabase'.
+- Tests: new tools/test-call-signal.ts 14/14; tools/test-calls.ts 107/107; tools/test-calls-webrtc.mjs 37 ok; tools/test-calls-xbrowser.mjs (WebKit ⇄ Chrome) all passed. Full tools/test-*.ts 40/43, only known test-legal, test-safety, test-share fail. npx tsc -b clean; npm run build clean. No UI change, no previews. Backups: /workspace/hybrd-callfix-hb38/.

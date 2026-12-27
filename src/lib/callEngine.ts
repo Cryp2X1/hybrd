@@ -83,6 +83,10 @@ export class CallEngine {
   private timers: number[] = [];
   private closed = false;
   private helloCount = 0;
+  /** signaling messages are handled one at a time, in arrival order (see handle) */
+  private chain: Promise<void> = Promise.resolve();
+  /** ICE candidates that arrived before we knew the sender (before their hello / offer created the peer) */
+  private earlyIce = new Map<string, { sid: string; c: RTCIceCandidateInit }[]>();
   constructor(o: EngineOpts) {
     this.o = o;
     const v = o.local.getVideoTracks()[0] || null;
@@ -103,7 +107,7 @@ export class CallEngine {
   }
 
   start() {
-    this.off = this.o.transport.on((raw) => { void this.handle(raw); });
+    this.off = this.o.transport.on((raw) => { this.chain = this.chain.then(() => this.handle(raw)).catch((e) => this.o.log?.('signal handling failed', e)); });
     this.hello();
     // say hello a few times: the other side may join the channel a moment later
     const t = window.setInterval(() => { if (this.closed) return; if ([...this.peers.values()].some((p) => p.conn === 'connected') || this.helloCount > 20) return; this.hello(); }, 1500);
@@ -119,13 +123,25 @@ export class CallEngine {
     if (!m) return;
     let p = this.peers.get(m.from);
     if (p && p.sid !== m.sid && (m.t === 'hello' || m.t === 'offer')) { this.drop(p.id, false); p = undefined; } // they rejoined (new session)
+    // ICE that overtakes the sender's hello / offer (reordering, or a hello lost while the channel was still joining):
+    // keep it instead of dropping it; it is applied once the peer exists and the remote description is set.
+    if (!p && m.t === 'ice') {
+      if (m.cand) { const list = (this.earlyIce.get(m.from) || []).filter((x) => x.sid === m.sid); if (list.length < 64) list.push({ sid: m.sid, c: m.cand as RTCIceCandidateInit }); this.earlyIce.set(m.from, list); }
+      return;
+    }
     if (m.t === 'bye') { if (p && p.sid === m.sid) { this.drop(p.id, true); } return; }
     if (m.t === 'decline' || m.t === 'cancel') return; // handled by the call store
     if (!p) {
       if (m.t !== 'hello' && m.t !== 'offer') return;
       if (this.peers.size >= this.o.maxPeople - 1) { this.o.log?.('call full, ignoring', m.from); return; }
       p = this.create(m.from, m.sid);
+      const early = this.earlyIce.get(m.from) || []; this.earlyIce.delete(m.from);
+      for (const x of early) if (x.sid === m.sid) p.pendingIce.push(x.c);
       if (m.t === 'hello') this.hello(m.from);
+    } else if (m.t === 'hello') {
+      // Repeated hello from someone we already know: if we are not connected yet, repeat our part of the negotiation.
+      // (Before, a lost offer / answer was only recovered by the polite side's 4 s fallback, and a lost answer never.)
+      this.resendNegotiation(p);
     }
     if (m.state) { p.mic = m.state.mic; p.cam = m.state.cam; this.emit(); }
     try {
@@ -206,6 +222,22 @@ export class CallEngine {
     };
     this.emit();
     return p;
+  }
+  /** Hello from a known peer while the link is not up: re-send our latest offer or answer (same session description,
+   *  so the other side can simply apply it again). The impolite side that has not offered yet offers now. */
+  private resendNegotiation(p: Peer) {
+    const pc = p.pc;
+    if (this.closed || p.conn === 'connected' || pc.connectionState === 'connected') return;
+    const ld = pc.localDescription;
+    if (pc.signalingState === 'have-local-offer' && ld?.type === 'offer') {
+      this.o.log?.('hello again: re-sending our offer');
+      this.send({ t: 'offer', to: p.id, sdp: ld.sdp, state: this.flags });
+    } else if (pc.signalingState === 'stable' && ld?.type === 'answer' && pc.remoteDescription?.type === 'offer') {
+      this.o.log?.('hello again: re-sending our answer');
+      this.send({ t: 'answer', to: p.id, sdp: ld.sdp, state: this.flags });
+    } else if (pc.signalingState === 'stable' && !pc.remoteDescription && !p.polite && !p.makingOffer) {
+      void this.offer(p);
+    }
   }
   /** setLocalDescription() with the Opus speech settings applied (see callSdp.ts). Only when the connection is in the
    *  plain state for it; anything unusual (a collision in flight, a browser that refuses the edited text) falls back to
